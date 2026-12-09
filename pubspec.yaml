@@ -30,9 +30,13 @@ flutter:
   assets:
     - assets/images/logo/
     - assets/images/cars/dacia_logan/
+    - assets/images/cars/dacia_logan_grey/
     - assets/images/cars/dacia_sandero/
+    - assets/images/cars/dacia_sandero_grey/
     - assets/images/cars/peugeot_208/
+    - assets/images/cars/peugeot_grey/
     - assets/images/cars/renault_clio_5/
+    - assets/images/cars/clio5_grey/
     - assets/images/cars/mg_zs/
     - assets/images/general/
     - assets/images/icons/
