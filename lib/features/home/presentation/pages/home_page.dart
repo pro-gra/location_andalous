@@ -14,6 +14,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _fleetKey = GlobalKey();
+  final _bookingKey = GlobalKey();
   final _footerKey = GlobalKey();
   DateTime _focusedDay = DateTime.now();
   DateTime? _rangeStart;
@@ -84,6 +85,18 @@ class _HomePageState extends State<HomePage> {
                     _NavLink(label: 'Nos voitures', onTap: () => _scrollToFleet()),
                     _NavLink(label: 'Contact', onTap: () => _scrollToFooter()),
                     const SizedBox(width: 12),
+                    FilledButton.icon(
+                      onPressed: _scrollToBooking,
+                      icon: const Icon(Icons.search_rounded, size: 17),
+                      label: const Text('Trouver une voiture'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.gold,
+                        foregroundColor: AppColors.ink,
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () => context.go('/my-bookings'),
                       icon: const Icon(Icons.receipt_long_outlined, size: 17),
@@ -102,9 +115,11 @@ class _HomePageState extends State<HomePage> {
                       onSelected: (value) {
                         if (value == 'bookings') context.go('/my-bookings');
                         if (value == 'fleet') _scrollToFleet();
+                        if (value == 'find') _scrollToBooking();
                         if (value == 'contact') _scrollToFooter();
                       },
                       itemBuilder: (context) => const [
+                        PopupMenuItem(value: 'find', child: Text('Trouver une voiture')),
                         PopupMenuItem(value: 'fleet', child: Text('Nos voitures')),
                         PopupMenuItem(value: 'bookings', child: Text('Mes réservations')),
                         PopupMenuItem(value: 'contact', child: Text('Contact')),
@@ -123,9 +138,23 @@ class _HomePageState extends State<HomePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
+        final compact = constraints.maxWidth < 700;
         return Container(
-          color: AppColors.canvas,
-          padding: EdgeInsets.fromLTRB(constraints.maxWidth < 700 ? 20 : 28, 34, constraints.maxWidth < 700 ? 20 : 28, 54),
+          decoration: const BoxDecoration(
+            image: DecorationImage(
+              image: NetworkImage(
+                'https://images.pexels.com/photos/31574894/pexels-photo-31574894/free-photo-of-luxury-suv-on-scenic-mountain-road-at-sunset.jpeg?auto=compress&dpr=1&h=750&w=1260',
+              ),
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+            ),
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xE6000000), Color(0xA6000000), Color(0x50000000)],
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(compact ? 18 : 28, 48, compact ? 18 : 28, 48),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1220),
@@ -136,9 +165,9 @@ class _HomePageState extends State<HomePage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Expanded(flex: 9, child: _buildHeroCopy()),
-                        const SizedBox(width: 42),
-                        Expanded(flex: 11, child: _buildBookingPanel()),
+                        Expanded(flex: 10, child: _buildHeroCopy()),
+                        const SizedBox(width: 38),
+                        Expanded(flex: 9, child: _buildBookingPanel()),
                       ],
                     )
                   else ...[
@@ -146,13 +175,17 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 28),
                     _buildBookingPanel(),
                   ],
-                  const SizedBox(height: 34),
+                  const SizedBox(height: 28),
                   const Row(
                     children: [
-                      Icon(Icons.verified_rounded, color: AppColors.gold, size: 18),
+                      Icon(Icons.verified_rounded, color: AppColors.goldLight, size: 18),
                       SizedBox(width: 8),
-                      Text('Une location simple, transparente et sans stress',
-                        style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+                      Flexible(
+                        child: Text(
+                          'Une location simple, transparente et sans stress',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -182,12 +215,12 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 22),
         const Text(
           'La route vous\nappartient.',
-          style: TextStyle(fontSize: 48, height: 1.06, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: -1.8),
+          style: TextStyle(fontSize: 48, height: 1.06, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -1.8),
         ),
         const SizedBox(height: 18),
         const Text(
           'Trouvez la voiture idéale pour vos déplacements. Choisissez vos dates et découvrez notre sélection de véhicules.',
-          style: TextStyle(fontSize: 16, height: 1.65, color: AppColors.muted),
+          style: TextStyle(fontSize: 16, height: 1.65, color: Colors.white.withValues(alpha: 0.88)),
         ),
         const SizedBox(height: 26),
         Wrap(
@@ -204,7 +237,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildBookingPanel() {
     return Container(
-      padding: const EdgeInsets.all(22),
+      key: _bookingKey,
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
@@ -248,6 +282,9 @@ class _HomePageState extends State<HomePage> {
             lastDay: DateTime.now().add(const Duration(days: 730)),
             focusedDay: _focusedDay,
             calendarFormat: CalendarFormat.month,
+            rowHeight: 34,
+            daysOfWeekHeight: 24,
+            sixWeekMonthsEnforced: false,
             startingDayOfWeek: StartingDayOfWeek.monday,
             rangeSelectionMode: RangeSelectionMode.toggledOn,
             rangeStartDay: _rangeStart,
@@ -259,7 +296,7 @@ class _HomePageState extends State<HomePage> {
               leftChevronIcon: Icon(Icons.chevron_left_rounded, color: AppColors.ink),
               rightChevronIcon: Icon(Icons.chevron_right_rounded, color: AppColors.ink),
               titleTextStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink),
-              headerPadding: EdgeInsets.symmetric(vertical: 8),
+              headerPadding: EdgeInsets.symmetric(vertical: 4),
             ),
             daysOfWeekStyle: const DaysOfWeekStyle(
               weekdayStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 11),
@@ -292,7 +329,7 @@ class _HomePageState extends State<HomePage> {
             },
             onPageChanged: (focusedDay) => _focusedDay = focusedDay,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
@@ -457,6 +494,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _scrollToBooking() {
+    final target = _bookingKey.currentContext;
+    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+  }
+
   void _scrollToFleet() {
     final target = _fleetKey.currentContext;
     if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450));
@@ -475,11 +517,17 @@ class _BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(13)),
-          child: const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 23),
+        Image.asset(
+          'assets/images/logo/logo.png',
+          width: 54,
+          height: 54,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(13)),
+            child: const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 23),
+          ),
         ),
         const SizedBox(width: 11),
         const Column(
@@ -518,7 +566,7 @@ class _MiniBenefit extends StatelessWidget {
     children: [
       Icon(icon, color: AppColors.gold, size: 18),
       const SizedBox(width: 7),
-      Text(label, style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w600)),
+      Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
     ],
   );
 }
