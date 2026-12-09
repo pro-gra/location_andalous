@@ -23,8 +23,14 @@ class _HomePageState extends State<HomePage> {
   String _currency = 'MAD';
   bool _calendarExpanded = false;
 
+  String _t(String fr, String en, String ar) => switch (_language) {
+    'EN' => en,
+    'AR' => ar,
+    _ => fr,
+  };
+
   String _dateLabel(DateTime? date) {
-    if (date == null) return 'Choisir une date';
+    if (date == null) return _t('Choisir une date', 'Choose a date', 'اختر تاريخاً');
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
@@ -54,21 +60,22 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final models = initialCarModels.where((model) => model.isVisible).toList();
 
-    return Scaffold(
+    return Directionality(
+      textDirection: _language == 'AR' ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       body: SelectionArea(
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             SliverToBoxAdapter(child: _buildServices(context)),
-            SliverToBoxAdapter(child: _buildPartnerSection(context)),
             SliverToBoxAdapter(child: _buildFleet(context, models)),
             SliverToBoxAdapter(child: _buildTrustSection(context)),
             SliverToBoxAdapter(child: _buildFooter(context)),
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildNavigation(BuildContext context) {
@@ -86,14 +93,14 @@ class _HomePageState extends State<HomePage> {
                   const _BrandMark(),
                   const Spacer(),
                   if (!compact) ...[
-                    _NavLink(label: 'Accueil', onTap: () {}),
-                    _NavLink(label: 'Nos voitures', onTap: () => _scrollToFleet()),
-                    _NavLink(label: 'Contact', onTap: () => _scrollToFooter()),
+                    _NavLink(label: _t('Accueil', 'Home', 'الرئيسية'), onTap: () {}),
+                    _NavLink(label: _t('Nos voitures', 'Our cars', 'سياراتنا'), onTap: () => _scrollToFleet()),
+                    _NavLink(label: _t('Contact', 'Contact', 'اتصل بنا'), onTap: () => _scrollToFooter()),
                     const SizedBox(width: 12),
                     FilledButton.icon(
                       onPressed: _scrollToBooking,
                       icon: const Icon(Icons.search_rounded, size: 17),
-                      label: const Text('Trouver une voiture'),
+                      label: Text(_t('Trouver une voiture', 'Find a car', 'ابحث عن سيارة')),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.gold,
                         foregroundColor: AppColors.ink,
@@ -112,7 +119,7 @@ class _HomePageState extends State<HomePage> {
                     OutlinedButton.icon(
                       onPressed: () => context.go('/my-bookings'),
                       icon: const Icon(Icons.receipt_long_outlined, size: 17),
-                      label: const Text('Mes réservations'),
+                      label: Text(_t('Mes réservations', 'My bookings', 'حجوزاتي')),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.ink,
                         side: const BorderSide(color: AppColors.border),
@@ -122,7 +129,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ] else
                     PopupMenuButton<String>(
-                      tooltip: 'Menu',
+                      tooltip: _t('Menu', 'Menu', 'القائمة'),
                       icon: const Icon(Icons.menu_rounded, color: AppColors.ink),
                       onSelected: (value) {
                         if (value == 'bookings') context.go('/my-bookings');
@@ -131,12 +138,12 @@ class _HomePageState extends State<HomePage> {
                         if (value == 'contact') _scrollToFooter();
                         if (value == 'lang') _showLanguageMenu();
                       },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'find', child: Text('Trouver une voiture')),
-                        PopupMenuItem(value: 'fleet', child: Text('Nos voitures')),
-                        PopupMenuItem(value: 'bookings', child: Text('Mes réservations')),
-                        PopupMenuItem(value: 'contact', child: Text('Contact')),
-                        PopupMenuItem(value: 'lang', child: Text('Langue / Currency')),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(value: 'find', child: Text(_t('Trouver une voiture', 'Find a car', 'ابحث عن سيارة'))),
+                        PopupMenuItem(value: 'fleet', child: Text(_t('Nos voitures', 'Our cars', 'سياراتنا'))),
+                        PopupMenuItem(value: 'bookings', child: Text(_t('Mes réservations', 'My bookings', 'حجوزاتي'))),
+                        PopupMenuItem(value: 'contact', child: Text(_t('Contact', 'Contact', 'اتصل بنا'))),
+                        PopupMenuItem(value: 'lang', child: Text(_t('Langue / Currency', 'Language / Currency', 'اللغة / العملة'))),
                       ],
                     ),
                 ],
@@ -155,7 +162,7 @@ class _HomePageState extends State<HomePage> {
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: NetworkImage(
-            'https://images.pexels.com/photos/13004162/pexels-photo-13004162.jpeg?auto=compress&cs=tinysrgb&w=2200',
+            'https://bh-drive.com/cities/casablanca-elite.png',
           ),
           fit: BoxFit.cover,
           alignment: Alignment.center,
@@ -175,25 +182,9 @@ class _HomePageState extends State<HomePage> {
             constraints: const BoxConstraints(maxWidth: 1220),
             child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.38)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.verified_rounded, color: AppColors.goldLight, size: 16),
-                      SizedBox(width: 9),
-                      Text('LOCATION DE VOITURE • MAROC', style: TextStyle(color: Colors.white, fontSize: 10, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 22),
                 Text(
-                  'Prenez la route.\nLe Maroc vous attend.',
+                  _t('Louez une voiture au Maroc.\nSimple et fiable.', 'Rent a car in Morocco.\nSimple and reliable.', 'استأجر سيارة في المغرب.\nبكل سهولة وثقة.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
@@ -208,7 +199,7 @@ class _HomePageState extends State<HomePage> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 650),
                   child: Text(
-                    'Votre prochaine escapade commence ici. Choisissez vos dates et trouvez le véhicule adapté à votre voyage.',
+                    _t('Choisissez vos dates et trouvez la voiture idéale pour découvrir le Maroc.', 'Choose your dates and find the right car to discover Morocco.', 'اختر تواريخك واعثر على السيارة المناسبة لاكتشاف المغرب.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: compact ? 14 : 17, height: 1.6, fontWeight: FontWeight.w500),
                   ),
@@ -216,16 +207,7 @@ class _HomePageState extends State<HomePage> {
                 const SizedBox(height: 42),
                 _buildBookingPanel(),
                 const SizedBox(height: 25),
-                const Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 25,
-                  runSpacing: 12,
-                  children: [
-                    _MiniBenefit(icon: Icons.verified_user_outlined, label: 'Partenaire local'),
-                    _MiniBenefit(icon: Icons.support_agent_rounded, label: 'Assistance à votre écoute'),
-                    _MiniBenefit(icon: Icons.route_rounded, label: 'Partez partout au Maroc'),
-                  ],
-                ),
+                const SizedBox(height: 10),
               ],
             ),
           ),
@@ -251,15 +233,15 @@ class _HomePageState extends State<HomePage> {
           if (!compact)
             const Padding(
               padding: EdgeInsets.only(left: 5, bottom: 12),
-              child: Text('ORGANISEZ VOTRE LOCATION', style: TextStyle(color: Color(0xFF526174), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
+              child: Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Color(0xFF526174), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
             ),
           LayoutBuilder(
             builder: (context, constraints) {
               final stacked = constraints.maxWidth < 720;
               final fields = [
-                _BookingField(icon: Icons.location_on_outlined, label: 'PRISE EN CHARGE', value: 'Mohammedia', onTap: () {}),
-                _BookingField(icon: Icons.calendar_month_outlined, label: 'DÉPART', value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
-                _BookingField(icon: Icons.calendar_month_outlined, label: 'RETOUR', value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
+                _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', onTap: () {}),
+                _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
+                _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
               ];
               if (stacked) {
                 return Column(
@@ -296,7 +278,7 @@ class _HomePageState extends State<HomePage> {
               rangeSelectionMode: RangeSelectionMode.toggledOn,
               rangeStartDay: _rangeStart,
               rangeEndDay: _rangeEnd,
-              availableCalendarFormats: const {CalendarFormat.month: 'Mois'},
+              availableCalendarFormats: {_calendarFormat: _t('Mois', 'Month', 'الشهر')},
               headerStyle: const HeaderStyle(
                 titleCentered: true,
                 formatButtonVisible: false,
@@ -337,7 +319,7 @@ class _HomePageState extends State<HomePage> {
               child: TextButton.icon(
                 onPressed: () => setState(() => _calendarExpanded = !_calendarExpanded),
                 icon: Icon(_calendarExpanded ? Icons.expand_less : Icons.calendar_month, size: 16),
-                label: Text(_calendarExpanded ? 'Masquer le calendrier' : 'Choisir les dates'),
+                label: Text(_calendarExpanded ? _t('Masquer le calendrier', 'Hide calendar', 'إخفاء التقويم') : _t('Choisir les dates', 'Choose dates', 'اختر التواريخ')),
                 style: TextButton.styleFrom(foregroundColor: AppColors.ink),
               ),
             ),
@@ -349,7 +331,7 @@ class _HomePageState extends State<HomePage> {
   Widget _searchButton() => FilledButton.icon(
     onPressed: _findCar,
     icon: const Icon(Icons.search_rounded, size: 18),
-    label: const Text('Voir les voitures'),
+    label: Text(_t('Voir les voitures', 'Find cars', 'اعثر على سيارة')),
     style: FilledButton.styleFrom(
       backgroundColor: const Color(0xFFFF7918),
       foregroundColor: Colors.white,
@@ -370,11 +352,11 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('NOS SERVICES', style: TextStyle(color: Color(0xFFFF7918), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+              Text(_t('NOS SERVICES', 'OUR SERVICES', 'خدماتنا'), style: TextStyle(color: Color(0xFFFF7918), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
-              const Text('La location, en toute simplicité.', style: TextStyle(color: Color(0xFF101827), fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
+              Text(_t('La location, en toute simplicité.', 'Car rental, made simple.', 'تأجير السيارات بكل سهولة.'), style: TextStyle(color: Color(0xFF101827), fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
               const SizedBox(height: 10),
-              const Text('Choisissez votre mode de livraison. Nous nous occupons du reste.', style: TextStyle(color: Color(0xFF667085), fontSize: 14, height: 1.6)),
+              Text(_t('Choisissez votre mode de livraison. Nous nous occupons du reste.', 'Choose your delivery option. We will take care of the rest.', 'اختر طريقة استلام السيارة، وسنتكفل بالباقي.'), style: TextStyle(color: Color(0xFF667085), fontSize: 14, height: 1.6)),
               const SizedBox(height: 28),
               LayoutBuilder(builder: (context, constraints) {
                 final columns = constraints.maxWidth >= 900 ? 3 : constraints.maxWidth >= 580 ? 2 : 1;
@@ -385,10 +367,10 @@ class _HomePageState extends State<HomePage> {
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
                   childAspectRatio: columns == 1 ? 2.3 : 1.55,
-                  children: const [
-                    _ServiceCard(icon: Icons.local_shipping_outlined, tag: 'OFFERT', title: 'Livraison à Mohammedia', body: 'Recevez votre voiture gratuitement à votre adresse à Mohammedia.', accent: true),
-                    _ServiceCard(icon: Icons.flight_takeoff_rounded, tag: 'SERVICE PAYANT', title: 'Transfert aéroport', body: 'Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', accent: false),
-                    _ServiceCard(icon: Icons.location_on_outlined, tag: 'SUR DEMANDE', title: 'Livraison personnalisée', body: 'Un autre lieu de rendez-vous ? Contactez-nous pour organiser la remise du véhicule.', accent: false),
+                  children: [
+                    _ServiceCard(icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Livraison à Mohammedia', 'Delivery in Mohammedia', 'التوصيل داخل المحمدية'), body: _t('Recevez votre voiture gratuitement à votre adresse à Mohammedia.', 'Free delivery of your car to your address in Mohammedia.', 'توصيل السيارة مجاناً إلى عنوانك في المحمدية.'), accent: true),
+                    _ServiceCard(icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
+                    _ServiceCard(icon: Icons.location_on_outlined, tag: _t('SUR DEMANDE', 'ON REQUEST', 'حسب الطلب'), title: _t('Livraison personnalisée', 'Custom delivery', 'توصيل إلى موقع آخر'), body: _t('Un autre lieu de rendez-vous ? Contactez-nous pour organiser la remise du véhicule.', 'Need another meeting point? Contact us to arrange delivery.', 'تحتاج إلى مكان آخر؟ تواصل معنا لتنظيم تسليم السيارة.'), accent: false),
                   ],
                 );
               }),
@@ -487,11 +469,11 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('NOTRE SÉLECTION', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w800)),
+              Text(_t('NOTRE SÉLECTION', 'OUR SELECTION', 'اختياراتنا'), style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              const Text('Nos voitures', style: TextStyle(color: AppColors.ink, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+              Text(_t('Nos voitures', 'Our cars', 'سياراتنا'), style: TextStyle(color: AppColors.ink, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
               const SizedBox(height: 8),
-              const Text('Des modèles sélectionnés pour accompagner tous vos trajets.', style: TextStyle(color: AppColors.muted, fontSize: 14)),
+              Text(_t('Des modèles sélectionnés pour accompagner tous vos trajets.', 'Cars selected for all your journeys.', 'سيارات مختارة لترافقك في جميع تنقلاتك.'), style: TextStyle(color: AppColors.muted, fontSize: 14)),
               const SizedBox(height: 28),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -534,9 +516,9 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('VOTRE TRANQUILLITÉ, NOTRE PRIORITÉ', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
+              Text(_t('VOTRE TRANQUILLITÉ, NOTRE PRIORITÉ', 'YOUR PEACE OF MIND, OUR PRIORITY', 'راحتك وطمأنينتك أولويتنا'), style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              const Text('Louez en toute confiance.', style: TextStyle(color: AppColors.ink, fontSize: 29, fontWeight: FontWeight.w800)),
+              Text(_t('Louez en toute confiance.', 'Rent with confidence.', 'استأجر بكل ثقة.'), style: TextStyle(color: AppColors.ink, fontSize: 29, fontWeight: FontWeight.w800)),
               const SizedBox(height: 25),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -548,10 +530,10 @@ class _HomePageState extends State<HomePage> {
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
                     childAspectRatio: columns == 1 ? 3.3 : 1.65,
-                    children: const [
-                      _TrustCard(icon: Icons.verified_user_outlined, title: 'Confiance & transparence', body: 'Des informations claires à chaque étape de votre location.'),
-                      _TrustCard(icon: Icons.support_agent_rounded, title: 'À votre écoute', body: 'Une équipe disponible pour vous accompagner.'),
-                      _TrustCard(icon: Icons.directions_car_filled_outlined, title: 'Des véhicules suivis', body: 'Une flotte préparée pour prendre la route sereinement.'),
+                    children: [
+                      _TrustCard(icon: Icons.verified_user_outlined, title: _t('Confiance & transparence', 'Trust & transparency', 'الثقة والشفافية'), body: _t('Des informations claires à chaque étape de votre location.', 'Clear information at every step of your rental.', 'معلومات واضحة في كل مرحلة من مراحل الإيجار.')),
+                      _TrustCard(icon: Icons.support_agent_rounded, title: _t('À votre écoute', 'Here to help', 'في خدمتكم'), body: _t('Une équipe disponible pour vous accompagner.', 'Our team is available to assist you.', 'فريقنا رهن إشارتكم لمساعدتكم.')),
+                      _TrustCard(icon: Icons.directions_car_filled_outlined, title: _t('Des véhicules suivis', 'Well-maintained cars', 'سيارات تتم صيانتها'), body: _t('Une flotte préparée pour prendre la route sereinement.', 'A fleet prepared for a smooth journey.', 'أسطول سيارات جاهز لرحلة مريحة وآمنة.')),
                     ],
                   );
                 },
@@ -577,12 +559,12 @@ class _HomePageState extends State<HomePage> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final compact = constraints.maxWidth < 650;
-                  final brand = const Column(
+                  final brand = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('ANDALOUSS', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 2)),
-                      SizedBox(height: 10),
-                      SizedBox(width: 290, child: Text('Votre partenaire pour des déplacements simples et confortables.', style: TextStyle(color: Colors.white70, height: 1.5))),
+                      Image.asset('assets/images/logo/logo.png', width: 150, height: 58, fit: BoxFit.contain),
+                      const SizedBox(height: 10),
+                      SizedBox(width: 290, child: Text(_t('Location de voitures simple et confortable au Maroc.', 'Simple and comfortable car rental in Morocco.', 'تأجير سيارات سهل ومريح في المغرب.'), style: const TextStyle(color: Colors.white70, height: 1.5))),
                     ],
                   );
                   final contact = const Column(
@@ -758,8 +740,8 @@ class _BrandMark extends StatelessWidget {
       children: [
         Image.asset(
           'assets/images/logo/logo.png',
-          width: 54,
-          height: 54,
+          width: 118,
+          height: 62,
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) => Container(
             width: 42,
@@ -768,14 +750,7 @@ class _BrandMark extends StatelessWidget {
             child: const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 23),
           ),
         ),
-        const SizedBox(width: 11),
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('ANDALOUSS', style: TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-            Text('AUTO LOCATION', style: TextStyle(color: AppColors.muted, fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w700)),
-          ],
-        ),
+        const SizedBox(width: 0),
       ],
     );
   }
