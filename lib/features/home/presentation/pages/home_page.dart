@@ -72,6 +72,7 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleet(context, models)),
+            SliverToBoxAdapter(child: _buildFaq(context)),
             SliverToBoxAdapter(child: _buildTrustSection(context)),
             SliverToBoxAdapter(child: _buildFooter(context)),
           ],
@@ -573,6 +574,55 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildFaq(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    final questions = [
+      (_t('Comment réserver une voiture ?', 'How do I book a car?', 'كيف أحجز سيارة؟'), _t('Choisissez vos dates, consultez les modèles proposés puis envoyez votre demande de réservation. Notre équipe vous confirme la disponibilité et les détails.', 'Choose your dates, review the models shown, then send a booking request. Our team will confirm availability and the details.', 'اختر التواريخ، ثم تصفح السيارات وأرسل طلب الحجز. سيؤكد فريقنا التوفر والتفاصيل.')),
+      (_t('Ma réservation est-elle confirmée immédiatement ?', 'Is my booking confirmed immediately?', 'هل يتم تأكيد الحجز فوراً؟'), _t('Non. Votre demande doit être vérifiée par notre équipe. La réservation est confirmée uniquement après validation.', 'No. Your request must be reviewed by our team. The booking is confirmed only after approval.', 'لا. يجب مراجعة طلبك من فريقنا، ولا يتم تأكيد الحجز إلا بعد الموافقة.')),
+      (_t('Où la livraison est-elle gratuite ?', 'Where is delivery free?', 'أين يتوفر التوصيل المجاني؟'), _t('La livraison est gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Delivery is free in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'التوصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.')),
+      (_t('Proposez-vous une livraison à l’aéroport ?', 'Do you offer airport delivery?', 'هل توفرون التوصيل إلى المطار؟'), _t('Oui. La prise en charge ou le retour à l’aéroport Mohammed V est proposé comme service payant, sur demande.', 'Yes. Pick-up or drop-off at Mohammed V Airport is available as a paid service on request.', 'نعم، تتوفر خدمة الاستلام أو الإرجاع في مطار محمد الخامس مقابل رسوم وعند الطلب.')),
+    ];
+    return Container(
+      color: Colors.white,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 66),
+      child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('FAQ', style: TextStyle(color: Color(0xFFE87522), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          Text(_t('Questions fréquentes', 'Frequently asked questions', 'الأسئلة الشائعة'), style: TextStyle(color: AppColors.ink, fontSize: compact ? 27 : 33, fontWeight: FontWeight.w900, letterSpacing: -1)),
+          const SizedBox(height: 22),
+          Container(
+            decoration: BoxDecoration(color: const Color(0xFFFAF9F7), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFEAE6DF))),
+            child: Column(children: [
+              for (var i = 0; i < questions.length; i++) ...[
+                ExpansionTile(
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                  iconColor: const Color(0xFFE87522),
+                  collapsedIconColor: AppColors.muted,
+                  title: Text(questions[i].$1, style: const TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
+                  children: [Align(alignment: AlignmentDirectional.centerStart, child: Text(questions[i].$2, style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.65)))],
+                ),
+                if (i != questions.length - 1) const Divider(height: 1, indent: 20, endIndent: 20, color: Color(0xFFEAE6DF)),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 24),
+          Row(children: [
+            Expanded(child: Text(_t('Prêt à organiser votre prochain trajet ?', 'Ready to plan your next trip?', 'هل أنت مستعد لتخطيط رحلتك القادمة؟'), style: const TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800))),
+            const SizedBox(width: 12),
+            FilledButton(
+              onPressed: _scrollToBooking,
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE87522), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15), shape: const StadiumBorder()),
+              child: Text(_t('Réserver', 'Book now', 'احجز الآن')),
+            ),
+          ]),
+        ]),
+      )),
     );
   }
 
