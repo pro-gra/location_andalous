@@ -1,0 +1,33 @@
+import 'package:go_router/go_router.dart';
+
+import '../../features/admin/presentation/pages/admin_dashboard_page.dart';
+import '../../features/booking/presentation/pages/car_booking_page.dart';
+import '../../features/bookings/presentation/pages/my_bookings_page.dart';
+import '../../features/home/presentation/pages/home_page.dart';
+
+final appRouter = GoRouter(
+  initialLocation: '/',
+  routes: [
+    GoRoute(
+      path: '/',
+      name: 'home',
+      builder: (context, state) => const HomePage(),
+    ),
+    GoRoute(
+      path: '/car/:modelId',
+      name: 'car-booking',
+      builder: (context, state) =>
+          CarBookingPage(modelId: state.pathParameters['modelId']!),
+    ),
+    GoRoute(
+      path: '/my-bookings',
+      name: 'my-bookings',
+      builder: (context, state) => const MyBookingsPage(),
+    ),
+    GoRoute(
+      path: '/admin',
+      name: 'admin',
+      builder: (context, state) => const AdminDashboardPage(),
+    ),
+  ],
+);
