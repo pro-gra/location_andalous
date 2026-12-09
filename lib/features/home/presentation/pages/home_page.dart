@@ -236,7 +236,7 @@ class _HomePageState extends State<HomePage> {
           if (!compact)
             Padding(
               padding: const EdgeInsets.only(left: 5, bottom: 12),
-              child: Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Color(0xFF526174), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
+              child: Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Color(0xFF718079), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
             ),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -449,12 +449,12 @@ class _HomePageState extends State<HomePage> {
       width: double.infinity,
       padding: EdgeInsets.all(compact ? 24 : 34),
       decoration: BoxDecoration(
-        color: const Color(0xFF171B23),
+        color: const Color(0xFF173C35),
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF252A33), Color(0xFF11151D)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF245B4B), Color(0xFF102B25)]),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.location_on_outlined, color: Color(0xFFFFA15C), size: 27),
+        const Icon(Icons.location_on_outlined, color: Color(0xFFB58A4A), size: 27),
         const SizedBox(height: 16),
         Text(_t('Livraison gratuite dans notre zone locale', 'Free delivery in our local area', 'توصيل مجاني في منطقتنا'), style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 10),
@@ -468,7 +468,7 @@ class _HomePageState extends State<HomePage> {
         const Divider(color: Colors.white24),
         const SizedBox(height: 14),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.flight_takeoff_rounded, color: Color(0xFFFFA15C), size: 20),
+          const Icon(Icons.flight_takeoff_rounded, color: Color(0xFFB58A4A), size: 20),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_t('Aéroport Mohammed V', 'Mohammed V Airport', 'مطار محمد الخامس'), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
@@ -492,7 +492,7 @@ class _HomePageState extends State<HomePage> {
       ]),
     ]);
     return Container(
-      color: const Color(0xFFF4F1EB),
+      color: const Color(0xFFF6F4EF),
       padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 68),
       child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1220),
@@ -629,7 +629,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildTrustSection(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Container(
-      color: const Color(0xFFF4F0E8),
+      color: const Color(0xFFF6F4EF),
       padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 28, vertical: 54),
       child: Center(
         child: ConstrainedBox(
@@ -826,7 +826,7 @@ class _ServiceCard extends StatelessWidget {
       Row(children: [
         Container(width: 46, height: 46, decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: accent ? const Color(0xFFB58A4A) : const Color(0xFF245B4B), size: 23)),
         const Spacer(),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(30)), child: Text(tag, style: TextStyle(color: accent ? const Color(0xFF8A6735) : const Color(0xFF526174), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(30)), child: Text(tag, style: TextStyle(color: accent ? const Color(0xFF8A6735) : const Color(0xFF718079), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
       ]),
       const Spacer(),
       Text(title, style: const TextStyle(color: Color(0xFF172521), fontSize: 17, fontWeight: FontWeight.w900)),
@@ -996,7 +996,7 @@ class _CarCard extends StatelessWidget {
                             child: Text(
                               eyebrow,
                               style: const TextStyle(
-                                color: Color(0xFF5F625F),
+                                color: Color(0xFF718079),
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.05,
@@ -1021,7 +1021,7 @@ class _CarCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Color(0xFF171B20),
+                                color: Color(0xFF172521),
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -.35,
@@ -1031,7 +1031,7 @@ class _CarCard extends StatelessWidget {
                             Text(
                               discoverLabel,
                               style: const TextStyle(
-                                color: Color(0xFF777A78),
+                                color: Color(0xFF718079),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
                               ),
