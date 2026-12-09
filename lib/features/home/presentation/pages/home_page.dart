@@ -231,8 +231,8 @@ class _HomePageState extends State<HomePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!compact)
-            const Padding(
-              padding: EdgeInsets.only(left: 5, bottom: 12),
+            Padding(
+              padding: const EdgeInsets.only(left: 5, bottom: 12),
               child: Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Color(0xFF526174), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
             ),
           LayoutBuilder(
