@@ -416,15 +416,15 @@ class _HomePageState extends State<HomePage> {
               boxShadow: const [BoxShadow(color: Color(0x220B172A), blurRadius: 35, offset: Offset(0, 18))],
             ),
             child: compact
-                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_partnerCopy(), const SizedBox(height: 28), _partnerBenefits()])
-                : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(flex: 11, child: _partnerCopy()), const SizedBox(width: 42), Expanded(flex: 9, child: _partnerBenefits())]),
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_partnerCopy(context), const SizedBox(height: 28), _partnerBenefits()])
+                : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(flex: 11, child: _partnerCopy(context)), const SizedBox(width: 42), Expanded(flex: 9, child: _partnerBenefits())]),
           ),
         ),
       ),
     );
   }
 
-  Widget _partnerCopy() => Column(
+  Widget _partnerCopy(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Container(
@@ -613,8 +613,6 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-
-  void _showLanguageMenuFromNav() => _showLanguageMenu();
 
   void _scrollToBooking() {
     final target = _bookingKey.currentContext;
