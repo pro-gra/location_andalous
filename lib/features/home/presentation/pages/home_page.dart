@@ -37,18 +37,18 @@ class _HomePageState extends State<HomePage> {
   void _findCar() {
     if (_rangeStart == null || _rangeEnd == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez sélectionner vos dates de départ et de retour.')),
+        SnackBar(content: Text(_t('Veuillez sélectionner vos dates de départ et de retour.', 'Please select your pick-up and return dates.', 'يرجى اختيار تاريخ الاستلام والإرجاع.'))),
       );
       return;
     }
     if (!_rangeEnd!.isAfter(_rangeStart!)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('La date de retour doit être après la date de départ.')),
+        SnackBar(content: Text(_t('La date de retour doit être après la date de départ.', 'The return date must be after the pick-up date.', 'يجب أن يكون تاريخ الإرجاع بعد تاريخ الاستلام.'))),
       );
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Bonne nouvelle : tous nos modèles sont disponibles pour le moment.')),
+      SnackBar(content: Text(_t('Bonne nouvelle : tous nos modèles sont disponibles pour le moment.', 'Good news: all our models are currently available.', 'خبر سار: جميع سياراتنا متاحة حالياً.'))),
     );
     final target = _fleetKey.currentContext;
     if (target != null) {
@@ -278,7 +278,7 @@ class _HomePageState extends State<HomePage> {
               rangeSelectionMode: RangeSelectionMode.toggledOn,
               rangeStartDay: _rangeStart,
               rangeEndDay: _rangeEnd,
-              availableCalendarFormats: {_calendarFormat: _t('Mois', 'Month', 'الشهر')},
+              availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
               headerStyle: const HeaderStyle(
                 titleCentered: true,
                 formatButtonVisible: false,
@@ -572,11 +572,11 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text('CONTACT & AGENCE', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
                       SizedBox(height: 12),
-                      _FooterLine(icon: Icons.location_on_outlined, text: 'Adresse de l’agence'),
+                      _FooterLine(icon: Icons.location_on_outlined, text: _t('Adresse de l’agence', 'Agency address', 'عنوان الوكالة')),
                       SizedBox(height: 9),
-                      _FooterLine(icon: Icons.phone_outlined, text: 'Téléphone de contact'),
+                      _FooterLine(icon: Icons.phone_outlined, text: _t('Téléphone de contact', 'Contact phone', 'رقم الهاتف')),
                       SizedBox(height: 9),
-                      _FooterLine(icon: Icons.access_time, text: 'Horaires d’ouverture'),
+                      _FooterLine(icon: Icons.access_time, text: _t('Horaires d’ouverture', 'Opening hours', 'أوقات العمل')),
                     ],
                   );
                   if (compact) {
@@ -588,7 +588,7 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 34),
               const Divider(color: Color(0x33FFFFFF)),
               const SizedBox(height: 16),
-              const Text('© AUTO LOCATION ANDALOUSS — Tous droits réservés.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              Text(_t('© AUTO LOCATION ANDALOUSS — Tous droits réservés.', '© AUTO LOCATION ANDALOUSS — All rights reserved.', '© AUTO LOCATION ANDALOUSS — جميع الحقوق محفوظة.'), style: TextStyle(color: Colors.white54, fontSize: 11)),
             ],
           ),
         ),
@@ -632,7 +632,7 @@ class _PreferenceMenu extends StatelessWidget {
           PopupMenuItem(value: 'EN', child: Text('🇬🇧  English')),
           PopupMenuItem(value: 'AR', child: Text('🇲🇦  العربية')),
         ],
-        child: _PreferencePill(icon: Icons.language_rounded, value: language),
+        child: _PreferencePill(icon: Icons.language_rounded, value: language == 'FR' ? 'FR' : language == 'EN' ? 'EN' : 'AR'),
       ),
       PopupMenuButton<String>(
         tooltip: 'Devise',
@@ -683,7 +683,7 @@ class _BookingField extends StatelessWidget {
             const SizedBox(height: 5),
             Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF111827), fontSize: 12, fontWeight: FontWeight.w800)),
           ])),
-          if (label != 'PRISE EN CHARGE') const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 17),
+          if (label != 'PRISE EN CHARGE' && label != 'PICK-UP LOCATION' && label != 'مكان الاستلام') const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 17),
         ]),
       ),
     ),
