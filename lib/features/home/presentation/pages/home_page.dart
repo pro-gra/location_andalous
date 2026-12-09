@@ -447,7 +447,7 @@ class _HomePageState extends State<HomePage> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Langue et devise', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(_t('Langue et devise', 'Language and currency', 'اللغة والعملة'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: ['FR', 'EN', 'AR'].map((value) => ChoiceChip(label: Text(value), selected: _language == value, onSelected: (_) { setState(() => _language = value); Navigator.pop(context); })).toList()),
             const SizedBox(height: 12),
@@ -492,6 +492,8 @@ class _HomePageState extends State<HomePage> {
                       final model = models[index];
                       return _CarCard(
                         name: model.name,
+                        availabilityLabel: _t('DISPONIBLE', 'AVAILABLE', 'متاح'),
+                        discoverLabel: _t('Découvrir le modèle', 'View model', 'اكتشف السيارة'),
                         onTap: () => context.go('/car/${model.id}'),
                       );
                     },
@@ -567,7 +569,7 @@ class _HomePageState extends State<HomePage> {
                       SizedBox(width: 290, child: Text(_t('Location de voitures simple et confortable au Maroc.', 'Simple and comfortable car rental in Morocco.', 'تأجير سيارات سهل ومريح في المغرب.'), style: const TextStyle(color: Colors.white70, height: 1.5))),
                     ],
                   );
-                  final contact = const Column(
+                  final contact = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('CONTACT & AGENCE', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
@@ -815,8 +817,10 @@ class _DateBox extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name, required this.onTap});
+  const _CarCard({required this.name, required this.availabilityLabel, required this.discoverLabel, required this.onTap});
   final String name;
+  final String availabilityLabel;
+  final String discoverLabel;
   final VoidCallback onTap;
 
   @override
@@ -837,7 +841,7 @@ class _CarCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(color: const Color(0xFFEAF4EC), borderRadius: BorderRadius.circular(30)),
-                  child: const Text('DISPONIBLE', style: TextStyle(color: Color(0xFF367B4A), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  child: Text(availabilityLabel, style: TextStyle(color: Color(0xFF367B4A), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
                 ),
                 const Spacer(),
                 const Icon(Icons.arrow_outward_rounded, color: AppColors.muted, size: 18),
@@ -857,7 +861,7 @@ class _CarCard extends StatelessWidget {
             const SizedBox(height: 8),
             const Row(
               children: [
-                Text('Découvrir le modèle', style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(discoverLabel, style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
                 SizedBox(width: 6),
                 Icon(Icons.arrow_forward_rounded, color: AppColors.gold, size: 15),
               ],
