@@ -68,6 +68,8 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             SliverToBoxAdapter(child: _buildServices(context)),
+            SliverToBoxAdapter(child: _buildHowItWorks(context)),
+            SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleet(context, models)),
             SliverToBoxAdapter(child: _buildTrustSection(context)),
@@ -382,64 +384,121 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildPartnerSection(BuildContext context) {
+  Widget _buildHowItWorks(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
+    final steps = [
+      (Icons.calendar_month_rounded, '01', _t('Choisissez vos dates', 'Choose your dates', 'اختر تواريخك'), _t('Indiquez vos dates de départ et de retour dans le calendrier.', 'Set your pick-up and return dates in the calendar.', 'حدد تاريخ الاستلام والإرجاع في التقويم.')),
+      (Icons.directions_car_filled_rounded, '02', _t('Sélectionnez un modèle', 'Choose a model', 'اختر السيارة'), _t('Comparez nos modèles et consultez les détails de chaque voiture.', 'Explore our models and review each car’s details.', 'تصفح سياراتنا واطلع على تفاصيل كل سيارة.')),
+      (Icons.verified_outlined, '03', _t('Confirmez votre demande', 'Confirm your request', 'أكد طلبك'), _t('Envoyez votre demande. La réservation est confirmée après validation par notre équipe.', 'Send your request. Your booking is confirmed after our team reviews it.', 'أرسل طلبك. يتم تأكيد الحجز بعد مراجعته من فريقنا.')),
+    ];
     return Container(
-      color: const Color(0xFFF7F8FA),
-      padding: EdgeInsets.fromLTRB(compact ? 18 : 30, 0, compact ? 18 : 30, 64),
+      color: Colors.white,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 68),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1220),
-          child: Container(
-            padding: EdgeInsets.all(compact ? 24 : 40),
-            decoration: BoxDecoration(
-              color: const Color(0xFF050918),
-              borderRadius: BorderRadius.circular(30),
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17131A), Color(0xFF050918), Color(0xFF071B31)]),
-              boxShadow: const [BoxShadow(color: Color(0x220B172A), blurRadius: 35, offset: Offset(0, 18))],
-            ),
-            child: compact
-                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_partnerCopy(context), const SizedBox(height: 28), _partnerBenefits()])
-                : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(flex: 11, child: _partnerCopy(context)), const SizedBox(width: 42), Expanded(flex: 9, child: _partnerBenefits())]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_t('COMMENT ÇA MARCHE', 'HOW IT WORKS', 'كيف تتم العملية'), style: const TextStyle(color: Color(0xFFE87522), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              Text(_t('Votre location, en trois étapes.', 'Your rental in three simple steps.', 'استئجار سيارتك في ثلاث خطوات.'), style: TextStyle(color: AppColors.ink, fontSize: compact ? 27 : 34, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
+              const SizedBox(height: 12),
+              Text(_t('Un parcours clair, de la recherche à la confirmation.', 'A clear journey, from your search to booking confirmation.', 'خطوات واضحة من البحث حتى تأكيد الحجز.'), style: const TextStyle(color: AppColors.muted, fontSize: 14, height: 1.6)),
+              const SizedBox(height: 30),
+              LayoutBuilder(builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 850 ? 3 : constraints.maxWidth >= 560 ? 2 : 1;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  childAspectRatio: columns == 1 ? 3.2 : 1.22,
+                  children: [
+                    for (final step in steps)
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(color: const Color(0xFFFAF9F7), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFEAE6DF))),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                          Row(children: [
+                            Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFFFEFE3), borderRadius: BorderRadius.circular(14)), child: Icon(step.$1, color: const Color(0xFFE87522), size: 22)),
+                            const Spacer(),
+                            Text(step.$2, style: const TextStyle(color: Color(0xFFC8C1B6), fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                          ]),
+                          const SizedBox(height: 18),
+                          Text(step.$3, style: const TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 8),
+                          Text(step.$4, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
+                        ]),
+                      ),
+                  ],
+                );
+              }),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _partnerCopy(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(30)),
-        child: const Text('✦  CROISSANCE PARTENAIRE', style: TextStyle(color: Colors.white, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+  Widget _buildDeliveryCoverage(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 820;
+    final coverage = Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(compact ? 24 : 34),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171B23),
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF252A33), Color(0xFF11151D)]),
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.location_on_outlined, color: Color(0xFFFFA15C), size: 27),
+        const SizedBox(height: 16),
+        Text(_t('Livraison gratuite dans notre zone locale', 'Free delivery in our local area', 'توصيل مجاني في منطقتنا'), style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 10),
+        Text(_t('Profitez de la livraison gratuite à', 'Enjoy free delivery in', 'استفد من التوصيل المجاني في'), style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13)),
+        const SizedBox(height: 18),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final city in ['Mohammedia', 'Aïn Harrouda', 'Zenata', 'Mansouria'])
+            Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white24)), child: Text(city, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 22),
+        const Divider(color: Colors.white24),
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.flight_takeoff_rounded, color: Color(0xFFFFA15C), size: 20),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_t('Aéroport Mohammed V', 'Mohammed V Airport', 'مطار محمد الخامس'), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(_t('Service de prise en charge et de retour payant, sur demande.', 'Paid pick-up and drop-off service available on request.', 'خدمة استلام وإرجاع مدفوعة عند الطلب.'), style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 12, height: 1.5)),
+          ])),
+        ]),
+      ]),
+    );
+    final intro = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Text('À VOTRE SERVICE', style: TextStyle(color: Color(0xFFE87522), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 12),
+      Text(_t('La bonne voiture, au bon endroit.', 'The right car, where you need it.', 'السيارة المناسبة، في المكان المناسب.'), style: TextStyle(color: AppColors.ink, fontSize: compact ? 28 : 36, height: 1.12, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
+      const SizedBox(height: 14),
+      Text(_t('Nous facilitons votre départ avec des options de livraison adaptées à votre destination.', 'We make getting on the road easier with delivery options suited to your destination.', 'نسهل انطلاقك بخيارات توصيل تناسب وجهتك.'), style: const TextStyle(color: AppColors.muted, fontSize: 14, height: 1.7)),
       const SizedBox(height: 18),
-      const Text('Vous êtes loueur ?\nRejoignez notre réseau.', style: TextStyle(color: Colors.white, fontSize: 34, height: 1.12, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
-      const SizedBox(height: 13),
-      const Text('Donnez plus de visibilité à votre flotte et développez votre activité avec AUTO LOCATION ANDALOUSS.', style: TextStyle(color: Color(0xFFD0D7E2), fontSize: 14, height: 1.65)),
-      const SizedBox(height: 22),
-      FilledButton.icon(
-        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le parcours partenaire sera bientôt disponible.'))),
-        icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-        label: const Text('Devenir partenaire'),
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF7918), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 17), shape: const StadiumBorder()),
-      ),
-    ],
-  );
-
-  Widget _partnerBenefits() => const Column(
-    children: [
-      _PartnerBenefit(icon: Icons.verified_user_outlined, title: 'Identité partenaire vérifiée'),
-      SizedBox(height: 10),
-      _PartnerBenefit(icon: Icons.trending_up_rounded, title: 'Plus de visibilité pour vos offres'),
-      SizedBox(height: 10),
-      _PartnerBenefit(icon: Icons.star_outline_rounded, title: 'Avis après location terminée'),
-      SizedBox(height: 10),
-      _PartnerBenefit(icon: Icons.dashboard_customize_outlined, title: 'Gestion claire de votre flotte'),
-    ],
-  );
+      Row(children: [
+        const Icon(Icons.support_agent_rounded, color: Color(0xFFE87522), size: 20),
+        const SizedBox(width: 9),
+        Expanded(child: Text(_t('Un besoin particulier ? Contactez notre équipe.', 'Have a special request? Contact our team.', 'هل لديك طلب خاص؟ تواصل مع فريقنا.'), style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w700))),
+      ]),
+    ]);
+    return Container(
+      color: const Color(0xFFF4F1EB),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 68),
+      child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1220),
+        child: compact ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [intro, const SizedBox(height: 28), coverage]) : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: intro), const SizedBox(width: 54), Expanded(child: coverage)]),
+      )),
+    );
+  }
 
   void _showLanguageMenu() {
     showModalBottomSheet<void>(
@@ -723,22 +782,6 @@ class _ServiceCard extends StatelessWidget {
       Text(title, style: const TextStyle(color: Color(0xFF101827), fontSize: 17, fontWeight: FontWeight.w900)),
       const SizedBox(height: 8),
       Text(body, style: const TextStyle(color: Color(0xFF667085), fontSize: 12, height: 1.55)),
-    ]),
-  );
-}
-
-class _PartnerBenefit extends StatelessWidget {
-  const _PartnerBenefit({required this.icon, required this.title});
-  final IconData icon;
-  final String title;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-    decoration: BoxDecoration(color: const Color(0xFF141B2B), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF536073))),
-    child: Row(children: [
-      Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: Colors.white, size: 19)),
-      const SizedBox(width: 13),
-      Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800))),
     ]),
   );
 }
