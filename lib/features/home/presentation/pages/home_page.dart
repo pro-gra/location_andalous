@@ -84,7 +84,7 @@ class _HomePageState extends State<HomePage> {
         final compact = constraints.maxWidth < 760;
         return Container(
           color: AppColors.canvas,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 6, vertical: 14),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 14),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1220),
@@ -162,10 +162,10 @@ class _HomePageState extends State<HomePage> {
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: NetworkImage(
-            'https://bh-drive.com/cities/casablanca-elite.png',
+            'https://images.pexels.com/photos/13004162/pexels-photo-13004162.jpeg?auto=compress&cs=tinysrgb&w=2200',
           ),
           fit: BoxFit.cover,
-          alignment: Alignment.center,
+          alignment: const Alignment(0, 0.24),
         ),
       ),
       child: Container(
@@ -368,9 +368,9 @@ class _HomePageState extends State<HomePage> {
                   mainAxisSpacing: 16,
                   childAspectRatio: columns == 1 ? 2.3 : 1.55,
                   children: [
-                    _ServiceCard(icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Livraison à Mohammedia', 'Delivery in Mohammedia', 'التوصيل داخل المحمدية'), body: _t('Recevez votre voiture gratuitement à votre adresse à Mohammedia.', 'Free delivery of your car to your address in Mohammedia.', 'توصيل السيارة مجاناً إلى عنوانك في المحمدية.'), accent: true),
+                    _ServiceCard(icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia et villes voisines', 'Mohammedia and nearby towns', 'المحمدية والمدن المجاورة'), body: _t('Livraison gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Free delivery in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'توصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.'), accent: true),
                     _ServiceCard(icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
-                    _ServiceCard(icon: Icons.location_on_outlined, tag: _t('SUR DEMANDE', 'ON REQUEST', 'حسب الطلب'), title: _t('Livraison personnalisée', 'Custom delivery', 'توصيل إلى موقع آخر'), body: _t('Un autre lieu de rendez-vous ? Contactez-nous pour organiser la remise du véhicule.', 'Need another meeting point? Contact us to arrange delivery.', 'تحتاج إلى مكان آخر؟ تواصل معنا لتنظيم تسليم السيارة.'), accent: false),
+                    _ServiceCard(icon: Icons.location_on_outlined, tag: _t('HORS ZONE GRATUITE', 'OUTSIDE FREE ZONE', 'خارج نطاق التوصيل المجاني'), title: _t('Autres lieux sur demande', 'Other locations on request', 'مناطق أخرى عند الطلب'), body: _t('Pour les villes hors de notre zone de livraison gratuite, contactez-nous. Des frais peuvent s’appliquer selon la distance.', 'For locations outside our free delivery area, contact us. Additional fees may apply depending on distance.', 'للمناطق خارج نطاق التوصيل المجاني، يرجى التواصل معنا. قد تُطبق رسوم حسب المسافة.'), accent: false),
                   ],
                 );
               }),
@@ -742,8 +742,8 @@ class _BrandMark extends StatelessWidget {
       children: [
         Image.asset(
           'assets/images/logo/logo.png',
-          width: 118,
-          height: 62,
+          width: 172,
+          height: 78,
           fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) => Container(
             width: 42,
