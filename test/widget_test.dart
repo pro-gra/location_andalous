@@ -2,15 +2,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:location_andalous/app/app.dart';
 
 void main() {
-  testWidgets('home displays the five public vehicle models', (tester) async {
+  testWidgets('home keeps fleet hidden until a date search', (tester) async {
+    await tester.view.setPhysicalSize(const Size(1440, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const AndalousApp());
 
-    expect(find.text('Dacia Logan'), findsOneWidget);
-    expect(find.text('Dacia Sandero'), findsOneWidget);
-    expect(find.text('Peugeot 208'), findsOneWidget);
-    expect(find.text('Renault Clio 5'), findsOneWidget);
-    expect(find.text('MG ZS'), findsOneWidget);
+    expect(find.text('Dacia Logan'), findsNothing);
+    expect(find.text('Dacia Sandero'), findsNothing);
+    expect(find.text('Peugeot 208'), findsNothing);
+    expect(find.text('Renault Clio 5'), findsNothing);
+    expect(find.text('MG ZS'), findsNothing);
     expect(find.text('Economy'), findsNothing);
     expect(find.text('SUV'), findsNothing);
+    expect(find.text('COMMENT ÇA MARCHE'), findsOneWidget);
+    expect(find.text('Mohammedia'), findsWidgets);
   });
 }
