@@ -21,7 +21,7 @@ class _HomePageState extends State<HomePage> {
   DateTime? _rangeEnd;
   String _language = 'FR';
   String _currency = 'MAD';
-  bool _calendarExpanded = false;
+  bool _calendarExpanded = true;
   bool _hasSearched = false;
 
   String _t(String fr, String en, String ar) => switch (_language) {
@@ -165,7 +165,7 @@ class _HomePageState extends State<HomePage> {
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: NetworkImage(
-            'https://images.pexels.com/photos/13004162/pexels-photo-13004162.jpeg?auto=compress&cs=tinysrgb&w=2200',
+            'https://carhireagadir.com/images/articles/article_6a1af041ae32f.png',
           ),
           fit: BoxFit.cover,
           alignment: const Alignment(0, 0.24),
@@ -337,7 +337,7 @@ class _HomePageState extends State<HomePage> {
     icon: const Icon(Icons.search_rounded, size: 18),
     label: Text(_t('Voir les voitures', 'Find cars', 'اعثر على سيارة')),
     style: FilledButton.styleFrom(
-      backgroundColor: const Color(0xFFFF7918),
+      backgroundColor: const Color(0xFFB58A4A),
       foregroundColor: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -348,7 +348,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildServices(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Container(
-      color: const Color(0xFFF7F8FA),
+      color: const Color(0xFFF6F4EF),
       padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 62),
       child: Center(
         child: ConstrainedBox(
@@ -356,11 +356,11 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_t('NOS SERVICES', 'OUR SERVICES', 'خدماتنا'), style: TextStyle(color: Color(0xFFFF7918), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+              Text(_t('NOS SERVICES', 'OUR SERVICES', 'خدماتنا'), style: TextStyle(color: Color(0xFFB58A4A), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
-              Text(_t('La location, en toute simplicité.', 'Car rental, made simple.', 'تأجير السيارات بكل سهولة.'), style: TextStyle(color: Color(0xFF101827), fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
+              Text(_t('La location, en toute simplicité.', 'Car rental, made simple.', 'تأجير السيارات بكل سهولة.'), style: TextStyle(color: Color(0xFF172521), fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
               const SizedBox(height: 10),
-              Text(_t('Choisissez votre mode de livraison. Nous nous occupons du reste.', 'Choose your delivery option. We will take care of the rest.', 'اختر طريقة استلام السيارة، وسنتكفل بالباقي.'), style: TextStyle(color: Color(0xFF667085), fontSize: 14, height: 1.6)),
+              Text(_t('Choisissez votre mode de livraison. Nous nous occupons du reste.', 'Choose your delivery option. We will take care of the rest.', 'اختر طريقة استلام السيارة، وسنتكفل بالباقي.'), style: TextStyle(color: Color(0xFF718079), fontSize: 14, height: 1.6)),
               const SizedBox(height: 28),
               LayoutBuilder(builder: (context, constraints) {
                 final columns = constraints.maxWidth >= 900 ? 3 : constraints.maxWidth >= 580 ? 2 : 1;
@@ -401,7 +401,7 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_t('COMMENT ÇA MARCHE', 'HOW IT WORKS', 'كيف تتم العملية'), style: const TextStyle(color: Color(0xFFE87522), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+              Text(_t('COMMENT ÇA MARCHE', 'HOW IT WORKS', 'كيف تتم العملية'), style: const TextStyle(color: Color(0xFFB58A4A), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
               Text(_t('Votre location, en trois étapes.', 'Your rental in three simple steps.', 'استئجار سيارتك في ثلاث خطوات.'), style: TextStyle(color: AppColors.ink, fontSize: compact ? 27 : 34, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
               const SizedBox(height: 12),
@@ -423,7 +423,7 @@ class _HomePageState extends State<HomePage> {
                         decoration: BoxDecoration(color: const Color(0xFFFAF9F7), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFEAE6DF))),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                           Row(children: [
-                            Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFFFEFE3), borderRadius: BorderRadius.circular(14)), child: Icon(step.$1, color: const Color(0xFFE87522), size: 22)),
+                            Container(width: 46, height: 46, decoration: BoxDecoration(color: const Color(0xFFF3EBDD), borderRadius: BorderRadius.circular(14)), child: Icon(step.$1, color: const Color(0xFFB58A4A), size: 22)),
                             const Spacer(),
                             Text(step.$2, style: const TextStyle(color: Color(0xFFC8C1B6), fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                           ]),
@@ -479,14 +479,14 @@ class _HomePageState extends State<HomePage> {
       ]),
     );
     final intro = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Text('À VOTRE SERVICE', style: TextStyle(color: Color(0xFFE87522), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+      const Text('À VOTRE SERVICE', style: TextStyle(color: Color(0xFFB58A4A), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
       const SizedBox(height: 12),
       Text(_t('La bonne voiture, au bon endroit.', 'The right car, where you need it.', 'السيارة المناسبة، في المكان المناسب.'), style: TextStyle(color: AppColors.ink, fontSize: compact ? 28 : 36, height: 1.12, fontWeight: FontWeight.w900, letterSpacing: -1.1)),
       const SizedBox(height: 14),
       Text(_t('Nous facilitons votre départ avec des options de livraison adaptées à votre destination.', 'We make getting on the road easier with delivery options suited to your destination.', 'نسهل انطلاقك بخيارات توصيل تناسب وجهتك.'), style: const TextStyle(color: AppColors.muted, fontSize: 14, height: 1.7)),
       const SizedBox(height: 18),
       Row(children: [
-        const Icon(Icons.support_agent_rounded, color: Color(0xFFE87522), size: 20),
+        const Icon(Icons.support_agent_rounded, color: Color(0xFFB58A4A), size: 20),
         const SizedBox(width: 9),
         Expanded(child: Text(_t('Un besoin particulier ? Contactez notre équipe.', 'Have a special request? Contact our team.', 'هل لديك طلب خاص؟ تواصل مع فريقنا.'), style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w700))),
       ]),
@@ -591,7 +591,7 @@ class _HomePageState extends State<HomePage> {
       child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1000),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('FAQ', style: TextStyle(color: Color(0xFFE87522), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+          const Text('FAQ', style: TextStyle(color: Color(0xFFB58A4A), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           Text(_t('Questions fréquentes', 'Frequently asked questions', 'الأسئلة الشائعة'), style: TextStyle(color: AppColors.ink, fontSize: compact ? 27 : 33, fontWeight: FontWeight.w900, letterSpacing: -1)),
           const SizedBox(height: 22),
@@ -602,7 +602,7 @@ class _HomePageState extends State<HomePage> {
                 ExpansionTile(
                   tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                   childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                  iconColor: const Color(0xFFE87522),
+                  iconColor: const Color(0xFFB58A4A),
                   collapsedIconColor: AppColors.muted,
                   title: Text(questions[i].$1, style: const TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
                   children: [Align(alignment: AlignmentDirectional.centerStart, child: Text(questions[i].$2, style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.65)))],
@@ -617,7 +617,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(width: 12),
             FilledButton(
               onPressed: _scrollToBooking,
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE87522), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15), shape: const StadiumBorder()),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB58A4A), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15), shape: const StadiumBorder()),
               child: Text(_t('Réserver', 'Book now', 'احجز الآن')),
             ),
           ]),
@@ -789,7 +789,7 @@ class _BookingField extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xFFF4F6F8),
+    color: const Color(0xFFF6F4EF),
     borderRadius: BorderRadius.circular(14),
     child: InkWell(
       onTap: onTap,
@@ -797,14 +797,14 @@ class _BookingField extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: Row(children: [
-          Icon(icon, color: const Color(0xFF34445B), size: 19),
+          Icon(icon, color: const Color(0xFF245B4B), size: 19),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: Color(0xFF64748B), fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
+            Text(label, style: const TextStyle(color: Color(0xFF718079), fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
-            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF111827), fontSize: 12, fontWeight: FontWeight.w800)),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF172521), fontSize: 12, fontWeight: FontWeight.w800)),
           ])),
-          if (label != 'PRISE EN CHARGE' && label != 'PICK-UP LOCATION' && label != 'مكان الاستلام') const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 17),
+          if (label != 'PRISE EN CHARGE' && label != 'PICK-UP LOCATION' && label != 'مكان الاستلام') const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF718079), size: 17),
         ]),
       ),
     ),
@@ -824,14 +824,14 @@ class _ServiceCard extends StatelessWidget {
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE7EAF0)), boxShadow: const [BoxShadow(color: Color(0x080B172A), blurRadius: 18, offset: Offset(0, 7))]),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Container(width: 46, height: 46, decoration: BoxDecoration(color: accent ? const Color(0xFFFFF0E5) : const Color(0xFFF0F3F7), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: accent ? const Color(0xFFFF7918) : const Color(0xFF23344D), size: 23)),
+        Container(width: 46, height: 46, decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: accent ? const Color(0xFFB58A4A) : const Color(0xFF245B4B), size: 23)),
         const Spacer(),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: accent ? const Color(0xFFFFF0E5) : const Color(0xFFF0F3F7), borderRadius: BorderRadius.circular(30)), child: Text(tag, style: TextStyle(color: accent ? const Color(0xFFE9690C) : const Color(0xFF526174), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(30)), child: Text(tag, style: TextStyle(color: accent ? const Color(0xFF8A6735) : const Color(0xFF526174), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
       ]),
       const Spacer(),
-      Text(title, style: const TextStyle(color: Color(0xFF101827), fontSize: 17, fontWeight: FontWeight.w900)),
+      Text(title, style: const TextStyle(color: Color(0xFF172521), fontSize: 17, fontWeight: FontWeight.w900)),
       const SizedBox(height: 8),
-      Text(body, style: const TextStyle(color: Color(0xFF667085), fontSize: 12, height: 1.55)),
+      Text(body, style: const TextStyle(color: Color(0xFF718079), fontSize: 12, height: 1.55)),
     ]),
   );
 }
