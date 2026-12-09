@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const ink = Color(0xFF172B3A);
-  static const navy = Color(0xFF203B4D);
-  static const gold = Color(0xFFC6A46A);
+  static const ink = Color(0xFF1A1A1A);
+  static const navy = Color(0xFF1A1A1A);
+  static const gold = Color(0xFFC99E42);
+  static const goldLight = Color(0xFFD4A038);
   static const canvas = Color(0xFFF7F5F0);
   static const surface = Color(0xFFFFFFFF);
-  static const muted = Color(0xFF71808A);
-  static const border = Color(0xFFE7E4DD);
+  static const muted = Color(0xFF77736B);
+  static const border = Color(0xFFE9E3D8);
 }
 
 abstract final class AppTheme {
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.navy,
+      seedColor: AppColors.gold,
       brightness: Brightness.light,
       surface: AppColors.surface,
     );
@@ -21,7 +22,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme.copyWith(
-        primary: AppColors.navy,
+        primary: AppColors.ink,
         secondary: AppColors.gold,
         surface: AppColors.canvas,
       ),
