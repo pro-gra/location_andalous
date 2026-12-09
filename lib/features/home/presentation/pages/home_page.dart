@@ -486,29 +486,11 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: 520,
+                      mainAxisExtent: 430,
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
-                      final imagePaths = switch (model.id) {
-                        'dacia-logan' => [
-                          'https://carimage.dev/images/previews/dacia/logan/2021/silver/front-3-4-600.webp',
-                        ],
-                        'dacia-sandero' => [
-                          'https://carimage.dev/images/previews/dacia/sandero/2026/silver/front-3-4-600.webp',
-                        ],
-                        'peugeot-208' => [
-                          'https://carimage.dev/images/previews/peugeot/208/2020/silver/front-3-4-600.webp',
-                        ],
-                        'renault-clio-5' => [
-                          'https://carimage.dev/images/previews/renault/clio/2021/silver/front-3-4-600.webp',
-                        ],
-                        'mg-zs' => [
-                          'https://carimage.dev/images/previews/mg/zs/2021/silver/front-3-4-600.webp',
-                        ],
-                        _ => const <String>[],
-                      };
-                      final fallbackImage = switch (model.id) {
+                      final imagePath = switch (model.id) {
                         'dacia-logan' => 'assets/images/cars/dacia_logan_grey/dacia-logan-grey.png',
                         'dacia-sandero' => 'assets/images/cars/dacia_sandero_grey/sandero-stepway-grey.png',
                         'peugeot-208' => 'assets/images/cars/peugeot_grey/peugeot-208-grey.png',
@@ -518,9 +500,8 @@ class _HomePageState extends State<HomePage> {
                       };
                       return _CarCard(
                         name: model.name,
-                        imagePaths: imagePaths,
-                        fallbackImagePath: fallbackImage,
-                        availabilityLabel: _t('DISPONIBLE', 'AVAILABLE', 'متاح'),
+                        imagePath: imagePath,
+                        eyebrow: _t('NOTRE FLOTTE', 'OUR FLEET', 'أسطولنا'),
                         discoverLabel: _t('Découvrir le modèle', 'View model', 'اكتشف السيارة'),
                         onTap: () => context.go('/car/${model.id}'),
                       );
@@ -847,211 +828,141 @@ class _DateBox extends StatelessWidget {
 class _CarCard extends StatelessWidget {
   const _CarCard({
     required this.name,
-    required this.imagePaths,
-    required this.fallbackImagePath,
-    required this.availabilityLabel,
+    required this.imagePath,
+    required this.eyebrow,
     required this.discoverLabel,
     required this.onTap,
   });
 
   final String name;
-  final List<String> imagePaths;
-  final String fallbackImagePath;
-  final String availabilityLabel;
+  final String imagePath;
+  final String eyebrow;
   final String discoverLabel;
   final VoidCallback onTap;
-
-  Widget _fallback() => fallbackImagePath.isEmpty
-      ? const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76)
-      : Image.asset(
-          fallbackImagePath,
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) =>
-              const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
-        );
-
-  Widget _carImage(String path) {
-    if (!path.startsWith('https://')) {
-      return Image.asset(
-        path,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => _fallback(),
-      );
-    }
-    return Image.network(
-      path,
-      fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) => _fallback(),
-    );
-  }
 
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Ink(
+          child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE8E5DF)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0D172033),
-                  blurRadius: 28,
-                  offset: Offset(0, 12),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE8E6E1)),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF2E8B57),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          availabilityLabel,
-                          style: const TextStyle(
-                            color: Color(0xFF397451),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.15,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF4F3F0),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          left: 30,
+                          right: 30,
+                          bottom: 30,
+                          child: Container(
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: const Color(0x180F172A),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F2EC),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.north_east_rounded,
-                          color: Color(0xFF343A40),
-                          size: 17,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Container(
-                        width: double.infinity,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFF7F5F0), Color(0xFFECE8DF)],
-                          ),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned(
-                              left: 22,
-                              right: 22,
-                              bottom: 27,
-                              child: Container(
-                                height: 1,
-                                color: const Color(0xFFD8D2C7),
+                        if (imagePath.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 22, 12, 28),
+                            child: Image.asset(
+                              imagePath,
+                              width: double.infinity,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(Icons.directions_car_rounded, size: 82, color: AppColors.gold),
+                            ),
+                          )
+                        else
+                          const Icon(Icons.directions_car_rounded, size: 82, color: AppColors.gold),
+                        Positioned(
+                          top: 14,
+                          left: 14,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .9),
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            child: Text(
+                              eyebrow,
+                              style: const TextStyle(
+                                color: Color(0xFF5F625F),
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.05,
                               ),
                             ),
-                            if (imagePaths.isEmpty)
-                              _fallback()
-                            else
-                              PageView(
-                                children: imagePaths
-                                    .map(
-                                      (path) => Center(
-                                        child: Transform.scale(
-                                          scale: 1.22,
-                                          child: _carImage(path),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 7, 18, 18),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF171B20),
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.35,
                               ),
-                            Positioned(
-                              left: 14,
-                              bottom: 11,
-                              child: Text(
-                                'AUTO LOCATION ANDALOUSS',
-                                style: TextStyle(
-                                  color: const Color(0xFF7B786F).withValues(alpha: .75),
-                                  fontSize: 8,
-                                  letterSpacing: 1.45,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              discoverLabel,
+                              style: const TextStyle(
+                                color: Color(0xFF777A78),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF171B22),
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.45,
-                    ),
-                  ),
-                  const SizedBox(height: 13),
-                  Container(
-                    height: 1,
-                    color: const Color(0xFFEDEAE4),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          discoverLabel,
-                          style: const TextStyle(
-                            color: Color(0xFF6C706F),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      const SizedBox(width: 12),
                       Container(
-                        width: 30,
-                        height: 30,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF17212B),
-                          shape: BoxShape.circle,
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.ink,
+                          borderRadius: BorderRadius.circular(13),
                         ),
                         child: const Icon(
                           Icons.arrow_forward_rounded,
                           color: Colors.white,
-                          size: 15,
+                          size: 19,
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
