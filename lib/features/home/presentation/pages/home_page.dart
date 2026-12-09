@@ -859,9 +859,9 @@ class _CarCard extends StatelessWidget {
             ),
             Text(name, style: const TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            const Row(
+            Row(
               children: [
-                Text(discoverLabel, style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(discoverLabel, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
                 SizedBox(width: 6),
                 Icon(Icons.arrow_forward_rounded, color: AppColors.gold, size: 15),
               ],
