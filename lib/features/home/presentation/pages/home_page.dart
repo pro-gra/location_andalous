@@ -486,7 +486,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: 270,
+                      mainAxisExtent: 390,
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
@@ -857,7 +857,7 @@ class _CarCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: Container(
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -876,22 +876,19 @@ class _CarCard extends StatelessWidget {
               child: Center(
                 child: Container(
                   width: double.infinity,
-                  height: 130,
+                  height: 250,
                   decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(15)),
                   clipBehavior: Clip.antiAlias,
                   child: imagePaths.isEmpty
                       ? const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76)
                       : PageView(
                           children: imagePaths
-                              .map((path) => Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Image.asset(
+                              .map((path) => Image.asset(
                                       path,
                                       fit: BoxFit.contain,
                                       errorBuilder: (context, error, stackTrace) =>
                                           const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
-                                    ),
-                                  ))
+                                    ))
                               .toList(),
                         ),
                 ),
