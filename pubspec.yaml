@@ -24,3 +24,12 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/logo/
+    - assets/images/cars/dacia_logan/
+    - assets/images/cars/dacia_sandero/
+    - assets/images/cars/peugeot_208/
+    - assets/images/cars/renault_clio_5/
+    - assets/images/cars/mg_zs/
+    - assets/images/general/
+    - assets/images/icons/
