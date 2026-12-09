@@ -22,6 +22,7 @@ class _HomePageState extends State<HomePage> {
   String _language = 'FR';
   String _currency = 'MAD';
   bool _calendarExpanded = false;
+  bool _hasSearched = false;
 
   String _t(String fr, String en, String ar) => switch (_language) {
     'EN' => en,
@@ -47,9 +48,7 @@ class _HomePageState extends State<HomePage> {
       );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(_t('Bonne nouvelle : tous nos modèles sont disponibles pour le moment.', 'Good news: all our models are currently available.', 'خبر سار: جميع سياراتنا متاحة حالياً.'))),
-    );
+    setState(() => _hasSearched = true);
     final target = _fleetKey.currentContext;
     if (target != null) {
       Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
@@ -69,7 +68,8 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             SliverToBoxAdapter(child: _buildServices(context)),
-            SliverToBoxAdapter(child: _buildFleet(context, models)),
+            if (_hasSearched)
+              SliverToBoxAdapter(child: _buildFleet(context, models)),
             SliverToBoxAdapter(child: _buildTrustSection(context)),
             SliverToBoxAdapter(child: _buildFooter(context)),
           ],
@@ -309,6 +309,7 @@ class _HomePageState extends State<HomePage> {
                 _rangeStart = start;
                 _rangeEnd = end;
                 _focusedDay = focusedDay;
+                _hasSearched = false;
               }),
               onPageChanged: (focusedDay) => _focusedDay = focusedDay,
             ),
