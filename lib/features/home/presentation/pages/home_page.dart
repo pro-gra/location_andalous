@@ -505,7 +505,7 @@ class _HomePageState extends State<HomePage> {
                         ],
                         'renault-clio-5' => [
                           'assets/images/cars/renault_clio_5/clio5-black.png',
-                          'assets/images/cars/cars/clio5_grey/clio5-grey.png',
+                          'assets/images/cars/clio5_grey/clio5-grey.png',
                         ],
                         'mg-zs' => [
                           'assets/images/cars/mg_zs/MGZS.png',
