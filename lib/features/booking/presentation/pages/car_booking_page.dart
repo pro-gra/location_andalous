@@ -16,11 +16,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _name = TextEditingController(), _phone = TextEditingController(), _notes = TextEditingController();
   String _delivery = 'Mohammedia';
   String get _image => switch (widget.modelId) {
-    'dacia-logan' => 'assets/images/cars/dacia_logan_grey/dacia-logan-grey.png',
-    'dacia-sandero' => 'assets/images/cars/dacia_sandero_grey/sandero-stepway-grey.png',
-    'peugeot-208' => 'assets/images/cars/peugeot_grey/peugeot-208-grey.png',
-    'renault-clio-5' => 'assets/images/cars/clio5_grey/clio5-grey.png',
-    'mg-zs' => 'assets/images/cars/mg_zs/MGZS.png',
+    'dacia-logan' => 'https://gjekcnwkyczhneilxnid.supabase.co/storage/v1/object/public/car-images/562a4b53-8643-48cc-a4e2-f60900ba3902/1758907680579-80w6d32y9l.png',
+    'dacia-sandero' => 'https://bibacars.com/storage/vehicles/PPgwueU0LXA8l0YRhebkZx7SuDrjzipbVteBPwuV.jpg',
+    'peugeot-208' => 'https://cdn.cars2buy.co.uk/assets/images/vehicles/Pix/Peugeot/208/2/5Hatchback%20Allure_25/peugeot_25208allurehb2fbfr_lowaggressive.png?width=1200',
+    'renault-clio-5' => 'https://www.bagajhacmi.com/images/auto/6_6_31e94_0.JPG',
+    'mg-zs' => 'https://www.headlightmag.com/hlmwp/wp-content/uploads/2022/10/MG-ZS-MY2022-Silver.jpg',
     _ => '',
   };
   String _date(DateTime? d) => d == null ? 'À sélectionner' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -58,7 +58,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   }
 
   Widget _photo(String name) => Container(height: 390, width: double.infinity, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: const Color(0xFFECEFEA), borderRadius: BorderRadius.circular(24)), child: Stack(fit: StackFit.expand, children: [
-    Padding(padding: const EdgeInsets.all(25), child: Image.asset(_image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.directions_car, size: 120, color: AppColors.green))),
+    Padding(padding: const EdgeInsets.all(25), child: Image.network(_image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.directions_car, size: 120, color: AppColors.green))),
     Positioned(left: 18, top: 18, child: _tag('AUTO LOCATION ANDALOUSS')),
     Positioned(right: 18, bottom: 16, child: Text(name, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800))),
   ]));
