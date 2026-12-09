@@ -115,9 +115,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget _fleetPreview() => _panel('ÉTAT DU PARC', Column(children: [for (final v in initialVehicles.take(5)) _vehicleLine(v), Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _section = 2), child: const Text('Voir toute la flotte')))]));
   Widget _operationsPreview() => _panel('À CONFIGURER', Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
     _SetupLine(Icons.verified_user_outlined, 'Authentification administrateur', 'Firebase Auth + rôle admin'),
-    _setupLine(Icons.cloud_outlined, 'Base de données', 'Firestore et règles de sécurité'),
-    _setupLine(Icons.photo_camera_outlined, 'Dossiers véhicules', 'Photos, état et kilométrage'),
-    _setupLine(Icons.picture_as_pdf_outlined, 'Contrats PDF', 'Génération après validation'),
+    _SetupLine(Icons.cloud_outlined, 'Base de données', 'Firestore et règles de sécurité'),
+    _SetupLine(Icons.photo_camera_outlined, 'Dossiers véhicules', 'Photos, état et kilométrage'),
+    _SetupLine(Icons.picture_as_pdf_outlined, 'Contrats PDF', 'Génération après validation'),
   ]));
 
   Widget _fleetSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
