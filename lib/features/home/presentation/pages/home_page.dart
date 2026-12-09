@@ -14,6 +14,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _fleetKey = GlobalKey();
+  final _footerKey = GlobalKey();
   DateTime _focusedDay = DateTime.now();
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
@@ -407,6 +408,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFooter(BuildContext context) {
     return Container(
+      key: _footerKey,
       color: AppColors.ink,
       padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 700 ? 20 : 28, 42, MediaQuery.sizeOf(context).width < 700 ? 20 : 28, 28),
       child: Center(
@@ -461,7 +463,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _scrollToFooter() {
-    final target = context.findRenderObject();
+    final target = _footerKey.currentContext;
     if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450));
   }
 }
