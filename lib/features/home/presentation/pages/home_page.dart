@@ -490,8 +490,32 @@ class _HomePageState extends State<HomePage> {
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
+                      final imagePaths = switch (model.id) {
+                        'dacia-logan' => [
+                          'assets/images/cars/dacia_logan/dacia-logan-black.png',
+                          'assets/images/cars/dacia_logan_grey/dacia-logan-grey.png',
+                        ],
+                        'dacia-sandero' => [
+                          'assets/images/cars/dacia_sandero/sandero-stepway-black.png',
+                          'assets/images/cars/dacia_sandero_grey/sandero-stepway-grey.png',
+                        ],
+                        'peugeot-208' => [
+                          'assets/images/cars/peugeot_208/peugeot-208-black.png',
+                          'assets/images/cars/peugeot_grey/peugeot-208-grey.png',
+                        ],
+                        'renault-clio-5' => [
+                          'assets/images/cars/renault_clio_5/clio5-black.png',
+                          'assets/images/cars/cars/clio5_grey/clio5-grey.png',
+                        ],
+                        'mg-zs' => [
+                          'assets/images/cars/mg_zs/MGZS.png',
+                          'assets/images/cars/mg_zs/mg-zs-black.png',
+                        ],
+                        _ => const <String>[],
+                      };
                       return _CarCard(
                         name: model.name,
+                        imagePaths: imagePaths,
                         availabilityLabel: _t('DISPONIBLE', 'AVAILABLE', 'متاح'),
                         discoverLabel: _t('Découvrir le modèle', 'View model', 'اكتشف السيارة'),
                         onTap: () => context.go('/car/${model.id}'),
@@ -817,8 +841,9 @@ class _DateBox extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name, required this.availabilityLabel, required this.discoverLabel, required this.onTap});
+  const _CarCard({required this.name, required this.imagePaths, required this.availabilityLabel, required this.discoverLabel, required this.onTap});
   final String name;
+  final List<String> imagePaths;
   final String availabilityLabel;
   final String discoverLabel;
   final VoidCallback onTap;
@@ -853,7 +878,22 @@ class _CarCard extends StatelessWidget {
                   width: double.infinity,
                   height: 130,
                   decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(15)),
-                  child: const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
+                  clipBehavior: Clip.antiAlias,
+                  child: imagePaths.isEmpty
+                      ? const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76)
+                      : PageView(
+                          children: imagePaths
+                              .map((path) => Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Image.asset(
+                                      path,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (context, error, stackTrace) =>
+                                          const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
                 ),
               ),
             ),
