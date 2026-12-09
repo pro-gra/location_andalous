@@ -486,7 +486,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: 490,
+                      mainAxisExtent: 520,
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
@@ -508,9 +508,18 @@ class _HomePageState extends State<HomePage> {
                         ],
                         _ => const <String>[],
                       };
+                      final fallbackImage = switch (model.id) {
+                        'dacia-logan' => 'assets/images/cars/dacia_logan_grey/dacia-logan-grey.png',
+                        'dacia-sandero' => 'assets/images/cars/dacia_sandero_grey/sandero-stepway-grey.png',
+                        'peugeot-208' => 'assets/images/cars/peugeot_grey/peugeot-208-grey.png',
+                        'renault-clio-5' => 'assets/images/cars/clio5_grey/clio5-grey.png',
+                        'mg-zs' => 'assets/images/cars/mg_zs/MGZS.png',
+                        _ => '',
+                      };
                       return _CarCard(
                         name: model.name,
                         imagePaths: imagePaths,
+                        fallbackImagePath: fallbackImage,
                         availabilityLabel: _t('DISPONIBLE', 'AVAILABLE', 'متاح'),
                         discoverLabel: _t('Découvrir le modèle', 'View model', 'اكتشف السيارة'),
                         onTap: () => context.go('/car/${model.id}'),
@@ -836,80 +845,217 @@ class _DateBox extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name, required this.imagePaths, required this.availabilityLabel, required this.discoverLabel, required this.onTap});
+  const _CarCard({
+    required this.name,
+    required this.imagePaths,
+    required this.fallbackImagePath,
+    required this.availabilityLabel,
+    required this.discoverLabel,
+    required this.onTap,
+  });
+
   final String name;
   final List<String> imagePaths;
+  final String fallbackImagePath;
   final String availabilityLabel;
   final String discoverLabel;
   final VoidCallback onTap;
 
+  Widget _fallback() => fallbackImagePath.isEmpty
+      ? const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76)
+      : Image.asset(
+          fallbackImagePath,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) =>
+              const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
+        );
+
+  Widget _carImage(String path) {
+    if (!path.startsWith('https://')) {
+      return Image.asset(
+        path,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => _fallback(),
+      );
+    }
+    return Image.network(
+      path,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) => _fallback(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.surface,
-    borderRadius: BorderRadius.circular(20),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)),
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFEAF4EC), borderRadius: BorderRadius.circular(30)),
-                  child: Text(availabilityLabel, style: TextStyle(color: Color(0xFF367B4A), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFE8E5DF)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0D172033),
+                  blurRadius: 28,
+                  offset: Offset(0, 12),
                 ),
-                const Spacer(),
-                const Icon(Icons.arrow_outward_rounded, color: AppColors.muted, size: 18),
               ],
             ),
-            Expanded(
-              child: Center(
-                child: Container(
-                  width: double.infinity,
-                  height: 350,
-                  decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(15)),
-                  clipBehavior: Clip.antiAlias,
-                  child: imagePaths.isEmpty
-                      ? const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76)
-                      : PageView(
-                          children: imagePaths
-                              .map((path) => path.startsWith('https://')
-                                  ? Image.network(
-                                      path,
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (context, error, stackTrace) =>
-                                          const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
-                                    )
-                                  : Image.asset(
-                                      path,
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (context, error, stackTrace) =>
-                                          const Icon(Icons.directions_car_filled_rounded, color: AppColors.gold, size: 76),
-                                    ))
-                              .toList(),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF2E8B57),
+                          shape: BoxShape.circle,
                         ),
-                ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          availabilityLabel,
+                          style: const TextStyle(
+                            color: Color(0xFF397451),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.15,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F2EC),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.north_east_rounded,
+                          color: Color(0xFF343A40),
+                          size: 17,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFF7F5F0), Color(0xFFECE8DF)],
+                          ),
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned(
+                              left: 22,
+                              right: 22,
+                              bottom: 27,
+                              child: Container(
+                                height: 1,
+                                color: const Color(0xFFD8D2C7),
+                              ),
+                            ),
+                            if (imagePaths.isEmpty)
+                              _fallback()
+                            else
+                              PageView(
+                                children: imagePaths
+                                    .map(
+                                      (path) => Center(
+                                        child: Transform.scale(
+                                          scale: 1.22,
+                                          child: _carImage(path),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            Positioned(
+                              left: 14,
+                              bottom: 11,
+                              child: Text(
+                                'AUTO LOCATION ANDALOUSS',
+                                style: TextStyle(
+                                  color: const Color(0xFF7B786F).withValues(alpha: .75),
+                                  fontSize: 8,
+                                  letterSpacing: 1.45,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF171B22),
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.45,
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+                  Container(
+                    height: 1,
+                    color: const Color(0xFFEDEAE4),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          discoverLabel,
+                          style: const TextStyle(
+                            color: Color(0xFF6C706F),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF17212B),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 15,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            Text(name, style: const TextStyle(color: AppColors.ink, fontSize: 19, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Text(discoverLabel, style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600)),
-                SizedBox(width: 6),
-                Icon(Icons.arrow_forward_rounded, color: AppColors.gold, size: 15),
-              ],
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 class _TrustCard extends StatelessWidget {
