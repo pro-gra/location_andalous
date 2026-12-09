@@ -1,0 +1,24 @@
+name: Flutter quality checks
+
+on:
+  push:
+    branches: [feat/flutter-architecture-foundation]
+  pull_request:
+    branches: [feat/flutter-architecture-foundation]
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.5'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Run widget tests
+        run: flutter test
+      - name: Build web app
+        run: flutter build web --release
