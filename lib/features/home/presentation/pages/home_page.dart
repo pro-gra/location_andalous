@@ -486,7 +486,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: 390,
+                      mainAxisExtent: 490,
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
@@ -876,7 +876,7 @@ class _CarCard extends StatelessWidget {
               child: Center(
                 child: Container(
                   width: double.infinity,
-                  height: 250,
+                  height: 350,
                   decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(15)),
                   clipBehavior: Clip.antiAlias,
                   child: imagePaths.isEmpty
