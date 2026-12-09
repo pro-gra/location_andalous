@@ -218,7 +218,7 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontSize: 48, height: 1.06, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -1.8),
         ),
         const SizedBox(height: 18),
-        const Text(
+        Text(
           'Trouvez la voiture idéale pour vos déplacements. Choisissez vos dates et découvrez notre sélection de véhicules.',
           style: TextStyle(fontSize: 16, height: 1.65, color: Colors.white.withValues(alpha: 0.88)),
         ),
