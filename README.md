@@ -34,7 +34,7 @@ The `/admin` route is protected by Firebase Authentication and an enabled `admin
 
 ## Setup
 
-See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) before running the app. The existing Firebase project is `location-andalous`.
+See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) before running the app. The Firebase project is `locationandalous`. See `FIREBASE_SETUP.md` for configuration and deployment.
 
 ```powershell
 flutter pub get
