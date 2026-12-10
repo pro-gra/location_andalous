@@ -1,3 +1,5 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -53,6 +55,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _notes = TextEditingController();
   String _delivery = 'Mohammedia';
   int _variantIndex = 0;
+  bool _isSubmitting = false;
 
   static DateTime _today() {
     final n = DateTime.now();
@@ -169,7 +172,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
                 LayoutBuilder(builder: (context, c) {
                   final narrow = c.maxWidth < 860;
                   final specs = _specs(model);
-                  final form = _request(model.name);
+                  final form = _request(model);
                   if (narrow) {
                     return Column(children: [specs, const SizedBox(height: 20), form]);
                   }
@@ -402,7 +405,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
 
   // ----------------------------------------------------------- request form
 
-  Widget _request(String model) => _panel('DEMANDE DE LOCATION', [
+  Widget _request(CarModel model) => _panel('DEMANDE DE LOCATION', [
         const Text('Choisissez vos dates', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
         Row(children: [
@@ -472,9 +475,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
-            onPressed: () => _submit(model),
-            icon: const Icon(Icons.send_rounded),
-            label: const Text('Préparer ma demande'),
+            onPressed: _isSubmitting ? null : () => _submit(model),
+            icon: _isSubmitting
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.send_rounded),
+            label: Text(_isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'),
           ),
         ),
         const SizedBox(height: 8),
@@ -484,7 +489,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
       ]);
 
-  void _submit(String model) {
+  Future<void> _submit(CarModel model) async {
     final start = _start;
     final end = _end;
     if (start == null || end == null || !end.isAfter(start)) {
@@ -495,17 +500,67 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
       return;
     }
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Demande renseignée'),
-        content: Text(
-          'Votre demande pour $model du ${_date(start)} au ${_date(end)} est prête. '
-          'Elle ne sera transmise qu’après activation du service de réservation.',
+    if (Firebase.apps.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le service de réservation sera disponible après la configuration Firebase de l’agence.')));
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final callable = FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('submitBookingRequest');
+      final result = await callable.call({
+        'modelId': model.id,
+        'customerName': _name.text.trim(),
+        'phone': _phone.text.trim(),
+        'notes': _notes.text.trim(),
+        'deliveryLocation': _delivery,
+        'startDate': formatDate(start),
+        'endDate': formatDate(end),
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Demande envoyée'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Votre demande pour ${model.name} a bien été transmise à l’agence. Elle reste en attente de validation.'),
+              const SizedBox(height: 16),
+              const Text('VOTRE CODE DE SUIVI', style: TextStyle(color: AppColors.brassDeep, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 6),
+              SelectableText('${data['trackingCode'] ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 23, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s). Le montant définitif sera confirmé par l’agence.'),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.go('/my-bookings');
+              },
+              child: const Text('Suivre ma demande'),
+            ),
+          ],
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer'))],
-      ),
-    );
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Impossible d’envoyer la demande. Réessayez.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Une erreur est survenue. Vérifiez votre connexion puis réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   // --------------------------------------------------------------- helpers
