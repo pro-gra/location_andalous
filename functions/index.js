@@ -271,20 +271,26 @@ exports.createMaintenanceBlock = onCall(async (request) => {
   const start = parseDate(request.data?.startDate, "début maintenance");
   const end = parseDate(request.data?.endDate, "fin maintenance");
   if (!vehicleId || !reason || end <= start) fail("invalid-argument", "Informations de maintenance invalides.");
-  const vehicle = await db.collection("vehicles").doc(vehicleId).get();
-  if (!vehicle.exists) fail("not-found", "Véhicule introuvable.");
-  const ref = await db.collection("maintenance").add({
-    vehicleId,
-    registrationNumber: vehicle.data().registrationNumber,
-    modelId: vehicle.data().modelId,
-    reason,
-    startDate: Timestamp.fromDate(start),
-    endDate: Timestamp.fromDate(end),
-    status: "planned",
-    createdBy: admin.uid,
-    createdAt: Timestamp.now(),
+  const vehicleRef = db.collection("vehicles").doc(vehicleId);
+  const maintenanceRef = db.collection("maintenance").doc();
+  await db.runTransaction(async (transaction) => {
+    const vehicle = await transaction.get(vehicleRef);
+    if (!vehicle.exists) fail("not-found", "Véhicule introuvable.");
+    const conflict = await findConflicts(transaction, vehicleId, start, end);
+    if (conflict) fail("already-exists", "Cette période chevauche une réservation ou une autre maintenance.");
+    transaction.create(maintenanceRef, {
+      vehicleId,
+      registrationNumber: vehicle.data().registrationNumber,
+      modelId: vehicle.data().modelId,
+      reason,
+      startDate: Timestamp.fromDate(start),
+      endDate: Timestamp.fromDate(end),
+      status: "planned",
+      createdBy: admin.uid,
+      createdAt: Timestamp.now(),
+    });
   });
-  return { success: true, maintenanceId: ref.id };
+  return { success: true, maintenanceId: maintenanceRef.id };
 });
 
 exports.recordPayment = onCall(async (request) => {
