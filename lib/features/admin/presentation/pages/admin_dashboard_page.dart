@@ -13,7 +13,7 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Vue générale', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue', 'Contenu du site'];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue', 'Contenu du site'];
   final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined, Icons.web_outlined];
 
   @override
@@ -643,11 +643,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _pageIntro('Bienvenue dans votre agence.', 'Connectez Firebase, initialisez le parc et commencez à gérer les demandes.'),
+            _pageIntro('Bienvenue dans votre agence.', 'Votre activité et vos réservations au même endroit.'),
             const SizedBox(height: 18),
-            FilledButton.icon(onPressed: _initializeAgency, icon: const Icon(Icons.cloud_upload_outlined), label: const Text('Initialiser les modèles et les 9 véhicules')),
-            const SizedBox(height: 18),
-            _panel('CONFIGURATION REQUISE', const Text('Les données opérationnelles ne sont pas encore accessibles. Vérifiez que les fonctions Firebase sont déployées et que ce compte possède le rôle owner/admin.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))),
+            _panel('TABLEAU DE BORD INDISPONIBLE', Text('Impossible de charger les données de l’agence. Vérifiez les fonctions Firebase et les droits administrateur. Détail : ${snapshot.error}', style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))),
           ],
         );
       }
@@ -659,18 +657,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _pageIntro('Bonjour, bienvenue dans votre agence.', 'Voici votre activité en temps réel pour STE : AUTO LOCATION ANDALOUSS.'),
+          _pageIntro('Bonjour, bienvenue dans votre agence.', 'Gérez vos demandes, vos locations et vos véhicules depuis un seul endroit.'),
           const SizedBox(height: 14),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              onPressed: _initializeAgency,
-              icon: const Icon(Icons.cloud_upload_outlined),
-              label: const Text('Initialiser les modèles et les 9 véhicules'),
-            ),
-          ),
-          const SizedBox(height: 22),
-          LayoutBuilder(builder: (context, constraints) {
+          const SizedBox(height: 22),          LayoutBuilder(builder: (context, constraints) {
             final columns = constraints.maxWidth > 1000 ? 4 : constraints.maxWidth > 620 ? 2 : 1;
             return GridView.count(
               shrinkWrap: true,
@@ -742,9 +731,19 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         future: _loadReservations(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('PARC AUTOMOBILE', const Text('Impossible de charger les véhicules. Lancez l’initialisation du parc depuis Firebase.', style: TextStyle(color: AppColors.muted)));
+          if (snapshot.hasError) return _panel('PARC AUTOMOBILE', const Text('Impossible de charger les véhicules. Vérifiez la connexion au service de gestion.', style: TextStyle(color: AppColors.muted)));
           final vehicles = snapshot.data!['vehicles'] as List<Map<String, dynamic>>;
-          return _panel('VÉHICULES ET IMMATRICULATIONS · ${vehicles.length}', Column(
+          if (vehicles.isEmpty) {
+            return _panel('PRÉPARER VOTRE PARC AUTOMOBILE', Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Ajoutez automatiquement les 5 modèles et les 9 véhicules de départ. Vous pourrez ensuite modifier les immatriculations et les disponibilités.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
+                const SizedBox(height: 14),
+                FilledButton.icon(onPressed: _initializeAgency, icon: const Icon(Icons.directions_car_outlined), label: const Text('Ajouter les véhicules de l’agence')),
+              ],
+            ));
+          }
+          return _panel('VÉHICULES DE L’AGENCE · ${vehicles.length}', Column(
             children: [
               for (final vehicle in vehicles) _vehicleDocumentLine(vehicle),
             ],
