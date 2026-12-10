@@ -666,15 +666,89 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     _SetupLine(Icons.picture_as_pdf_outlined, 'Contrats PDF', 'Génération après validation'),
   ]));
 
-  Widget _fleetSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _pageIntro('Parc automobile', 'Les 9 véhicules physiques connus de la configuration initiale. Les statuts réels doivent être alimentés depuis Firestore.'),
-    const SizedBox(height: 20),
-    _panel('VÉHICULES ET IMMATRICULATIONS', Column(children: [
-      for (final v in initialVehicles) _vehicleLine(v),
-    ])),
-    const SizedBox(height: 14),
-    const Text('Important : aucun véhicule n’est marqué disponible par défaut. La disponibilité devra être calculée depuis les réservations confirmées et les blocages de maintenance.', style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.6)),
-  ]);
+  Widget _fleetSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageIntro('Parc automobile', 'Gérez les neuf véhicules physiques, leurs immatriculations, leur kilométrage et leur état opérationnel.'),
+      const SizedBox(height: 20),
+      FutureBuilder<Map<String, dynamic>>(
+        future: _loadReservations(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return _panel('PARC AUTOMOBILE', const Text('Impossible de charger les véhicules. Lancez l’initialisation du parc depuis Firebase.', style: TextStyle(color: AppColors.muted)));
+          final vehicles = snapshot.data!['vehicles'] as List<Map<String, dynamic>>;
+          return _panel('VÉHICULES ET IMMATRICULATIONS · ${vehicles.length}', Column(
+            children: [
+              for (final vehicle in vehicles) _vehicleDocumentLine(vehicle),
+            ],
+          ));
+        },
+      ),
+      const SizedBox(height: 14),
+      const Text('Les réservations confirmées et les périodes de maintenance sont vérifiées côté serveur avant toute attribution.', style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.6)),
+    ],
+  );
+
+  Widget _vehicleDocumentLine(Map<String, dynamic> vehicle) {
+    final model = initialCarModels.where((m) => m.id == vehicle['modelId']).firstOrNull;
+    final status = vehicle['status']?.toString() ?? 'available';
+    final statusLabel = switch (status) {
+      'available' => 'Disponible',
+      'maintenance' => 'Maintenance',
+      'unavailable' => 'Indisponible',
+      _ => status,
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.directions_car_outlined, color: AppColors.green)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(model?.name ?? vehicle['modelId'].toString(), style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w900)),
+            Text('${vehicle['registrationNumber']} · ${vehicle['currentMileage'] ?? 'Km non renseigné'} km', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+          ])),
+          SizedBox(
+            width: 145,
+            child: DropdownButtonFormField<String>(
+              initialValue: ['available', 'maintenance', 'unavailable'].contains(status) ? status : 'available',
+              isDense: true,
+              decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 9, vertical: 7)),
+              items: const [
+                DropdownMenuItem(value: 'available', child: Text('Disponible')),
+                DropdownMenuItem(value: 'maintenance', child: Text('Maintenance')),
+                DropdownMenuItem(value: 'unavailable', child: Text('Indisponible')),
+              ],
+              onChanged: (value) {
+                if (value != null && value != status) _updateVehicleStatus(vehicle, value);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _updateVehicleStatus(Map<String, dynamic> vehicle, String status) async {
+    try {
+      await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('upsertVehicle')
+          .call({
+            'registrationNumber': vehicle['registrationNumber'],
+            'modelId': vehicle['modelId'],
+            'status': status,
+            'currentMileage': vehicle['currentMileage'],
+          });
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('État du véhicule mis à jour.')));
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Mise à jour impossible.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Une erreur est survenue.')));
+    }
+  }
 
   Widget _vehicleLine(Vehicle vehicle) {
     final matches = initialCarModels.where((m) => m.id == vehicle.modelId);
