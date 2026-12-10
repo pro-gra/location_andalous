@@ -760,7 +760,6 @@ class _HomePageState extends State<HomePage> {
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
-                        eyebrow: _t('DISPONIBLE', 'AVAILABLE', 'متوفرة'),
                         fuel: model.fuel ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
@@ -1098,7 +1097,6 @@ class _CarCard extends StatelessWidget {
   const _CarCard({
     required this.name,
     required this.imagePath,
-    required this.eyebrow,
     required this.fuel,
     required this.transmission,
     required this.price,
@@ -1111,7 +1109,6 @@ class _CarCard extends StatelessWidget {
 
   final String name;
   final String imagePath;
-  final String eyebrow;
   final String fuel;
   final String transmission;
   final String? luggage;
@@ -1352,22 +1349,6 @@ class _ReferenceCarSpec extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      );
-}
-
-class _CarSpec extends StatelessWidget {
-  const _CarSpec({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: AppColors.green),
-          const SizedBox(width: 5),
-          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w700)),
         ],
       );
 }
