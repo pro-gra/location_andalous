@@ -213,7 +213,28 @@ exports.listAdminBookings = onCall(async (request) => {
   await requireAdmin(request);
   const limit = Math.min(Math.max(Number(request.data?.limit) || 100, 1), 250);
   const snap = await db.collection("bookings").orderBy("createdAt", "desc").limit(limit).get();
-  return { bookings: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+  return {
+    bookings: snap.docs.map((doc) => {
+      const b = doc.data();
+      return {
+        id: doc.id,
+        ...b,
+        startDate: b.startDate?.toDate().toISOString().slice(0, 10) ?? null,
+        endDate: b.endDate?.toDate().toISOString().slice(0, 10) ?? null,
+        createdAt: b.createdAt?.toDate().toISOString() ?? null,
+        updatedAt: b.updatedAt?.toDate().toISOString() ?? null,
+        processedAt: b.processedAt?.toDate().toISOString() ?? null,
+      };
+    }),
+  };
+});
+
+exports.listAdminVehicles = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("vehicles").orderBy("registrationNumber").get();
+  return {
+    vehicles: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+  };
 });
 
 exports.updateBookingStatus = onCall(async (request) => {
@@ -230,8 +251,13 @@ exports.updateBookingStatus = onCall(async (request) => {
     const bookingSnap = await transaction.get(bookingRef);
     if (!bookingSnap.exists) fail("not-found", "Réservation introuvable.");
     const booking = bookingSnap.data();
-    if (booking.status !== "pending_review" && nextStatus !== "cancelled") {
-      fail("failed-precondition", "Cette demande a déjà été traitée.");
+    const allowedTransitions = {
+      pending_review: ["confirmed", "rejected", "cancelled"],
+      confirmed: ["active", "cancelled"],
+      active: ["completed", "cancelled"],
+    };
+    if (!(allowedTransitions[booking.status] || []).includes(nextStatus)) {
+      fail("failed-precondition", "Cette transition de réservation n'est pas autorisée.");
     }
 
     let assignedVehicle = null;
