@@ -369,7 +369,7 @@ exports.updateBookingStatus = onCall(async (request) => {
   const bookingId = cleanText(request.data?.bookingId, 128);
   const nextStatus = cleanText(request.data?.status, 32);
   const vehicleId = cleanText(request.data?.vehicleId, 128);
-  if (!bookingId || !["confirmed", "rejected", "cancelled", "completed"].includes(nextStatus)) {
+  if (!bookingId || !["confirmed", "rejected", "cancelled", "active", "completed"].includes(nextStatus)) {
     fail("invalid-argument", "Action de réservation invalide.");
   }
 
@@ -410,8 +410,11 @@ exports.updateBookingStatus = onCall(async (request) => {
 
     transaction.update(bookingRef, {
       status: nextStatus,
-      vehicleId: nextStatus === "confirmed" ? vehicleId : null,
-      vehicleRegistration: assignedVehicle,
+      // Keep the assigned vehicle when a confirmed rental starts or finishes.
+      vehicleId: nextStatus === "confirmed" ? vehicleId : (booking.vehicleId ?? null),
+      vehicleRegistration: nextStatus === "confirmed"
+        ? assignedVehicle
+        : (booking.vehicleRegistration ?? null),
       processedBy: admin.uid,
       processedAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
