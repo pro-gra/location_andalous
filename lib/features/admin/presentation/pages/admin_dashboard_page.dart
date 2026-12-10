@@ -83,11 +83,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     switch (_section) {
       case 1: return _reservationsSection();
       case 2: return _fleetSection();
-      case 3: return _placeholderSection('Planning du parc', 'Vue calendrier / Gantt par véhicule : réservations confirmées, périodes de location et immobilisations de maintenance.', Icons.calendar_month_outlined);
-      case 4: return _placeholderSection('Fichier clients', 'Historique des locations, coordonnées, documents et notes internes — accessible uniquement aux rôles autorisés.', Icons.people_outline);
-      case 5: return _placeholderSection('Maintenance et incidents', 'Suivi des entretiens, pannes, dommages, immobilisations et prochaines échéances.', Icons.build_outlined);
-      case 6: return _placeholderSection('Finances', 'Suivi des paiements, cautions, remboursements, dépenses et rentabilité par véhicule.', Icons.payments_outlined);
-      case 7: return _placeholderSection('Paramètres de l’agence', 'Configuration des tarifs, saisons, conditions de location, utilisateurs et permissions.', Icons.settings_outlined);
+      case 3: return _calendarSection();
+      case 4: return _customersSection();
+      case 5: return _maintenanceSection();
+      case 6: return _financeSection();
+      case 7: return _pricingSection();
       default: return _overview();
     }
   }
@@ -298,6 +298,337 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Une erreur est survenue.')));
     }
+  }
+
+  Widget _calendarSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageIntro('Calendrier de la flotte', 'Locations confirmées et en cours. Les demandes en attente ne bloquent pas les véhicules.'),
+      const SizedBox(height: 20),
+      FutureBuilder<Map<String, dynamic>>(
+        future: _loadReservations(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return _panel('PLANNING', const Text('Impossible de charger le planning.', style: TextStyle(color: AppColors.muted)));
+          final bookings = (snapshot.data!['bookings'] as List<Map<String, dynamic>>)
+              .where((b) => b['status'] == 'confirmed' || b['status'] == 'active')
+              .toList()
+            ..sort((a, b) => (a['startDate'] ?? '').compareTo(b['startDate'] ?? ''));
+          if (bookings.isEmpty) return _panel('PLANNING VIDE', const Text('Aucune location confirmée ou en cours.', style: TextStyle(color: AppColors.muted)));
+          return Column(children: [
+            for (final b in bookings)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+                child: Row(children: [
+                  Container(width: 5, height: 48, decoration: BoxDecoration(color: b['status'] == 'active' ? AppColors.brass : AppColors.green, borderRadius: BorderRadius.circular(4))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(b['modelName']?.toString() ?? 'Véhicule', style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w900)),
+                    Text('${b['vehicleRegistration'] ?? 'Véhicule à attribuer'} · ${b['customerName'] ?? ''}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                  ])),
+                  Text('${b['startDate']}\n→ ${b['endDate']}', textAlign: TextAlign.end, style: const TextStyle(color: AppColors.ink, fontSize: 11, fontWeight: FontWeight.w700, height: 1.5)),
+                ]),
+              ),
+          ]);
+        },
+      ),
+    ],
+  );
+
+  Widget _customersSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageIntro('Clients', 'Coordonnées et historique des clients ayant envoyé une demande à l’agence.'),
+      const SizedBox(height: 20),
+      FutureBuilder<Map<String, dynamic>>(
+        future: _loadReservations(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return _panel('FICHIER CLIENTS', const Text('Impossible de charger les clients.', style: TextStyle(color: AppColors.muted)));
+          final bookings = snapshot.data!['bookings'] as List<Map<String, dynamic>>;
+          final unique = <String, Map<String, dynamic>>{};
+          for (final b in bookings) {
+            final phone = b['phone']?.toString() ?? '';
+            if (phone.isNotEmpty) unique.putIfAbsent(phone, () => b);
+          }
+          if (unique.isEmpty) return _panel('AUCUN CLIENT', const Text('Les clients apparaîtront après leur première demande.', style: TextStyle(color: AppColors.muted)));
+          return _panel('CLIENTS RÉCENTS · ${unique.length}', Column(children: [
+            for (final b in unique.values)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(backgroundColor: AppColors.paleGreen, child: Icon(Icons.person_outline, color: AppColors.green)),
+                title: Text(b['customerName']?.toString() ?? 'Client', style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 13)),
+                subtitle: Text('${b['phone']} · Dernière demande : ${b['createdAt'] ?? '—'}', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+                trailing: Text('${b['trackingCode'] ?? ''}', style: const TextStyle(color: AppColors.brassDeep, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+          ]));
+        },
+      ),
+    ],
+  );
+
+  Widget _maintenanceSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageIntro('Maintenance et immobilisations', 'Planifiez les périodes pendant lesquelles un véhicule ne doit pas être attribué.'),
+      const SizedBox(height: 14),
+      Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: _createMaintenance, icon: const Icon(Icons.add), label: const Text('Planifier une maintenance'))),
+      const SizedBox(height: 14),
+      FutureBuilder<dynamic>(
+        future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminMaintenance').call(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return _panel('MAINTENANCE', const Text('Impossible de charger les immobilisations.', style: TextStyle(color: AppColors.muted)));
+          final records = List<Map<String, dynamic>>.from((snapshot.data.data as Map)['records'].map((e) => Map<String, dynamic>.from(e as Map)));
+          if (records.isEmpty) return _panel('AUCUNE MAINTENANCE', const Text('Aucune immobilisation planifiée.', style: TextStyle(color: AppColors.muted)));
+          return _panel('HISTORIQUE DES IMMOBILISATIONS', Column(children: [
+            for (final r in records)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.build_circle_outlined, color: AppColors.brass),
+                title: Text('${r['registrationNumber'] ?? ''} · ${r['reason'] ?? ''}', style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+                subtitle: Text('${r['startDate']} → ${r['endDate']}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                trailing: Text(r['status']?.toString() ?? '', style: const TextStyle(color: AppColors.brassDeep, fontSize: 10)),
+              ),
+          ]));
+        },
+      ),
+    ],
+  );
+
+  Future<void> _createMaintenance() async {
+    final data = await _loadReservations();
+    final vehicles = data['vehicles'] as List<Map<String, dynamic>>;
+    if (vehicles.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Initialisez d’abord le parc automobile.')));
+      return;
+    }
+    final reason = TextEditingController();
+    String vehicleId = vehicles.first['id'].toString();
+    DateTime start = DateTime.now();
+    DateTime end = start.add(const Duration(days: 1));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('Planifier une maintenance'),
+        content: SizedBox(width: 420, child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: vehicleId,
+              isExpanded: true,
+              items: vehicles.map((v) => DropdownMenuItem(value: v['id'].toString(), child: Text('${v['registrationNumber']}'))).toList(),
+              onChanged: (v) { if (v != null) setDialog(() => vehicleId = v); },
+              decoration: const InputDecoration(labelText: 'Véhicule'),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: reason, decoration: const InputDecoration(labelText: 'Motif de maintenance')),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: TextButton(onPressed: () async { final d = await showDatePicker(context: ctx, initialDate: start, firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime.now().add(const Duration(days: 900))); if (d != null) setDialog(() => start = d); }, child: Text('Début : ${start.day}/${start.month}/${start.year}'))),
+              Expanded(child: TextButton(onPressed: () async { final d = await showDatePicker(context: ctx, initialDate: end, firstDate: start.add(const Duration(days: 1)), lastDate: DateTime.now().add(const Duration(days: 900))); if (d != null) setDialog(() => end = d); }, child: Text('Fin : ${end.day}/${end.month}/${end.year}'))),
+            ]),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+        ],
+      )),
+    );
+    if (ok == true && reason.text.trim().isNotEmpty && end.isAfter(start)) {
+      try {
+        await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('createMaintenanceBlock').call({
+          'vehicleId': vehicleId,
+          'reason': reason.text.trim(),
+          'startDate': '${start.year.toString().padLeft(4, '0')}-${start.month.toString().padLeft(2, '0')}-${start.day.toString().padLeft(2, '0')}',
+          'endDate': '${end.year.toString().padLeft(4, '0')}-${end.month.toString().padLeft(2, '0')}-${end.day.toString().padLeft(2, '0')}',
+        });
+        if (mounted) setState(() {});
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Maintenance non enregistrée : $e')));
+      }
+    }
+    reason.dispose();
+  }
+
+  Widget _financeSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageIntro('Finances', 'Registre des encaissements et des dépenses saisis par l’agence. Les montants sont en MAD.'),
+      const SizedBox(height: 14),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        FilledButton.icon(onPressed: () => _recordFinance('payment'), icon: const Icon(Icons.add), label: const Text('Enregistrer un paiement')),
+        OutlinedButton.icon(onPressed: () => _recordFinance('expense'), icon: const Icon(Icons.remove), label: const Text('Ajouter une dépense')),
+      ]),
+      const SizedBox(height: 16),
+      FutureBuilder<dynamic>(
+        future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminFinance').call(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return _panel('JOURNAL FINANCIER', const Text('Impossible de charger les opérations.', style: TextStyle(color: AppColors.muted)));
+          final data = snapshot.data.data as Map;
+          final payments = List<Map<String, dynamic>>.from(data['payments'].map((e) => Map<String, dynamic>.from(e as Map)));
+          final expenses = List<Map<String, dynamic>>.from(data['expenses'].map((e) => Map<String, dynamic>.from(e as Map)));
+          final income = payments.fold<double>(0, (sum, p) => sum + (p['amountMad'] as num).toDouble());
+          final costs = expenses.fold<double>(0, (sum, p) => sum + (p['amountMad'] as num).toDouble());
+          return Column(children: [
+            LayoutBuilder(builder: (context, c) {
+              final columns = c.maxWidth > 620 ? 3 : 1;
+              return GridView.count(
+                shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
+                childAspectRatio: columns == 1 ? 3.2 : 1.8,
+                children: [
+                  _metric('Encaissements enregistrés', '${income.toStringAsFixed(2)} MAD', 'Paiements saisis', Icons.south_west_rounded),
+                  _metric('Dépenses enregistrées', '${costs.toStringAsFixed(2)} MAD', 'Dépenses saisies', Icons.north_east_rounded),
+                  _metric('Solde net enregistré', '${(income - costs).toStringAsFixed(2)} MAD', 'Hors opérations non saisies', Icons.account_balance_wallet_outlined),
+                ],
+              );
+            }),
+            const SizedBox(height: 16),
+            _panel('DERNIERS ENCAISSEMENTS', Column(children: [
+              if (payments.isEmpty) const Text('Aucun paiement enregistré.', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+              for (final p in payments.take(30)) ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.payments_outlined, color: AppColors.green),
+                title: Text('${p['amountMad']} MAD · ${p['method']}', style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+                subtitle: Text(p['note']?.toString() ?? p['bookingId']?.toString() ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+              ),
+            ])),
+            const SizedBox(height: 12),
+            _panel('DERNIÈRES DÉPENSES', Column(children: [
+              if (expenses.isEmpty) const Text('Aucune dépense enregistrée.', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+              for (final p in expenses.take(30)) ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.receipt_long_outlined, color: AppColors.brass),
+                title: Text('${p['amountMad']} MAD · ${p['category']}', style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+                subtitle: Text(p['note']?.toString() ?? '', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+              ),
+            ])),
+          ]);
+        },
+      ),
+    ],
+  );
+
+  Future<void> _recordFinance(String type) async {
+    final amount = TextEditingController();
+    final note = TextEditingController();
+    final category = TextEditingController();
+    String method = 'cash';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: Text(type == 'payment' ? 'Enregistrer un paiement' : 'Ajouter une dépense'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Montant en MAD')),
+          const SizedBox(height: 10),
+          if (type == 'payment')
+            DropdownButtonFormField<String>(
+              initialValue: method,
+              items: const [
+                DropdownMenuItem(value: 'cash', child: Text('Espèces')),
+                DropdownMenuItem(value: 'bank_transfer', child: Text('Virement bancaire')),
+                DropdownMenuItem(value: 'card', child: Text('Carte')),
+                DropdownMenuItem(value: 'other', child: Text('Autre')),
+              ],
+              onChanged: (v) { if (v != null) setDialog(() => method = v); },
+              decoration: const InputDecoration(labelText: 'Mode de paiement'),
+            )
+          else
+            TextField(controller: category, decoration: const InputDecoration(labelText: 'Catégorie')),
+          const SizedBox(height: 10),
+          TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (facultatif)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+        ],
+      )),
+    );
+    final value = double.tryParse(amount.text.replaceAll(',', '.'));
+    if (ok == true && value != null && value > 0) {
+      try {
+        await FirebaseFunctions.instanceFor(region: 'europe-west1')
+            .httpsCallable(type == 'payment' ? 'recordPayment' : 'recordExpense')
+            .call({
+              'amountMad': value,
+              if (type == 'payment') 'method': method,
+              if (type == 'expense') 'category': category.text.trim().isEmpty ? 'Autre' : category.text.trim(),
+              'note': note.text.trim(),
+            });
+        if (mounted) setState(() {});
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Opération non enregistrée : $e')));
+      }
+    }
+    amount.dispose();
+    note.dispose();
+    category.dispose();
+  }
+
+  Widget _pricingSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageIntro('Tarifs et catalogue', 'Gérez les tarifs journaliers en MAD. Le tarif minimum de lancement est de 200 MAD par jour.'),
+      const SizedBox(height: 20),
+      FutureBuilder<dynamic>(
+        future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminModels').call(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
+          if (snapshot.hasError) return _panel('TARIFS', const Text('Impossible de charger les tarifs. Initialisez les données de l’agence si nécessaire.', style: TextStyle(color: AppColors.muted)));
+          final models = List<Map<String, dynamic>>.from((snapshot.data.data as Map)['models'].map((e) => Map<String, dynamic>.from(e as Map)));
+          return _panel('TARIFS JOURNALIERS', Column(children: [
+            for (final model in models)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.directions_car_outlined, color: AppColors.green),
+                title: Text(model['name']?.toString() ?? model['id'].toString(), style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
+                subtitle: Text(model['isPublished'] == true ? 'Visible sur le site' : 'Masqué du site', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+                trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('${model['dailyRateMad'] ?? '—'} MAD / jour', style: const TextStyle(color: AppColors.forestDeep, fontSize: 12, fontWeight: FontWeight.w900)),
+                  IconButton(onPressed: () => _editModelPrice(model), icon: const Icon(Icons.edit_outlined, color: AppColors.brass)),
+                ]),
+              ),
+          ]));
+        },
+      ),
+    ],
+  );
+
+  Future<void> _editModelPrice(Map<String, dynamic> model) async {
+    final controller = TextEditingController(text: model['dailyRateMad']?.toString() ?? '200');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Tarif · ${model['name']}'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Prix par jour (MAD)', helperText: 'Minimum autorisé : 200 MAD'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    final price = double.tryParse(controller.text.replaceAll(',', '.'));
+    if (ok == true && price != null) {
+      try {
+        await FirebaseFunctions.instanceFor(region: 'europe-west1')
+            .httpsCallable('updateModelPricing')
+            .call({'modelId': model['id'], 'dailyRateMad': price});
+        if (mounted) setState(() {});
+      } on FirebaseFunctionsException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Tarif invalide.')));
+      }
+    }
+    controller.dispose();
   }
 
   Widget _overview() {
