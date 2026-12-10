@@ -768,6 +768,7 @@ class _HomePageState extends State<HomePage> {
                         price: model.dailyRateMad == null
                             ? _t('Tarif sur demande', 'Price on request', 'السعر عند الطلب')
                             : '${model.dailyRateMad!.toStringAsFixed(0)} MAD',
+                        perDay: _t('/ jour', '/ day', '/ يوم'),
                         reserveLabel: _t('Réservez', 'Reserve', 'احجز'),
                         onTap: () => _openCar(model.id),
                       );
@@ -1101,6 +1102,7 @@ class _CarCard extends StatelessWidget {
     required this.fuel,
     required this.transmission,
     required this.price,
+    required this.perDay,
     required this.reserveLabel,
     required this.onTap,
     this.luggage,
@@ -1115,6 +1117,7 @@ class _CarCard extends StatelessWidget {
   final String? luggage;
   final String? seats;
   final String price;
+  final String perDay;
   final String reserveLabel;
   final VoidCallback onTap;
 
@@ -1199,7 +1202,7 @@ class _CarCard extends StatelessWidget {
                               children: [
                                 Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.forestDeep, fontSize: 19, fontWeight: FontWeight.w900)),
                                 if (price.contains('MAD'))
-                                  Text('/ ${'jour'}', style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w600)),
+                                  Text(perDay, style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),
