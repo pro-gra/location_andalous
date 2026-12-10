@@ -11,7 +11,6 @@ From the project root:
 ```powershell
 npm install -g firebase-tools
 firebase login
-firebase use location-andalous
 dart pub global activate flutterfire_cli
 flutterfire configure --project=location-andalous
 ```
@@ -30,7 +29,7 @@ flutter pub get
 cd functions
 npm install
 cd ..
-firebase deploy --only functions,firestore:rules,firestore:indexes,storage
+firebase deploy --project location-andalous --only functions,firestore:rules,firestore:indexes,storage
 ```
 
 The Cloud Functions are deployed to `europe-west1`.
