@@ -7,6 +7,12 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.enabled == true;
     }
 
+    match /site-media/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && request.resource.size < 12 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
     match /vehicle-media/{allPaths=**} {
       allow read: if true;
       allow write: if isAdmin()
