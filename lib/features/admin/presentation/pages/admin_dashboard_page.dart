@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../fleet/data/initial_fleet.dart';
-import '../../../fleet/domain/entities/vehicle.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
@@ -731,14 +730,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   Widget _pageIntro(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.6)), const SizedBox(height: 7), Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))]);
   Widget _metric(String title, String value, String note, IconData icon) => Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Row(children: [Expanded(child: Text(title, style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700))), Icon(icon, color: AppColors.green, size: 19)]), Text(value, style: const TextStyle(color: AppColors.ink, fontSize: 27, fontWeight: FontWeight.w900)), Text(note, style: const TextStyle(color: AppColors.muted, fontSize: 10))]));
-  Widget _fleetPreview() => _panel('ÉTAT DU PARC', Column(children: [for (final v in initialVehicles.take(5)) _vehicleLine(v), Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _section = 2), child: const Text('Voir toute la flotte')))]));
-  Widget _operationsPreview() => _panel('À CONFIGURER', Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-    _SetupLine(Icons.verified_user_outlined, 'Authentification administrateur', 'Firebase Auth + rôle admin'),
-    _SetupLine(Icons.cloud_outlined, 'Base de données', 'Firestore et règles de sécurité'),
-    _SetupLine(Icons.photo_camera_outlined, 'Dossiers véhicules', 'Photos, état et kilométrage'),
-    _SetupLine(Icons.picture_as_pdf_outlined, 'Contrats PDF', 'Génération après validation'),
-  ]));
-
   Widget _fleetSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -824,18 +815,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
   }
 
-  Widget _vehicleLine(Vehicle vehicle) {
-    final matches = initialCarModels.where((m) => m.id == vehicle.modelId);
-    final model = matches.isEmpty ? null : matches.first;
-    final status = switch (vehicle.status) { VehicleStatus.available => 'Disponible', VehicleStatus.reserved => 'Réservé', VehicleStatus.rented => 'En location', VehicleStatus.maintenance => 'Maintenance', VehicleStatus.unavailable => 'Indisponible', _ => 'À configurer' };
-    return Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Row(children: [
-      Container(width: 38, height: 38, decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.directions_car_outlined, color: AppColors.green, size: 19)),
-      const SizedBox(width: 11),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(model?.name ?? vehicle.modelId, style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)), Text(vehicle.registrationNumber, style: const TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: .6))])),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6), decoration: BoxDecoration(color: const Color(0xFFF3F0E8), borderRadius: BorderRadius.circular(30)), child: Text(status, style: const TextStyle(color: AppColors.muted, fontSize: 9, fontWeight: FontWeight.w800))),
-    ]));
-  }
-
   Widget _panel(String title, Widget child) => Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)), const SizedBox(height: 12), child]));
   Widget _placeholderSection(String title, String description, IconData icon) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _pageIntro(title, description), const SizedBox(height: 22),
@@ -843,9 +822,3 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   ]);
 }
 
-class _SetupLine extends StatelessWidget {
-  const _SetupLine(this.icon, this.title, this.subtitle);
-  final IconData icon; final String title; final String subtitle;
-  @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 9), child: Row(children: [Icon(icon, color: AppColors.green, size: 18), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.ink, fontSize: 11, fontWeight: FontWeight.w800)), Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 10))]))]));
-}
