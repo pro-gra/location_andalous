@@ -35,11 +35,6 @@ abstract final class DefaultFirebaseOptions {
     iosBundleId: 'com.locationandalous',
   );
 
-  static bool get isConfigured {
-    final options = currentPlatform;
-    return options.apiKey.isNotEmpty && options.appId.isNotEmpty;
-  }
-
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) return web;
     return switch (defaultTargetPlatform) {
