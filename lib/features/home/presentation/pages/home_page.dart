@@ -548,7 +548,7 @@ class _HomePageState extends State<HomePage> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: columns == 1 ? 1.65 : 1.22,
+                  childAspectRatio: columns == 1 ? 1.25 : 1.22,
                   children: [
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia et villes voisines', 'Mohammedia and nearby towns', 'المحمدية والمدن المجاورة'), body: _t('Livraison gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Free delivery in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'توصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.'), accent: true),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=88', icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
