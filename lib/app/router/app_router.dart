@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 
-import '../../features/admin/presentation/pages/admin_dashboard_page.dart';
+import '../../features/admin/presentation/pages/admin_access_gate.dart';
 import '../../features/booking/presentation/pages/car_booking_page.dart';
 import '../../features/bookings/presentation/pages/my_bookings_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
@@ -30,7 +30,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/admin',
       name: 'admin',
-      builder: (context, state) => const AdminDashboardPage(),
+      builder: (context, state) => const AdminAccessGate(),
     ),
   ],
 );
