@@ -659,7 +659,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         children: [
           _pageIntro('Bonjour, bienvenue dans votre agence.', 'Gérez vos demandes, vos locations et vos véhicules depuis un seul endroit.'),
           const SizedBox(height: 14),
-          const SizedBox(height: 22),          LayoutBuilder(builder: (context, constraints) {
+          const SizedBox(height: 22),
+          LayoutBuilder(builder: (context, constraints) {
             final columns = constraints.maxWidth > 1000 ? 4 : constraints.maxWidth > 620 ? 2 : 1;
             return GridView.count(
               shrinkWrap: true,
