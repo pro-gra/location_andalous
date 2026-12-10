@@ -77,11 +77,11 @@ class _HomePageState extends State<HomePage> {
           slivers: [
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
-            SliverToBoxAdapter(child: _buildMoroccoShowcase(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleet(context, models)),
             SliverToBoxAdapter(child: _buildServices(context)),
             SliverToBoxAdapter(child: _buildHowItWorks(context)),
+            SliverToBoxAdapter(child: _buildMoroccoShowcase(context)),
             SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             SliverToBoxAdapter(child: _buildFaq(context)),
             SliverToBoxAdapter(child: _buildTrustSection(context)),
@@ -548,11 +548,11 @@ class _HomePageState extends State<HomePage> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: columns == 1 ? 2.3 : 1.55,
+                  childAspectRatio: columns == 1 ? 1.65 : 1.22,
                   children: [
-                    _ServiceCard(icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia et villes voisines', 'Mohammedia and nearby towns', 'المحمدية والمدن المجاورة'), body: _t('Livraison gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Free delivery in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'توصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.'), accent: true),
-                    _ServiceCard(icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
-                    _ServiceCard(icon: Icons.location_on_outlined, tag: _t('HORS ZONE GRATUITE', 'OUTSIDE FREE ZONE', 'خارج نطاق التوصيل المجاني'), title: _t('Autres lieux sur demande', 'Other locations on request', 'مناطق أخرى عند الطلب'), body: _t('Pour les villes hors de notre zone de livraison gratuite, contactez-nous. Des frais peuvent s’appliquer selon la distance.', 'For locations outside our free delivery area, contact us. Additional fees may apply depending on distance.', 'للمناطق خارج نطاق التوصيل المجاني، يرجى التواصل معنا. قد تُطبق رسوم حسب المسافة.'), accent: false),
+                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia et villes voisines', 'Mohammedia and nearby towns', 'المحمدية والمدن المجاورة'), body: _t('Livraison gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Free delivery in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'توصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.'), accent: true),
+                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=88', icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
+                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=88', icon: Icons.location_on_outlined, tag: _t('HORS ZONE GRATUITE', 'OUTSIDE FREE ZONE', 'خارج نطاق التوصيل المجاني'), title: _t('Autres lieux sur demande', 'Other locations on request', 'مناطق أخرى عند الطلب'), body: _t('Pour les villes hors de notre zone de livraison gratuite, contactez-nous. Des frais peuvent s’appliquer selon la distance.', 'For locations outside our free delivery area, contact us. Additional fees may apply depending on distance.', 'للمناطق خارج نطاق التوصيل المجاني، يرجى التواصل معنا. قد تُطبق رسوم حسب المسافة.'), accent: false),
                   ],
                 );
               }),
@@ -1033,28 +1033,152 @@ class _BookingField extends StatelessWidget {
 }
 
 class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({required this.icon, required this.tag, required this.title, required this.body, required this.accent});
+  const _ServiceCard({
+    required this.imageUrl,
+    required this.icon,
+    required this.tag,
+    required this.title,
+    required this.body,
+    required this.accent,
+  });
+
+  final String imageUrl;
   final IconData icon;
   final String tag;
   final String title;
   final String body;
   final bool accent;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE7EAF0)), boxShadow: const [BoxShadow(color: Color(0x080B172A), blurRadius: 18, offset: Offset(0, 7))]),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Container(width: 46, height: 46, decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: accent ? const Color(0xFFB58A4A) : const Color(0xFF245B4B), size: 23)),
-        const Spacer(),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: accent ? const Color(0xFFF3EBDD) : const Color(0xFFEAF1EC), borderRadius: BorderRadius.circular(30)), child: Text(tag, style: TextStyle(color: accent ? const Color(0xFF8A6735) : const Color(0xFF718079), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
-      ]),
-      const Spacer(),
-      Text(title, style: const TextStyle(color: Color(0xFF172521), fontSize: 17, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 8),
-      Text(body, style: const TextStyle(color: Color(0xFF718079), fontSize: 12, height: 1.55)),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE7E3DA)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x080F2B24),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 5,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppColors.forest, AppColors.forestDeep],
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.landscape_outlined,
+                        color: AppColors.goldLight,
+                        size: 42,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 14,
+                  top: 14,
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: accent
+                          ? const Color(0xFFF3EBDD)
+                          : const Color(0xFFEAF1EC),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: accent
+                          ? const Color(0xFFB58A4A)
+                          : const Color(0xFF245B4B),
+                      size: 22,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 14,
+                  top: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .94),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Text(
+                      tag,
+                      style: TextStyle(
+                        color: accent
+                            ? const Color(0xFF8A6735)
+                            : const Color(0xFF718079),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .7,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 4,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(17, 14, 17, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF172521),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Expanded(
+                    child: Text(
+                      body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF718079),
+                        fontSize: 12,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BrandMark extends StatelessWidget {
