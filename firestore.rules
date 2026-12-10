@@ -12,6 +12,11 @@ service cloud.firestore {
     }
 
     // Public catalogue only. Pricing and visibility are controlled by admins.
+    match /siteContent/{pageId} {
+      allow read: if pageId == 'home';
+      allow create, update, delete: if isAdmin();
+    }
+
     match /carModels/{modelId} {
       allow read: if resource.data.isPublished == true;
       allow create, update, delete: if isAdmin();
