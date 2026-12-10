@@ -187,21 +187,11 @@ class _HomePageState extends State<HomePage> {
       children: [
         // Photograph layer: fills the whole hero, whatever its height.
         Positioned.fill(
-          child: Image.asset(
-            _heroAsset,
-            fit: BoxFit.cover,
-            alignment: const Alignment(0, 0.35),
-            filterQuality: FilterQuality.high,
-            errorBuilder: (_, __, ___) => const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.forest, AppColors.forestDeep],
-                ),
-              ),
-            ),
-          ),
+          child: (_siteContent['heroImageUrl'] is String && (_siteContent['heroImageUrl'] as String).trim().isNotEmpty)
+              ? Image.network(_siteContent['heroImageUrl'] as String, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => Image.asset(_heroAsset, fit: BoxFit.cover))
+              : Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])))),
         ),
         // Subtle forest-tinted overlay keeps title and calendar readable.
         const Positioned.fill(
@@ -808,6 +798,7 @@ class _HomePageState extends State<HomePage> {
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
+                        imageUrl: model.imageUrls.isNotEmpty ? model.imageUrls.first : null,
                         fuel: model.fuel ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
@@ -1268,9 +1259,9 @@ class _NavLink extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats});
+  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.imageUrl});
   final String name,imagePath,fuel,transmission,price,perDay,reserveLabel;
-  final String? luggage,seats;
+  final String? luggage,seats,imageUrl;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -1281,7 +1272,7 @@ class _CarCard extends StatelessWidget {
         Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFF8F7F3),Color(0xFFECE8DF)]))),
           Positioned(left:25,right:25,bottom:18,child:Container(height:15,decoration:BoxDecoration(color:const Color(0x160F2B24),borderRadius:BorderRadius.circular(40),boxShadow:const [BoxShadow(color:Color(0x220F2B24),blurRadius:20,spreadRadius:3)]))),
-          Padding(padding:const EdgeInsets.all(18),child:imagePath.isEmpty?const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted):Image.asset(imagePath,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted))),
+          Padding(padding:const EdgeInsets.all(18),child:imageUrl!=null && imageUrl!.trim().isNotEmpty ? Image.network(imageUrl!,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>imagePath.isEmpty?const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted):Image.asset(imagePath,fit:BoxFit.contain)) : imagePath.isEmpty?const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted):Image.asset(imagePath,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted))),
           Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:const Text('SÉLECTION ANDALOUSS',style:TextStyle(color:AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
         ])),
         Expanded(flex:5,child:Padding(padding:EdgeInsets.fromLTRB(compact?15:19,13,compact?15:19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
