@@ -16,6 +16,9 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
   final Map<String,TextEditingController> _fields={};
   bool _loading=true,_saving=false,_services=true,_steps=true,_showcase=true,_delivery=true,_faq=true,_trust=true;
   String _heroUrl='';
+  String? _pendingHeroUrl;
+  final Map<String, String> _carUrls = {};
+  final Map<String, String> _pendingCarUrls = {};
   static const _labels=<String,String>{
     'heroTitleFr':'Titre principal · Français','heroTitleEn':'Hero title · English','heroTitleAr':'العنوان الرئيسي · العربية',
     'heroSubtitleFr':'Sous-titre · Français','heroSubtitleEn':'Subtitle · English','heroSubtitleAr':'العنوان الفرعي · العربية',
@@ -31,6 +34,12 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
       final d=(await FirebaseFirestore.instance.collection('siteContent').doc('home').get()).data()??{};
       for(final k in _labels.keys){_fields[k]!.text=d[k]?.toString()??'';}
       _heroUrl=d['heroImageUrl']?.toString()??'';
+      for (final model in initialCarModels) {
+        final modelDoc = await FirebaseFirestore.instance.collection('carModels').doc(model.id).get();
+        final data = modelDoc.data() ?? {};
+        final urls = data['imageUrls'];
+        if (urls is List && urls.isNotEmpty) _carUrls[model.id] = urls.first.toString();
+      }
       _services=d['showServices']!=false;_steps=d['showHowItWorks']!=false;_showcase=d['showShowcase']!=false;
       _delivery=d['showDelivery']!=false;_faq=d['showFaq']!=false;_trust=d['showTrust']!=false;
     }catch(e){if(mounted)_toast('Chargement impossible : $e',true);}
@@ -48,28 +57,53 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
       return result.ref.getDownloadURL();
     }catch(e){if(mounted)_toast('Téléversement impossible : $e',true);return null;}
   }
-  Future<void> _heroUpload()async{
-    final url=await _upload('site-media/home/hero');if(url==null)return;
-    await FirebaseFirestore.instance.collection('siteContent').doc('home').set({'heroImageUrl':url},SetOptions(merge:true));
-    if(mounted){setState(()=>_heroUrl=url);_toast('Photo principale publiée.');}
+  Future<void> _heroUpload() async {
+    final url = await _upload('site-media/home/hero');
+    if (url != null && mounted) {
+      setState(() => _pendingHeroUrl = url);
+      _toast('Aperçu prêt. Enregistrez pour publier la nouvelle photo.');
+    }
   }
-  Future<void> _carUpload(String id)async{
-    final url=await _upload('site-media/cars/$id');if(url==null)return;
-    try{await FirebaseFirestore.instance.collection('carModels').doc(id).set({'imageUrls':[url]},SetOptions(merge:true));if(mounted){setState((){});_toast('Photo du véhicule mise à jour.');}}
-    catch(e){if(mounted)_toast('Catalogue non actualisé : $e',true);}
+
+  Future<void> _carUpload(String id) async {
+    final url = await _upload('site-media/cars/$id');
+    if (url != null && mounted) {
+      setState(() => _pendingCarUrls[id] = url);
+      _toast('Aperçu prêt. Enregistrez pour publier la nouvelle photo.');
+    }
   }
   Future<void> _save()async{
     setState(()=>_saving=true);
     try{
       await FirebaseFirestore.instance.collection('siteContent').doc('home').set({
         for(final e in _fields.entries)e.key:e.value.text.trim(),
-        'heroImageUrl':_heroUrl,'showServices':_services,'showHowItWorks':_steps,'showShowcase':_showcase,
+        'heroImageUrl':_pendingHeroUrl ?? _heroUrl,'showServices':_services,'showHowItWorks':_steps,'showShowcase':_showcase,
         'showDelivery':_delivery,'showFaq':_faq,'showTrust':_trust,'updatedAt':FieldValue.serverTimestamp(),
       },SetOptions(merge:true));
-      if(mounted)_toast('Contenu enregistré et publié.');
+      for (final entry in _pendingCarUrls.entries) {
+        await FirebaseFirestore.instance.collection('carModels').doc(entry.key).set({
+          'imageUrls': [entry.value],
+          'isPublished': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge:true));
+      }
+      if (mounted) {
+        setState(() {
+          if (_pendingHeroUrl != null) _heroUrl = _pendingHeroUrl!;
+          _pendingHeroUrl = null;
+          _carUrls.addAll(_pendingCarUrls);
+          _pendingCarUrls.clear();
+        });
+        _toast('Modifications enregistrées et publiées.');
+      }
     }catch(e){if(mounted)_toast('Enregistrement impossible : $e',true);}
     if(mounted)setState(()=>_saving=false);
   }
+  Widget _imagePreview(String label, String url) => Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(label,style:const TextStyle(color:AppColors.muted,fontSize:10,fontWeight:FontWeight.w800)),
+    const SizedBox(height:6),
+    ClipRRect(borderRadius:BorderRadius.circular(10),child:Container(height:116,width:double.infinity,color:AppColors.canvas,child:url.isEmpty?const Center(child:Text('Aucune photo',style:TextStyle(color:AppColors.muted,fontSize:10))):Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Center(child:Text('Image indisponible',style:TextStyle(color:AppColors.muted,fontSize:10)))))),
+  ]);
   Widget _field(String key,{int lines=1})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:_fields[key],maxLines:lines,decoration:InputDecoration(labelText:_labels[key],alignLabelWithHint:lines>1)));
   Widget _panel(String title,String subtitle,Widget child)=>Container(width:double.infinity,margin:const EdgeInsets.only(bottom:16),padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppColors.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.forestDeep,fontSize:15,fontWeight:FontWeight.w900)),const SizedBox(height:5),Text(subtitle,style:const TextStyle(color:AppColors.muted,fontSize:11,height:1.5)),const SizedBox(height:16),child]));
   Widget _toggle(String label,bool value,ValueChanged<bool> onChanged)=>SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:Text(label,style:const TextStyle(color:AppColors.ink,fontWeight:FontWeight.w700,fontSize:12)),value:value,activeThumbColor:AppColors.green,onChanged:onChanged);
@@ -80,17 +114,25 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
       const SizedBox(height:6),
       const Text('Modifiez les textes, les photos et les sections affichées aux clients. Les changements sont synchronisés avec la page publique.',style:TextStyle(color:AppColors.muted,fontSize:12,height:1.6)),
       const SizedBox(height:20),
-      _panel('Photo principale','Photo horizontale haute qualité recommandée (16:9).',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        if(_heroUrl.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(_heroUrl,height:170,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:80,child:Center(child:Text('Aperçu indisponible'))))),
-        OutlinedButton.icon(onPressed:_heroUpload,icon:const Icon(Icons.photo_library_outlined),label:const Text('Modifier la photo principale')),
+      _panel('Photo principale','La photo actuelle reste en ligne tant que vous ne publiez pas la nouvelle.',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[Expanded(child:_imagePreview('Photo actuelle',_heroUrl)),const SizedBox(width:12),Expanded(child:_imagePreview('Nouvel aperçu',_pendingHeroUrl ?? _heroUrl))]),
+        const SizedBox(height:12),
+        OutlinedButton.icon(onPressed:_heroUpload,icon:const Icon(Icons.photo_library_outlined),label:const Text('Choisir une nouvelle photo')),
       ])),
       _panel('Textes de la page d’accueil','Titres principaux en français, anglais et arabe, ainsi que les principaux titres des sections.',Column(children:[
         _field('heroTitleFr',lines:2),_field('heroTitleEn',lines:2),_field('heroTitleAr',lines:2),
         _field('heroSubtitleFr',lines:2),_field('heroSubtitleEn',lines:2),_field('heroSubtitleAr',lines:2),
         _field('servicesTitleFr'),_field('servicesSubtitleFr',lines:2),_field('showcaseTitleFr',lines:2),_field('showcaseSubtitleFr',lines:2),_field('trustTitleFr'),
       ])),
-      _panel('Photos des véhicules','Remplacez la photo principale de chaque modèle. Les photos sont stockées dans Firebase Storage et affichées dans les résultats de recherche.',Column(children:[
-        for(final model in initialCarModels)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.directions_car_outlined,color:AppColors.brass),title:Text(model.name,style:const TextStyle(color:AppColors.ink,fontWeight:FontWeight.w800,fontSize:12)),subtitle:const Text('Photo principale de la voiture',style:TextStyle(color:AppColors.muted,fontSize:10)),trailing:FilledButton.tonalIcon(onPressed:()=>_carUpload(model.id),icon:const Icon(Icons.upload_outlined,size:16),label:const Text('Modifier'))),
+      _panel('Photos des véhicules','Comparez la photo en ligne avec votre nouvelle photo. Rien ne change sur le site avant publication.',Column(children:[
+        for(final model in initialCarModels) Padding(padding:const EdgeInsets.only(bottom:18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(model.name,style:const TextStyle(color:AppColors.ink,fontWeight:FontWeight.w900,fontSize:13)),
+          const SizedBox(height:9),
+          Row(children:[Expanded(child:_imagePreview('Actuelle',_carUrls[model.id] ?? '')),const SizedBox(width:12),Expanded(child:_imagePreview('Nouvelle',_pendingCarUrls[model.id] ?? _carUrls[model.id] ?? ''))]),
+          const SizedBox(height:8),
+          OutlinedButton.icon(onPressed:()=>_carUpload(model.id),icon:const Icon(Icons.photo_library_outlined,size:16),label:const Text('Choisir une photo')),
+          const Divider(),
+        ])),
       ])),
       _panel('Sections visibles','Masquez temporairement une section sans la supprimer.',Column(children:[
         _toggle('Services de livraison',_services,(v)=>setState(()=>_services=v)),_toggle('Comment ça marche',_steps,(v)=>setState(()=>_steps=v)),
