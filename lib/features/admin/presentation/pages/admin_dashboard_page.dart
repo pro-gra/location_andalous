@@ -13,7 +13,7 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue', 'Contenu du site'];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Tarifs', 'Site internet'];
   final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined, Icons.web_outlined];
 
   @override
@@ -37,13 +37,13 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     color: const Color(0xFF173C35),
     padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Container(width: 42, height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.directions_car_filled, color: Color(0xFFD4B77D))), const SizedBox(width: 11), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('ANDALOUSS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2)), Text('ESPACE ADMIN', style: TextStyle(color: Color(0xFFB7C9C1), fontSize: 9, letterSpacing: 1.3))]))]),
+      Row(children: [Container(width: 42, height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.directions_car_filled, color: Color(0xFFD4B77D))), const SizedBox(width: 11), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('ANDALOUSS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2)), Text('GESTION DE L’AGENCE', style: TextStyle(color: Color(0xFFB7C9C1), fontSize: 9, letterSpacing: 1.3))]))]),
       const SizedBox(height: 34),
       const Text('GESTION DE L’AGENCE', style: TextStyle(color: Color(0xFF9DB7AC), fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
       const SizedBox(height: 12),
       for (var i = 0; i < _sections.length; i++) _navItem(i),
       const Spacer(),
-      Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(13)), child: const Row(children: [Icon(Icons.lock_outline, color: Color(0xFFD4B77D), size: 17), SizedBox(width: 9), Expanded(child: Text('Accès administrateur à sécuriser avec Firebase Auth.', style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.5)))])),
+      Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(13)), child: const Row(children: [Icon(Icons.lock_outline, color: Color(0xFFD4B77D), size: 17), SizedBox(width: 9), Expanded(child: Text('Accès sécurisé · Administrateur', style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.5)))])),
     ]),
   );
 
@@ -66,7 +66,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         Text(_sections[_section], style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w900)),
         const Text('STE : AUTO LOCATION ANDALOUSS', style: TextStyle(color: AppColors.muted, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
       ])),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: const Color(0xFFFFF4E3), borderRadius: BorderRadius.circular(30)), child: const Row(children: [Icon(Icons.warning_amber_rounded, color: Color(0xFF9A6B22), size: 15), SizedBox(width: 6), Text('Mode aperçu', style: TextStyle(color: Color(0xFF8C642A), fontSize: 10, fontWeight: FontWeight.w800))])),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: const Color(0xFFEAF5ED), borderRadius: BorderRadius.circular(30)), child: const Row(children: [Icon(Icons.check_circle_outline, color: Color(0xFF376B4E), size: 15), SizedBox(width: 6), Text('Gestion active', style: TextStyle(color: Color(0xFF376B4E), fontSize: 10, fontWeight: FontWeight.w800))])),
       IconButton(
         tooltip: 'Se déconnecter',
         onPressed: () => FirebaseAuth.instance.signOut(),
