@@ -1,29 +1,41 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+
+    // Only users with an enabled admins/{uid} Firestore document are admins.
     function isAdmin() {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
         && firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.enabled == true;
     }
 
+    // Website images: public can display them; only admins can upload,
+    // replace, or delete them from the admin dashboard.
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 12 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
     match /site-media/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin() && request.resource.size < 12 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
     }
 
+    // Vehicle photos are also public on the catalogue and admin-managed.
     match /vehicle-media/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdmin()
-        && request.resource.size < 12 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
     }
 
+    // Contract files are private to enabled administrators.
     match /contracts/{allPaths=**} {
       allow read, write: if isAdmin();
     }
 
+    // Everything else is denied unless a specific rule is added above.
     match /{allPaths=**} {
       allow read, write: if false;
     }
