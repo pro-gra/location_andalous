@@ -764,9 +764,11 @@ class _HomePageState extends State<HomePage> {
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
                         seats: model.seats == null ? null : '${model.seats} ${_t('places', 'seats', 'مقاعد')}',
-                        price: model.dailyRateMad == null
-                            ? _t('Tarif sur demande', 'Price on request', 'السعر عند الطلب')
-                            : '${model.dailyRateMad!.toStringAsFixed(0)} MAD',
+                        price: (model.dailyRateMad ?? 200) < 200
+                            ? _t('À partir de 200 MAD', 'From 200 MAD', 'ابتداءً من 200 درهم')
+                            : model.dailyRateMad == null
+                                ? _t('À partir de 200 MAD', 'From 200 MAD', 'ابتداءً من 200 درهم')
+                                : '${model.dailyRateMad!.toStringAsFixed(0)} MAD',
                         perDay: _t('/ jour', '/ day', '/ يوم'),
                         reserveLabel: _t('Réservez', 'Reserve', 'احجز'),
                         onTap: () => _openCar(model.id),
@@ -1128,7 +1130,7 @@ class _CarCard extends StatelessWidget {
         final iconSize = compact ? 17.0 : 21.0;
         return Material(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -1136,7 +1138,7 @@ class _CarCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFD5D9DE), width: 1),
+                border: Border.all(color: const Color(0xFFE3DCCF), width: 1),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x16000000),
@@ -1239,33 +1241,37 @@ class _CarCard extends StatelessWidget {
                                           alignment: Alignment.center,
                                           children: [
                                             Positioned(
-                                              left: 18,
-                                              right: 18,
-                                              bottom: compact ? 10 : 14,
+                                              left: 22,
+                                              right: 22,
+                                              bottom: compact ? 13 : 17,
                                               child: Container(
-                                                height: 7,
+                                                height: compact ? 15 : 19,
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0x16000000),
+                                                  color: const Color(0x0D0F2B24),
                                                   borderRadius: BorderRadius.circular(100),
                                                   boxShadow: const [
                                                     BoxShadow(
-                                                      color: Color(0x33000000),
-                                                      blurRadius: 15,
-                                                      spreadRadius: 2,
+                                                      color: Color(0x220F2B24),
+                                                      blurRadius: 22,
+                                                      spreadRadius: 3,
+                                                      offset: Offset(0, 5),
                                                     ),
                                                   ],
                                                 ),
                                               ),
                                             ),
-                                            Image.asset(
-                                              imagePath,
-                                              fit: BoxFit.contain,
-                                              alignment: Alignment.center,
-                                              filterQuality: FilterQuality.high,
-                                              errorBuilder: (_, __, ___) => Icon(
-                                                Icons.directions_car_rounded,
-                                                size: compact ? 76 : 108,
-                                                color: AppColors.muted,
+                                            Transform.scale(
+                                              scale: compact ? 1.22 : 1.34,
+                                              child: Image.asset(
+                                                imagePath,
+                                                fit: BoxFit.contain,
+                                                alignment: Alignment.center,
+                                                filterQuality: FilterQuality.high,
+                                                errorBuilder: (_, __, ___) => Icon(
+                                                  Icons.directions_car_rounded,
+                                                  size: compact ? 76 : 108,
+                                                  color: AppColors.muted,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -1285,7 +1291,7 @@ class _CarCard extends StatelessWidget {
                                 Text(
                                   price,
                                   style: TextStyle(
-                                    color: const Color(0xFF26384B),
+                                    color: AppColors.forestDeep,
                                     fontSize: compact ? 18 : 23,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -1312,12 +1318,12 @@ class _CarCard extends StatelessWidget {
                               child: FilledButton(
                                 onPressed: onTap,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0875E8),
+                                  backgroundColor: AppColors.forest,
                                   foregroundColor: Colors.white,
                                   elevation: 0,
                                   padding: const EdgeInsets.symmetric(horizontal: 12),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(9),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   textStyle: TextStyle(
                                     fontSize: compact ? 15 : 19,
