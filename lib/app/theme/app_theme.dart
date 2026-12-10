@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// A restrained premium palette: warm limestone, deep Moroccan green and
-/// muted brass. Orange accents and near-black blocks are intentionally avoided.
+/// A restrained premium palette: warm cream and limestone, deep forest green
+/// and muted brass. Orange accents and near-black blocks are intentionally
+/// avoided.
 abstract final class AppColors {
+  // --- Original tokens (used across the booking, bookings and admin pages) ---
   static const ink = Color(0xFF172521);
   static const navy = Color(0xFF173C35);
   static const gold = Color(0xFFB58A4A);
@@ -13,7 +15,35 @@ abstract final class AppColors {
   static const border = Color(0xFFE6E8E2);
   static const green = Color(0xFF245B4B);
   static const paleGreen = Color(0xFFEAF1EC);
+
+  // --- Homepage identity tokens ---
+  /// Lightest warm background (navigation, alternating sections).
+  static const cream = Color(0xFFFBF8F1);
+
+  /// Warm limestone used for alternating sections and image backdrops.
+  static const stone = Color(0xFFEFE9DC);
+
+  /// Slightly deeper limestone for gradients and image backdrops.
+  static const stoneDeep = Color(0xFFE2D9C6);
+
+  /// Deep forest green used for hero, call-to-action bands and the footer.
+  static const forest = Color(0xFF1B4A3D);
+  static const forestDeep = Color(0xFF0F2B24);
+
+  /// Muted brass accent: eyebrows, rules, icons. Never used as a fill for
+  /// large areas.
+  static const brass = Color(0xFFB58A4A);
+  static const brassDeep = Color(0xFF8A6735);
+  static const brassSoft = Color(0xFFF1E8D3);
+
+  /// Thin warm divider lines.
+  static const hairline = Color(0xFFE3DCCC);
 }
+
+/// Letter-spacing breaks the joining of Arabic letters, so it is dropped in
+/// right-to-left layouts (the homepage is RTL only when Arabic is selected).
+double tracking(BuildContext context, double value) =>
+    Directionality.of(context) == TextDirection.rtl ? 0 : value;
 
 abstract final class AppTheme {
   static ThemeData get light {

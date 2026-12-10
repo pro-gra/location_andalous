@@ -3,7 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/data/initial_fleet.dart';
+import '../../data/gallery_items.dart';
+import '../widgets/photo_gallery.dart';
+
+/// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
+/// path; until it exists the hero falls back to a forest-green gradient.
+const _heroAsset = 'assets/images/hero/hero.jpg';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -16,6 +23,7 @@ class _HomePageState extends State<HomePage> {
   final _fleetKey = GlobalKey();
   final _bookingKey = GlobalKey();
   final _footerKey = GlobalKey();
+  final _galleryKey = GlobalKey();
   DateTime _focusedDay = DateTime.now();
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
@@ -68,6 +76,7 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             SliverToBoxAdapter(child: _buildServices(context)),
+            SliverToBoxAdapter(child: _buildGallery(context)),
             SliverToBoxAdapter(child: _buildHowItWorks(context)),
             SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             if (_hasSearched)
@@ -86,8 +95,11 @@ class _HomePageState extends State<HomePage> {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 760;
         return Container(
-          color: AppColors.canvas,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 14),
+          decoration: const BoxDecoration(
+            color: AppColors.cream,
+            border: Border(bottom: BorderSide(color: AppColors.hairline)),
+          ),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 10),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1220),
@@ -98,6 +110,7 @@ class _HomePageState extends State<HomePage> {
                   if (!compact) ...[
                     _NavLink(label: _t('Accueil', 'Home', 'الرئيسية'), onTap: () {}),
                     _NavLink(label: _t('Nos voitures', 'Our cars', 'سياراتنا'), onTap: () => _scrollToFleet()),
+                    _NavLink(label: _t('Galerie', 'Gallery', 'المعرض'), onTap: _scrollToGallery),
                     _NavLink(label: _t('Contact', 'Contact', 'اتصل بنا'), onTap: () => _scrollToFooter()),
                     const SizedBox(width: 12),
                     FilledButton.icon(
@@ -137,6 +150,7 @@ class _HomePageState extends State<HomePage> {
                       onSelected: (value) {
                         if (value == 'bookings') context.go('/my-bookings');
                         if (value == 'fleet') _scrollToFleet();
+                        if (value == 'gallery') _scrollToGallery();
                         if (value == 'find') _scrollToBooking();
                         if (value == 'contact') _scrollToFooter();
                         if (value == 'lang') _showLanguageMenu();
@@ -144,6 +158,7 @@ class _HomePageState extends State<HomePage> {
                       itemBuilder: (context) => [
                         PopupMenuItem(value: 'find', child: Text(_t('Trouver une voiture', 'Find a car', 'ابحث عن سيارة'))),
                         PopupMenuItem(value: 'fleet', child: Text(_t('Nos voitures', 'Our cars', 'سياراتنا'))),
+                        PopupMenuItem(value: 'gallery', child: Text(_t('Galerie', 'Gallery', 'المعرض'))),
                         PopupMenuItem(value: 'bookings', child: Text(_t('Mes réservations', 'My bookings', 'حجوزاتي'))),
                         PopupMenuItem(value: 'contact', child: Text(_t('Contact', 'Contact', 'اتصل بنا'))),
                         PopupMenuItem(value: 'lang', child: Text(_t('Langue / Currency', 'Language / Currency', 'اللغة / العملة'))),
@@ -160,31 +175,67 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildHeroAndCalendar(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 660),
-      decoration: const BoxDecoration(
-        image: DecorationImage(
-          image: NetworkImage(
-            'https://carhireagadir.com/images/articles/article_6a1af041ae32f.png',
+    return Stack(
+      children: [
+        // Photograph layer: fills the whole hero, whatever its height.
+        Positioned.fill(
+          child: Image.asset(
+            _heroAsset,
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, 0.15),
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.forest, AppColors.forestDeep],
+                ),
+              ),
+            ),
           ),
-          fit: BoxFit.cover,
-          alignment: const Alignment(0, 0.24),
         ),
-      ),
+        // Subtle forest-tinted overlay keeps title and calendar readable.
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x800F2B24), Color(0x4D0F2B24), Color(0xCC0F2B24)],
+                stops: [0, 0.45, 1],
+              ),
+            ),
+          ),
+        ),
+        _heroContent(compact),
+      ],
+    );
+  }
+
+  Widget _heroContent(bool compact) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 700),
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x8A07101E), Color(0x5C07101E), Color(0xD907101E)],
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 58 : 82, compact ? 18 : 32, 38),
+        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 58 : 82, compact ? 18 : 32, 54),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1220),
             child: Column(
               children: [
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.6)),
+                  ),
+                  child: Text(
+                    _t('MOHAMMEDIA  ·  MAROC', 'MOHAMMEDIA  ·  MOROCCO', 'المحمدية  ·  المغرب'),
+                    style: TextStyle(color: AppColors.goldLight, fontSize: 10.5, letterSpacing: tracking(context, 2), fontWeight: FontWeight.w800),
+                  ),
+                ),
                 const SizedBox(height: 22),
                 Text(
                   _t('Louez une voiture au Maroc.\nSimple et fiable.', 'Rent a car in Morocco.\nSimple and reliable.', 'استأجر سيارة في المغرب.\nبكل سهولة وثقة.'),
@@ -193,7 +244,7 @@ class _HomePageState extends State<HomePage> {
                     color: Colors.white,
                     fontSize: compact ? 39 : 62,
                     height: 1.04,
-                    letterSpacing: compact ? -1.1 : -2.2,
+                    letterSpacing: tracking(context, compact ? -1.1 : -2.2),
                     fontWeight: FontWeight.w900,
                     shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
                   ),
@@ -225,8 +276,8 @@ class _HomePageState extends State<HomePage> {
       key: _bookingKey,
       padding: EdgeInsets.all(compact ? 14 : 18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(23),
+        color: AppColors.cream.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.2),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 35, offset: Offset(0, 14))],
       ),
@@ -299,9 +350,9 @@ class _HomePageState extends State<HomePage> {
                 defaultTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w500),
                 weekendTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12),
                 todayDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.gold, width: 1.5)),
-                selectedDecoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
-                rangeStartDecoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
-                rangeEndDecoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle),
+                selectedDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                rangeStartDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                rangeEndDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
                 withinRangeDecoration: const BoxDecoration(color: Color(0xFFF3EBD9), shape: BoxShape.circle),
                 rangeHighlightColor: const Color(0xFFF3EBD9),
                 selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
@@ -349,7 +400,7 @@ class _HomePageState extends State<HomePage> {
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Container(
       color: const Color(0xFFF6F4EF),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 62),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 60 : 84),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1220),
@@ -385,6 +436,45 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildGallery(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    return Container(
+      key: _galleryKey,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.canvas, AppColors.stone],
+        ),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 64 : 88),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1220),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Container(width: 28, height: 2, color: AppColors.brass),
+                const SizedBox(width: 10),
+                Text(_t('GALERIE', 'GALLERY', 'المعرض'), style: TextStyle(color: AppColors.brassDeep, fontSize: 11, letterSpacing: tracking(context, 2.2), fontWeight: FontWeight.w900)),
+              ]),
+              const SizedBox(height: 14),
+              Text(_t('Une flotte soignée, prête à prendre la route.', 'A well-kept fleet, ready for the road.', 'أسطول مُعتنى به، جاهز للانطلاق.'), style: TextStyle(color: AppColors.forestDeep, fontSize: compact ? 28 : 40, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: tracking(context, -1.2))),
+              const SizedBox(height: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Text(_t('Découvrez les voitures que nous mettons à votre disposition. Touchez une photo pour l’agrandir.', 'Discover the cars we make available to you. Tap a photo to enlarge it.', 'تعرّف على السيارات التي نضعها رهن إشارتك. اضغط على الصورة لتكبيرها.'), style: const TextStyle(color: AppColors.muted, fontSize: 15, height: 1.7)),
+              ),
+              const SizedBox(height: 36),
+              PhotoGallery(items: galleryItems, language: _language),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHowItWorks(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
     final steps = [
@@ -393,8 +483,8 @@ class _HomePageState extends State<HomePage> {
       (Icons.verified_outlined, '03', _t('Confirmez votre demande', 'Confirm your request', 'أكد طلبك'), _t('Envoyez votre demande. La réservation est confirmée après validation par notre équipe.', 'Send your request. Your booking is confirmed after our team reviews it.', 'أرسل طلبك. يتم تأكيد الحجز بعد مراجعته من فريقنا.')),
     ];
     return Container(
-      color: Colors.white,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 68),
+      color: AppColors.cream,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 64 : 88),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1220),
@@ -522,7 +612,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildFleet(BuildContext context, List models) {
     return Container(
       key: _fleetKey,
-      color: AppColors.surface,
+      color: AppColors.cream,
       padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 700 ? 20 : 28, vertical: 58),
       child: Center(
         child: ConstrainedBox(
@@ -551,14 +641,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
-                      final imagePath = switch (model.id) {
-                        'dacia-logan' => 'https://gjekcnwkyczhneilxnid.supabase.co/storage/v1/object/public/car-images/562a4b53-8643-48cc-a4e2-f60900ba3902/1758907680579-80w6d32y9l.png',
-                        'dacia-sandero' => 'https://bibacars.com/storage/vehicles/PPgwueU0LXA8l0YRhebkZx7SuDrjzipbVteBPwuV.jpg',
-                        'peugeot-208' => 'https://cdn.cars2buy.co.uk/assets/images/vehicles/Pix/Peugeot/208/2/5Hatchback%20Allure_25/peugeot_25208allurehb2fbfr_lowaggressive.png?width=1200',
-                        'renault-clio-5' => 'https://www.bagajhacmi.com/images/auto/6_6_31e94_0.JPG',
-                        'mg-zs' => 'https://www.headlightmag.com/hlmwp/wp-content/uploads/2022/10/MG-ZS-MY2022-Silver.jpg',
-                        _ => '',
-                      };
+                      final imagePath = FleetImages.forModel(model.id) ?? '';
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
@@ -586,8 +669,8 @@ class _HomePageState extends State<HomePage> {
       (_t('Proposez-vous une livraison à l’aéroport ?', 'Do you offer airport delivery?', 'هل توفرون التوصيل إلى المطار؟'), _t('Oui. La prise en charge ou le retour à l’aéroport Mohammed V est proposé comme service payant, sur demande.', 'Yes. Pick-up or drop-off at Mohammed V Airport is available as a paid service on request.', 'نعم، تتوفر خدمة الاستلام أو الإرجاع في مطار محمد الخامس مقابل رسوم وعند الطلب.')),
     ];
     return Container(
-      color: Colors.white,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 66),
+      color: AppColors.cream,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 64 : 88),
       child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1000),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -629,8 +712,8 @@ class _HomePageState extends State<HomePage> {
   Widget _buildTrustSection(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Container(
-      color: const Color(0xFFF6F4EF),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 28, vertical: 54),
+      color: AppColors.stone,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 28, vertical: compact ? 64 : 80),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1220),
@@ -669,7 +752,10 @@ class _HomePageState extends State<HomePage> {
   Widget _buildFooter(BuildContext context) {
     return Container(
       key: _footerKey,
-      color: AppColors.ink,
+      decoration: const BoxDecoration(
+        color: AppColors.forestDeep,
+        border: Border(top: BorderSide(color: AppColors.brass, width: 3)),
+      ),
       padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 700 ? 20 : 28, 42, MediaQuery.sizeOf(context).width < 700 ? 20 : 28, 28),
       child: Center(
         child: ConstrainedBox(
@@ -683,7 +769,7 @@ class _HomePageState extends State<HomePage> {
                   final brand = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.asset('assets/images/logo/logo.png', width: 150, height: 58, fit: BoxFit.contain),
+                      Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), decoration: BoxDecoration(color: AppColors.cream, borderRadius: BorderRadius.circular(14)), child: Image.asset('assets/images/logo/logo.png', width: 150, height: 58, fit: BoxFit.contain)),
                       const SizedBox(height: 10),
                       SizedBox(width: 290, child: Text(_t('Location de voitures simple et confortable au Maroc.', 'Simple and comfortable car rental in Morocco.', 'تأجير سيارات سهل ومريح في المغرب.'), style: const TextStyle(color: Colors.white70, height: 1.5))),
                     ],
@@ -724,6 +810,11 @@ class _HomePageState extends State<HomePage> {
 
   void _scrollToFleet() {
     final target = _fleetKey.currentContext;
+    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450));
+  }
+
+  void _scrollToGallery() {
+    final target = _galleryKey.currentContext;
     if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450));
   }
 
@@ -952,35 +1043,29 @@ class _CarCard extends StatelessWidget {
                 Expanded(
                   child: Container(
                     margin: const EdgeInsets.all(10),
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [AppColors.cream, AppColors.stone],
+                      ),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Stack(
                       alignment: Alignment.center,
+                      fit: StackFit.expand,
                       children: [
-                        Positioned(
-                          left: 30,
-                          right: 30,
-                          bottom: 30,
-                          child: Container(
-                            height: 16,
-                            decoration: BoxDecoration(
-                              color: const Color(0x180F172A),
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                          ),
-                        ),
                         if (imagePath.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 22, 12, 28),
-                            child: Image.network(
-                              imagePath,
-                              width: double.infinity,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Icon(Icons.directions_car_rounded, size: 82, color: AppColors.green),
-                            ),
+                          // Studio cut-outs keep the car in the lower half of a
+                          // square canvas, so crop towards the bottom.
+                          Image.asset(
+                            imagePath,
+                            fit: BoxFit.cover,
+                            alignment: const Alignment(0, 0.62),
+                            filterQuality: FilterQuality.medium,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(child: Icon(Icons.directions_car_rounded, size: 82, color: AppColors.green)),
                           )
                         else
                           const Icon(Icons.directions_car_rounded, size: 82, color: AppColors.gold),
@@ -1044,7 +1129,7 @@ class _CarCard extends StatelessWidget {
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: AppColors.ink,
+                          color: AppColors.forest,
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: const Icon(

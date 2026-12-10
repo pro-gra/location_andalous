@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/data/initial_fleet.dart';
 
 class CarBookingPage extends StatefulWidget {
@@ -15,14 +16,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   DateTime? _start, _end;
   final _name = TextEditingController(), _phone = TextEditingController(), _notes = TextEditingController();
   String _delivery = 'Mohammedia';
-  String get _image => switch (widget.modelId) {
-    'dacia-logan' => 'https://gjekcnwkyczhneilxnid.supabase.co/storage/v1/object/public/car-images/562a4b53-8643-48cc-a4e2-f60900ba3902/1758907680579-80w6d32y9l.png',
-    'dacia-sandero' => 'https://bibacars.com/storage/vehicles/PPgwueU0LXA8l0YRhebkZx7SuDrjzipbVteBPwuV.jpg',
-    'peugeot-208' => 'https://cdn.cars2buy.co.uk/assets/images/vehicles/Pix/Peugeot/208/2/5Hatchback%20Allure_25/peugeot_25208allurehb2fbfr_lowaggressive.png?width=1200',
-    'renault-clio-5' => 'https://www.bagajhacmi.com/images/auto/6_6_31e94_0.JPG',
-    'mg-zs' => 'https://www.headlightmag.com/hlmwp/wp-content/uploads/2022/10/MG-ZS-MY2022-Silver.jpg',
-    _ => '',
-  };
+  String get _image => FleetImages.forModel(widget.modelId) ?? '';
   String _date(DateTime? d) => d == null ? 'À sélectionner' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   @override
   void dispose() { _name.dispose(); _phone.dispose(); _notes.dispose(); super.dispose(); }
@@ -57,8 +51,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
     );
   }
 
-  Widget _photo(String name) => Container(height: 390, width: double.infinity, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: const Color(0xFFECEFEA), borderRadius: BorderRadius.circular(24)), child: Stack(fit: StackFit.expand, children: [
-    Padding(padding: const EdgeInsets.all(25), child: Image.network(_image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.directions_car, size: 120, color: AppColors.green))),
+  Widget _photo(String name) => Container(height: 390, width: double.infinity, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.cream, AppColors.stoneDeep]), borderRadius: BorderRadius.circular(24)), child: Stack(fit: StackFit.expand, children: [
+    Image.asset(_image, fit: BoxFit.cover, alignment: const Alignment(0, 0.62), errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.directions_car, size: 120, color: AppColors.green))),
     Positioned(left: 18, top: 18, child: _tag('AUTO LOCATION ANDALOUSS')),
     Positioned(right: 18, bottom: 16, child: Text(name, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800))),
   ]));
