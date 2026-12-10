@@ -1,3 +1,5 @@
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 
@@ -11,6 +13,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   final _code = TextEditingController();
   final _phone = TextEditingController();
   bool _attempted = false;
+  bool _loading = false;
+  Map<String, dynamic>? _bookingResult;
+  String? _lookupError;
 
   @override
   void dispose() { _code.dispose(); _phone.dispose(); super.dispose(); }
@@ -45,17 +50,93 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     const SizedBox(height: 14),
     TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone utilisé lors de la demande', hintText: '+212 6XX XXX XXX', prefixIcon: Icon(Icons.phone_outlined))),
     const SizedBox(height: 18),
-    SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () {
-      setState(() => _attempted = true);
-      if (_code.text.trim().isEmpty || _phone.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre code de suivi et votre téléphone.')));
-      }
-    }, icon: const Icon(Icons.search_rounded), label: const Text('Retrouver ma réservation'))),
+    SizedBox(width: double.infinity, child: FilledButton.icon(
+      onPressed: _loading ? null : _lookupBooking,
+      icon: _loading
+          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+          : const Icon(Icons.search_rounded),
+      label: Text(_loading ? 'Recherche…' : 'Retrouver ma réservation'),
+    )),
+    if (_lookupError != null) ...[
+      const SizedBox(height: 14),
+      Text(_lookupError!, style: const TextStyle(color: Color(0xFFB3261E), fontSize: 12)),
+    ],
+    if (_bookingResult != null) ...[
+      const SizedBox(height: 18),
+      _bookingStatusCard(_bookingResult!),
+    ],
     if (_attempted) ...[
       const SizedBox(height: 15),
       Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFFFFF5E6), borderRadius: BorderRadius.circular(12)), child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.info_outline, color: Color(0xFF9A6B22), size: 18), SizedBox(width: 9), Expanded(child: Text('La recherche en direct et le téléchargement du contrat seront activés dès que les dossiers de réservation seront connectés à Firebase.', style: TextStyle(color: Color(0xFF795B2B), fontSize: 11, height: 1.5)))])),
     ],
   ]));
+
+  Future<void> _lookupBooking() async {
+    setState(() { _attempted = true; _lookupError = null; _bookingResult = null; });
+    if (_code.text.trim().isEmpty || _phone.text.trim().isEmpty) {
+      setState(() => _lookupError = 'Renseignez votre code de suivi et votre téléphone.');
+      return;
+    }
+    if (Firebase.apps.isEmpty) {
+      setState(() => _lookupError = 'Le suivi en ligne sera activé après la configuration Firebase de l’agence.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('lookupBooking')
+          .call({
+            'trackingCode': _code.text.trim(),
+            'phone': _phone.text.trim(),
+          });
+      if (!mounted) return;
+      setState(() => _bookingResult = Map<String, dynamic>.from(result.data as Map));
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      setState(() => _lookupError = e.message ?? 'Aucune réservation trouvée.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _lookupError = 'Impossible de retrouver le dossier. Vérifiez votre connexion.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _bookingStatusCard(Map<String, dynamic> booking) {
+    final status = booking['status']?.toString() ?? 'pending_review';
+    final statusLabel = switch (status) {
+      'pending_review' => 'En attente de validation',
+      'confirmed' => 'Confirmée',
+      'active' => 'Location en cours',
+      'completed' => 'Terminée',
+      'rejected' => 'Refusée',
+      'cancelled' => 'Annulée',
+      _ => status,
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.paleGreen,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(booking['modelName']?.toString() ?? 'Réservation', style: const TextStyle(color: AppColors.forestDeep, fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text(statusLabel, style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text('Du ${booking['startDate']} au ${booking['endDate']}', style: const TextStyle(color: AppColors.ink, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text('Lieu : ${booking['deliveryLocation']}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text('Estimation : ${booking['estimatedTotalMad']} MAD', style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
 
   Widget _helpCard() => Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
     Icon(Icons.support_agent_outlined, color: Color(0xFFE0C58F), size: 28),
