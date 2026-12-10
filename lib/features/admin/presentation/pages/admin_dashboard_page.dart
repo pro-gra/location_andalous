@@ -13,7 +13,7 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Vue générale', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Paramètres'];
+  final _sections = const ['Vue générale', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue'];
   final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.settings_outlined];
 
   @override
@@ -631,39 +631,87 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     controller.dispose();
   }
 
-  Widget _overview() {
-    final vehicleCount = initialVehicles.length;
-    final modelCount = initialCarModels.length;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _pageIntro('Bonjour, bienvenue dans votre agence.', 'Pilotez les demandes, le parc, les périodes de location et les opérations financières de votre activité.'),
-      const SizedBox(height: 14),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.icon(
-          onPressed: _initializeAgency,
-          icon: const Icon(Icons.cloud_upload_outlined),
-          label: const Text('Initialiser les modèles et les 9 véhicules'),
-        ),
-      ),
-      const SizedBox(height: 22),
-      LayoutBuilder(builder: (context, c) {
-        final columns = c.maxWidth > 1000 ? 4 : c.maxWidth > 620 ? 2 : 1;
-        return GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: columns, crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: columns == 1 ? 3.2 : 1.8, children: [
-          _metric('Véhicules enregistrés', '$vehicleCount', 'Dans la flotte initiale', Icons.directions_car_outlined),
-          _metric('Modèles publics', '$modelCount', 'Catalogue client', Icons.category_outlined),
-          _metric('Demandes à traiter', '—', 'Données non connectées', Icons.inbox_outlined),
-          _metric('Locations en cours', '—', 'Données non connectées', Icons.key_outlined),
-        ]);
-      }),
-      const SizedBox(height: 22),
-      LayoutBuilder(builder: (context, c) {
-        final narrow = c.maxWidth < 850;
-        final fleet = _fleetPreview();
-        final tasks = _operationsPreview();
-        return Flex(direction: narrow ? Axis.vertical : Axis.horizontal, crossAxisAlignment: CrossAxisAlignment.start, children: [if (narrow) fleet else Expanded(child: fleet), SizedBox(width: narrow ? 0 : 16, height: narrow ? 16 : 0), if (narrow) tasks else Expanded(child: tasks)]);
-      }),
-    ]);
-  }
+  Widget _overview() => FutureBuilder<Map<String, dynamic>>(
+    future: _loadReservations(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: Padding(padding: EdgeInsets.all(60), child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _pageIntro('Bienvenue dans votre agence.', 'Connectez Firebase, initialisez le parc et commencez à gérer les demandes.'),
+            const SizedBox(height: 18),
+            FilledButton.icon(onPressed: _initializeAgency, icon: const Icon(Icons.cloud_upload_outlined), label: const Text('Initialiser les modèles et les 9 véhicules')),
+            const SizedBox(height: 18),
+            _panel('CONFIGURATION REQUISE', const Text('Les données opérationnelles ne sont pas encore accessibles. Vérifiez que les fonctions Firebase sont déployées et que ce compte possède le rôle owner/admin.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))),
+          ],
+        );
+      }
+      final bookings = snapshot.data!['bookings'] as List<Map<String, dynamic>>;
+      final vehicles = snapshot.data!['vehicles'] as List<Map<String, dynamic>>;
+      final pending = bookings.where((b) => b['status'] == 'pending_review').length;
+      final active = bookings.where((b) => b['status'] == 'active').length;
+      final confirmed = bookings.where((b) => b['status'] == 'confirmed').length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _pageIntro('Bonjour, bienvenue dans votre agence.', 'Voici votre activité en temps réel pour STE : AUTO LOCATION ANDALOUSS.'),
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: _initializeAgency,
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Initialiser les modèles et les 9 véhicules'),
+            ),
+          ),
+          const SizedBox(height: 22),
+          LayoutBuilder(builder: (context, constraints) {
+            final columns = constraints.maxWidth > 1000 ? 4 : constraints.maxWidth > 620 ? 2 : 1;
+            return GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: columns,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
+              childAspectRatio: columns == 1 ? 3.2 : 1.8,
+              children: [
+                _metric('Véhicules physiques', '${vehicles.length}', 'Immatriculations enregistrées', Icons.directions_car_outlined),
+                _metric('Demandes à traiter', '$pending', 'En attente de validation', Icons.inbox_outlined),
+                _metric('Locations en cours', '$active', 'Véhicules actuellement loués', Icons.key_outlined),
+                _metric('Réservations à venir', '$confirmed', 'Confirmées avec véhicule attribué', Icons.event_available_outlined),
+              ],
+            );
+          }),
+          const SizedBox(height: 22),
+          LayoutBuilder(builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 850;
+            final fleet = _panel('ÉTAT DU PARC', Column(children: [
+              for (final vehicle in vehicles.take(6)) _vehicleDocumentLine(vehicle),
+              Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _section = 2), child: const Text('Gérer toute la flotte'))),
+            ]));
+            final recent = _panel('DEMANDES RÉCENTES', Column(children: [
+              if (bookings.isEmpty) const Text('Aucune demande reçue pour le moment.', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+              for (final booking in bookings.take(4))
+                Padding(padding: const EdgeInsets.only(bottom: 10), child: _bookingCard(booking, vehicles)),
+              Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _section = 1), child: const Text('Voir les réservations'))),
+            ]));
+            return Flex(
+              direction: narrow ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (narrow) fleet else Expanded(child: fleet),
+                SizedBox(width: narrow ? 0 : 16, height: narrow ? 16 : 0),
+                if (narrow) recent else Expanded(child: recent),
+              ],
+            );
+          }),
+        ],
+      );
+    },
+  );
 
   Future<void> _initializeAgency() async {
     try {
