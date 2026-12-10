@@ -33,11 +33,24 @@ class AdminAccessGate extends StatelessWidget {
             if (adminSnapshot.connectionState == ConnectionState.waiting) {
               return const _AdminLoading();
             }
+            if (adminSnapshot.hasError) {
+              return _AdminMessage(
+                title: 'Erreur de vérification administrateur',
+                message: 'Firestore ne permet pas de vérifier votre compte.\n\n'
+                    'UID connecté : ${user.uid}\n'
+                    'Projet Firebase : ${Firebase.app().options.projectId}\n\n'
+                    'Détail technique : ${adminSnapshot.error}',
+                actionLabel: 'Se déconnecter',
+                onAction: () => FirebaseAuth.instance.signOut(),
+              );
+            }
             final data = adminSnapshot.data?.data();
-            if (adminSnapshot.hasError || data == null || data['enabled'] != true) {
+            if (data == null || data['enabled'] != true) {
               return _AdminMessage(
                 title: 'Accès non autorisé',
-                message: 'Ce compte est connecté, mais il ne possède pas de rôle administrateur actif.',
+                message: data == null
+                    ? 'Aucun document admins/${user.uid} n’a été trouvé dans le projet ${Firebase.app().options.projectId}.'
+                    : 'Le document administrateur existe, mais le champ enabled doit être le booléen true.',
                 actionLabel: 'Se déconnecter',
                 onAction: () => FirebaseAuth.instance.signOut(),
               );
