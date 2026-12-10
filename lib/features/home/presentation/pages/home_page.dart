@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -78,7 +79,7 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             if (_hasSearched)
-              SliverToBoxAdapter(child: _buildFleet(context, models)),
+              SliverToBoxAdapter(child: _buildFleetWithLiveRates(context, models)),
             SliverToBoxAdapter(child: _buildServices(context)),
             SliverToBoxAdapter(child: _buildHowItWorks(context)),
             SliverToBoxAdapter(child: _buildMoroccoShowcase(context)),
@@ -694,6 +695,45 @@ class _HomePageState extends State<HomePage> {
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _buildFleetWithLiveRates(BuildContext context, List<CarModel> fallbackModels) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('carModels')
+          .where('isPublished', isEqualTo: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return _buildFleet(context, fallbackModels);
+        }
+        final records = {
+          for (final doc in snapshot.data!.docs) doc.id: doc.data(),
+        };
+        final liveModels = fallbackModels
+            .where((model) => records.containsKey(model.id))
+            .map((model) {
+              final rate = records[model.id]!['dailyRateMad'];
+              return CarModel(
+                id: model.id,
+                name: model.name,
+                dailyRateMad: rate is num ? rate.toDouble() : model.dailyRateMad,
+                transmission: model.transmission,
+                fuel: model.fuel,
+                seats: model.seats,
+                luggage: model.luggage,
+                doors: model.doors,
+                bootLiters: model.bootLiters,
+                bodyType: model.bodyType,
+                description: model.description,
+                imageUrls: model.imageUrls,
+                isVisible: model.isVisible,
+              );
+            })
+            .toList();
+        return _buildFleet(context, liveModels.isEmpty ? fallbackModels : liveModels);
+      },
     );
   }
 
