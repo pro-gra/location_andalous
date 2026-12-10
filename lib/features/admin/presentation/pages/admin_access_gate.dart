@@ -14,7 +14,7 @@ class AdminAccessGate extends StatelessWidget {
     if (Firebase.apps.isEmpty) {
       return const _AdminMessage(
         title: 'Configuration Firebase requise',
-        message: 'Configurez le projet location-andalous avec FlutterFire avant d’ouvrir l’espace administrateur.',
+        message: 'Configurez le projet locationandalous avec FlutterFire avant d’ouvrir l’espace administrateur.',
       );
     }
 
