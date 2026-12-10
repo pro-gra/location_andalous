@@ -32,7 +32,7 @@ class _HomePageState extends State<HomePage> {
   bool _calendarExpanded = false;
   bool _hasSearched = false;
   Map<String, dynamic> _siteContent = const {};
-  String _siteT(String key, String fr, String en, String ar) { final v = _siteContent['${key}${_language}']; return v is String && v.trim().isNotEmpty ? v : _t(fr, en, ar); }
+  String _siteT(String key, String fr, String en, String ar) { final suffix = _language == 'FR' ? 'Fr' : _language == 'EN' ? 'En' : 'Ar'; final v = _siteContent['$key$suffix']; return v is String && v.trim().isNotEmpty ? v : _t(fr, en, ar); }
   String _siteValue(String key, String fallback) { final v = _siteContent[key]; return v is String && v.trim().isNotEmpty ? v : fallback; }
 
   String _t(String fr, String en, String ar) => switch (_language) {
