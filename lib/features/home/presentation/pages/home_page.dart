@@ -173,107 +173,95 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildHeroAndCalendar(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
       children: [
-        // Keep the photograph in its own generous frame so the car remains
-        // visible instead of being covered by the booking form.
-        SizedBox(
-          height: compact ? 470 : 560,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                _heroAsset,
-                fit: BoxFit.cover,
-                alignment: const Alignment(0, 0.50),
-                filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.forest, AppColors.forestDeep],
-                    ),
-                  ),
+        // Photograph layer: fills the whole hero, whatever its height.
+        Positioned.fill(
+          child: Image.asset(
+            _heroAsset,
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, 0.35),
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.forest, AppColors.forestDeep],
                 ),
               ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x66202B24),
-                      Color(0x33202B24),
-                      Color(0x99202B24),
-                    ],
-                    stops: [0, 0.48, 1],
-                  ),
-                ),
-              ),
-              _heroContent(compact),
-            ],
-          ),
-        ),
-        Container(
-          color: const Color(0xFFF6F4EF),
-          padding: EdgeInsets.fromLTRB(compact ? 18 : 32, 24, compact ? 18 : 32, 30),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
-              child: _buildBookingPanel(),
             ),
           ),
         ),
+        // Subtle forest-tinted overlay keeps title and calendar readable.
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x800F2B24), Color(0x4D0F2B24), Color(0xCC0F2B24)],
+                stops: [0, 0.45, 1],
+              ),
+            ),
+          ),
+        ),
+        _heroContent(compact),
       ],
     );
   }
 
   Widget _heroContent(bool compact) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 52 : 70, compact ? 18 : 32, 42),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1220),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.6)),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 610),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 42 : 54, compact ? 18 : 32, 34),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1220),
+            child: Column(
+              children: [
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.6)),
+                  ),
+                  child: Text(
+                    _t('MOHAMMEDIA  ·  MAROC', 'MOHAMMEDIA  ·  MOROCCO', 'المحمدية  ·  المغرب'),
+                    style: TextStyle(color: AppColors.goldLight, fontSize: 10.5, letterSpacing: tracking(context, 2), fontWeight: FontWeight.w800),
+                  ),
                 ),
-                child: Text(
-                  _t('MOHAMMEDIA  ·  MAROC', 'MOHAMMEDIA  ·  MOROCCO', 'المحمدية  ·  المغرب'),
-                  style: TextStyle(color: AppColors.goldLight, fontSize: 10.5, letterSpacing: tracking(context, 2), fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Text(
-                _t('Louez une voiture au Maroc.\\nSimple et fiable.', 'Rent a car in Morocco.\\nSimple and reliable.', 'استأجر سيارة في المغرب.\\nبكل سهولة وثقة.'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: compact ? 36 : 62,
-                  height: 1.04,
-                  letterSpacing: tracking(context, compact ? -1.1 : -2.2),
-                  fontWeight: FontWeight.w900,
-                  shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
-                ),
-              ),
-              const SizedBox(height: 18),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 650),
-                child: Text(
-                  _t('Choisissez vos dates et trouvez la voiture idéale pour découvrir le Maroc.', 'Choose your dates and find the right car to discover Morocco.', 'اختر تواريخك واعثر على السيارة المناسبة لاكتشاف المغرب.'),
+                const SizedBox(height: 22),
+                Text(
+                  _t('Louez une voiture au Maroc.\nSimple et fiable.', 'Rent a car in Morocco.\nSimple and reliable.', 'استأجر سيارة في المغرب.\nبكل سهولة وثقة.'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.94), fontSize: compact ? 14 : 17, height: 1.6, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: compact ? 39 : 62,
+                    height: 1.04,
+                    letterSpacing: tracking(context, compact ? -1.1 : -2.2),
+                    fontWeight: FontWeight.w900,
+                    shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 18),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 650),
+                  child: Text(
+                    _t('Choisissez vos dates et trouvez la voiture idéale pour découvrir le Maroc.', 'Choose your dates and find the right car to discover Morocco.', 'اختر تواريخك واعثر على السيارة المناسبة لاكتشاف المغرب.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: compact ? 14 : 17, height: 1.6, fontWeight: FontWeight.w500),
+                  ),
+                ),
+                const SizedBox(height: 42),
+                _buildBookingPanel(),
+                const SizedBox(height: 25),
+                const SizedBox(height: 10),
+              ],
+            ),
           ),
         ),
       ),
@@ -286,7 +274,7 @@ class _HomePageState extends State<HomePage> {
       key: _bookingKey,
       padding: EdgeInsets.all(compact ? 14 : 18),
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.96),
+        color: AppColors.cream.withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.2),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 35, offset: Offset(0, 14))],
