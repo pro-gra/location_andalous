@@ -2,11 +2,56 @@ import '../domain/entities/car_model.dart';
 import '../domain/entities/vehicle.dart';
 
 const initialCarModels = <CarModel>[
-  CarModel(id: 'dacia-logan', name: 'Dacia Logan'),
-  CarModel(id: 'dacia-sandero', name: 'Dacia Sandero'),
-  CarModel(id: 'peugeot-208', name: 'Peugeot 208'),
-  CarModel(id: 'renault-clio-5', name: 'Renault Clio 5'),
-  CarModel(id: 'mg-zs', name: 'MG ZS'),
+  CarModel(
+    id: 'dacia-logan',
+    name: 'Dacia Logan',
+    bodyType: 'Berline',
+    seats: 5,
+    doors: 4,
+    bootLiters: 528,
+    description:
+        'Berline spacieuse et confortable, réputée pour son très grand coffre. Idéale pour les familles et les longs trajets.',
+  ),
+  CarModel(
+    id: 'dacia-sandero',
+    name: 'Dacia Sandero',
+    bodyType: 'Citadine surélevée (Stepway)',
+    seats: 5,
+    doors: 5,
+    bootLiters: 328,
+    description:
+        'Citadine au look baroudeur et à la garde au sol relevée, polyvalente en ville comme sur la route.',
+  ),
+  CarModel(
+    id: 'peugeot-208',
+    name: 'Peugeot 208',
+    bodyType: 'Citadine',
+    seats: 5,
+    doors: 5,
+    bootLiters: 311,
+    description:
+        'Citadine moderne et agile au design affirmé, parfaite pour la ville et les escapades.',
+  ),
+  CarModel(
+    id: 'renault-clio-5',
+    name: 'Renault Clio 5',
+    bodyType: 'Citadine',
+    seats: 5,
+    doors: 5,
+    bootLiters: 391,
+    description:
+        'Citadine polyvalente et confortable, facile à vivre au quotidien avec un coffre généreux pour sa catégorie.',
+  ),
+  CarModel(
+    id: 'mg-zs',
+    name: 'MG ZS',
+    bodyType: 'SUV compact',
+    seats: 5,
+    doors: 5,
+    bootLiters: 448,
+    description:
+        'SUV compact à la position de conduite haute, avec un grand coffre pour partir en famille.',
+  ),
 ];
 
 const initialVehicles = <Vehicle>[

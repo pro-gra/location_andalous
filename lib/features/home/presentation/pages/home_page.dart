@@ -3,10 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../booking/presentation/pages/car_booking_page.dart';
 import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/data/initial_fleet.dart';
-import '../../data/gallery_items.dart';
-import '../widgets/photo_gallery.dart';
+import '../../../fleet/domain/entities/car_model.dart';
 
 /// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
 /// path; until it exists the hero falls back to a forest-green gradient.
@@ -23,7 +23,6 @@ class _HomePageState extends State<HomePage> {
   final _fleetKey = GlobalKey();
   final _bookingKey = GlobalKey();
   final _footerKey = GlobalKey();
-  final _galleryKey = GlobalKey();
   DateTime _focusedDay = DateTime.now();
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
@@ -57,10 +56,13 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     setState(() => _hasSearched = true);
-    final target = _fleetKey.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
-    }
+    // The results are only built on the next frame, so scroll after it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _fleetKey.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+      }
+    });
   }
 
   @override
@@ -75,12 +77,11 @@ class _HomePageState extends State<HomePage> {
           slivers: [
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
-            SliverToBoxAdapter(child: _buildServices(context)),
-            SliverToBoxAdapter(child: _buildGallery(context)),
-            SliverToBoxAdapter(child: _buildHowItWorks(context)),
-            SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleet(context, models)),
+            SliverToBoxAdapter(child: _buildServices(context)),
+            SliverToBoxAdapter(child: _buildHowItWorks(context)),
+            SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             SliverToBoxAdapter(child: _buildFaq(context)),
             SliverToBoxAdapter(child: _buildTrustSection(context)),
             SliverToBoxAdapter(child: _buildFooter(context)),
@@ -110,7 +111,6 @@ class _HomePageState extends State<HomePage> {
                   if (!compact) ...[
                     _NavLink(label: _t('Accueil', 'Home', 'الرئيسية'), onTap: () {}),
                     _NavLink(label: _t('Nos voitures', 'Our cars', 'سياراتنا'), onTap: () => _scrollToFleet()),
-                    _NavLink(label: _t('Galerie', 'Gallery', 'المعرض'), onTap: _scrollToGallery),
                     _NavLink(label: _t('Contact', 'Contact', 'اتصل بنا'), onTap: () => _scrollToFooter()),
                     const SizedBox(width: 12),
                     FilledButton.icon(
@@ -150,7 +150,6 @@ class _HomePageState extends State<HomePage> {
                       onSelected: (value) {
                         if (value == 'bookings') context.go('/my-bookings');
                         if (value == 'fleet') _scrollToFleet();
-                        if (value == 'gallery') _scrollToGallery();
                         if (value == 'find') _scrollToBooking();
                         if (value == 'contact') _scrollToFooter();
                         if (value == 'lang') _showLanguageMenu();
@@ -158,7 +157,6 @@ class _HomePageState extends State<HomePage> {
                       itemBuilder: (context) => [
                         PopupMenuItem(value: 'find', child: Text(_t('Trouver une voiture', 'Find a car', 'ابحث عن سيارة'))),
                         PopupMenuItem(value: 'fleet', child: Text(_t('Nos voitures', 'Our cars', 'سياراتنا'))),
-                        PopupMenuItem(value: 'gallery', child: Text(_t('Galerie', 'Gallery', 'المعرض'))),
                         PopupMenuItem(value: 'bookings', child: Text(_t('Mes réservations', 'My bookings', 'حجوزاتي'))),
                         PopupMenuItem(value: 'contact', child: Text(_t('Contact', 'Contact', 'اتصل بنا'))),
                         PopupMenuItem(value: 'lang', child: Text(_t('Langue / Currency', 'Language / Currency', 'اللغة / العملة'))),
@@ -436,45 +434,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildGallery(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 760;
-    return Container(
-      key: _galleryKey,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.canvas, AppColors.stone],
-        ),
-      ),
-      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 64 : 88),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1220),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Container(width: 28, height: 2, color: AppColors.brass),
-                const SizedBox(width: 10),
-                Text(_t('GALERIE', 'GALLERY', 'المعرض'), style: TextStyle(color: AppColors.brassDeep, fontSize: 11, letterSpacing: tracking(context, 2.2), fontWeight: FontWeight.w900)),
-              ]),
-              const SizedBox(height: 14),
-              Text(_t('Une flotte soignée, prête à prendre la route.', 'A well-kept fleet, ready for the road.', 'أسطول مُعتنى به، جاهز للانطلاق.'), style: TextStyle(color: AppColors.forestDeep, fontSize: compact ? 28 : 40, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: tracking(context, -1.2))),
-              const SizedBox(height: 14),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Text(_t('Découvrez les voitures que nous mettons à votre disposition. Touchez une photo pour l’agrandir.', 'Discover the cars we make available to you. Tap a photo to enlarge it.', 'تعرّف على السيارات التي نضعها رهن إشارتك. اضغط على الصورة لتكبيرها.'), style: const TextStyle(color: AppColors.muted, fontSize: 15, height: 1.7)),
-              ),
-              const SizedBox(height: 36),
-              PhotoGallery(items: galleryItems, language: _language),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildHowItWorks(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
     final steps = [
@@ -609,23 +568,50 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildFleet(BuildContext context, List models) {
+  Widget _buildFleet(BuildContext context, List<CarModel> models) {
+    final compact = MediaQuery.sizeOf(context).width < 700;
+    final start = _rangeStart;
+    final end = _rangeEnd;
+    final period = (start != null && end != null)
+        ? _t('Du ${_dateLabel(start)} au ${_dateLabel(end)}', 'From ${_dateLabel(start)} to ${_dateLabel(end)}', 'من ${_dateLabel(start)} إلى ${_dateLabel(end)}')
+        : '';
     return Container(
       key: _fleetKey,
       color: AppColors.cream,
-      padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 700 ? 20 : 28, vertical: 58),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 56 : 80),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1220),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_t('NOTRE SÉLECTION', 'OUR SELECTION', 'اختياراتنا'), style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              Text(_t('Nos voitures', 'Our cars', 'سياراتنا'), style: TextStyle(color: AppColors.ink, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-              const SizedBox(height: 8),
-              Text(_t('Des modèles sélectionnés pour accompagner tous vos trajets.', 'Cars selected for all your journeys.', 'سيارات مختارة لترافقك في جميع تنقلاتك.'), style: TextStyle(color: AppColors.muted, fontSize: 14)),
-              const SizedBox(height: 28),
+              Row(children: [
+                Container(width: 28, height: 2, color: AppColors.brass),
+                const SizedBox(width: 10),
+                Text(_t('VOITURES DISPONIBLES', 'AVAILABLE CARS', 'السيارات المتوفرة'), style: TextStyle(color: AppColors.brassDeep, fontSize: 11, letterSpacing: tracking(context, 2.2), fontWeight: FontWeight.w900)),
+              ]),
+              const SizedBox(height: 14),
+              Text(_t('Choisissez votre voiture', 'Choose your car', 'اختر سيارتك'), style: TextStyle(color: AppColors.forestDeep, fontSize: compact ? 28 : 40, height: 1.1, fontWeight: FontWeight.w900, letterSpacing: tracking(context, -1.2))),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (period.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(color: AppColors.brassSoft, borderRadius: BorderRadius.circular(30)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.event_outlined, size: 15, color: AppColors.brassDeep),
+                        const SizedBox(width: 6),
+                        Text(period, style: const TextStyle(color: AppColors.brassDeep, fontSize: 12, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  Text(_t('${models.length} modèles disponibles. Touchez une voiture pour voir ses détails.', '${models.length} models available. Tap a car to see its details.', '${models.length} طرازات متوفرة. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+                ],
+              ),
+              const SizedBox(height: 32),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final columns = constraints.maxWidth >= 1000 ? 3 : constraints.maxWidth >= 620 ? 2 : 1;
@@ -642,12 +628,16 @@ class _HomePageState extends State<HomePage> {
                     itemBuilder: (context, index) {
                       final model = models[index];
                       final imagePath = FleetImages.forModel(model.id) ?? '';
+                      final meta = [
+                        if (model.seats != null) _t('${model.seats} places', '${model.seats} seats', '${model.seats} مقاعد'),
+                        if (model.bodyType != null) model.bodyType!,
+                      ].join('  ·  ');
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
-                        eyebrow: _t('NOTRE FLOTTE', 'OUR FLEET', 'أسطولنا'),
-                        discoverLabel: _t('Découvrir le modèle', 'View model', 'اكتشف السيارة'),
-                        onTap: () => context.go('/car/${model.id}'),
+                        eyebrow: _t('DISPONIBLE', 'AVAILABLE', 'متوفرة'),
+                        discoverLabel: meta.isEmpty ? _t('Voir les détails', 'View details', 'عرض التفاصيل') : meta,
+                        onTap: () => _openCar(model.id),
                       );
                     },
                   );
@@ -658,6 +648,17 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
+  }
+
+  /// Opens the detail page, carrying the searched dates. `push` keeps the
+  /// results (and the dates) here so the back button returns to them.
+  void _openCar(String modelId) {
+    final start = _rangeStart;
+    final end = _rangeEnd;
+    final query = (start != null && end != null)
+        ? '?start=${CarBookingPage.formatDate(start)}&end=${CarBookingPage.formatDate(end)}'
+        : '';
+    context.push('/car/$modelId$query');
   }
 
   Widget _buildFaq(BuildContext context) {
@@ -810,11 +811,6 @@ class _HomePageState extends State<HomePage> {
 
   void _scrollToFleet() {
     final target = _fleetKey.currentContext;
-    if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450));
-  }
-
-  void _scrollToGallery() {
-    final target = _galleryKey.currentContext;
     if (target != null) Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 450));
   }
 
@@ -1033,14 +1029,21 @@ class _CarCard extends StatelessWidget {
                               color: Colors.white.withValues(alpha: .9),
                               borderRadius: BorderRadius.circular(30),
                             ),
-                            child: Text(
-                              eyebrow,
-                              style: const TextStyle(
-                                color: Color(0xFF718079),
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.05,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
+                                const SizedBox(width: 6),
+                                Text(
+                                  eyebrow,
+                                  style: const TextStyle(
+                                    color: AppColors.green,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.05,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

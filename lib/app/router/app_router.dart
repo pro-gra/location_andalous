@@ -16,8 +16,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/car/:modelId',
       name: 'car-booking',
-      builder: (context, state) =>
-          CarBookingPage(modelId: state.pathParameters['modelId']!),
+      builder: (context, state) => CarBookingPage(
+        modelId: state.pathParameters['modelId']!,
+        initialStart: CarBookingPage.parseDate(state.uri.queryParameters['start']),
+        initialEnd: CarBookingPage.parseDate(state.uri.queryParameters['end']),
+      ),
     ),
     GoRoute(
       path: '/my-bookings',
