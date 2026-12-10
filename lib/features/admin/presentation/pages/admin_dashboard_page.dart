@@ -635,7 +635,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final vehicleCount = initialVehicles.length;
     final modelCount = initialCarModels.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _pageIntro('Bonjour, bienvenue dans votre agence.', 'Voici la structure de pilotage de votre activité de location B2C. Les indicateurs opérationnels apparaîtront après connexion Firebase.'),
+      _pageIntro('Bonjour, bienvenue dans votre agence.', 'Pilotez les demandes, le parc, les périodes de location et les opérations financières de votre activité.'),
+      const SizedBox(height: 14),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.icon(
+          onPressed: _initializeAgency,
+          icon: const Icon(Icons.cloud_upload_outlined),
+          label: const Text('Initialiser les modèles et les 9 véhicules'),
+        ),
+      ),
       const SizedBox(height: 22),
       LayoutBuilder(builder: (context, c) {
         final columns = c.maxWidth > 1000 ? 4 : c.maxWidth > 620 ? 2 : 1;
@@ -654,6 +663,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         return Flex(direction: narrow ? Axis.vertical : Axis.horizontal, crossAxisAlignment: CrossAxisAlignment.start, children: [if (narrow) fleet else Expanded(child: fleet), SizedBox(width: narrow ? 0 : 16, height: narrow ? 16 : 0), if (narrow) tasks else Expanded(child: tasks)]);
       }),
     ]);
+  }
+
+  Future<void> _initializeAgency() async {
+    try {
+      await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('initializeAgencyData')
+          .call();
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Les cinq modèles et les neuf véhicules ont été initialisés.')));
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Initialisation impossible.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Une erreur est survenue pendant l’initialisation.')));
+    }
   }
 
   Widget _pageIntro(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.6)), const SizedBox(height: 7), Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))]);
