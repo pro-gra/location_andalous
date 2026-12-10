@@ -16,7 +16,13 @@ dart pub global activate flutterfire_cli
 flutterfire configure --project=location-andalous
 ```
 
-Keep the generated `lib/firebase_options.dart` in your local project. Do not commit service-account keys or private credentials.
+FlutterFire replaces the repository bootstrap at `lib/firebase_options.dart` with the generated platform configuration. Keep that generated file in your local project so the web build can initialize Firebase. The Firebase app config is not a service-account secret; never commit service-account keys or private credentials.
+
+Then install the Flutter packages:
+
+```powershell
+flutter pub get
+```
 
 ## 2. Deploy the trusted backend
 
@@ -36,7 +42,7 @@ The Cloud Functions are deployed to `europe-west1`.
 3. Copy that user's UID.
 4. In Firestore, create a document in the `admins` collection whose document ID is exactly that UID.
 5. Add fields: `enabled` = boolean `true`, `name` = the administrator's display name, and `role` = `owner`.
-6. Sign in with that account and call `initializeAgencyData` once from the admin setup workflow (or the Firebase callable emulator).
+6. Sign in at `/admin` with that account. Open the dashboard and click **Initialiser les modèles et les 9 véhicules** once. This creates the five public models and nine physical vehicle records.
 
 Never make an admin by trusting a client-side flag. Firestore rules and every admin callable check the matching `admins/{uid}` document.
 
@@ -44,7 +50,11 @@ Never make an admin by trusting a client-side flag. Firestore rules and every ad
 
 The initializer creates the five public models and nine known registration records. It seeds a **200 MAD/day starting rate** as a setup default. Confirm and edit every model's actual daily price in the admin pricing screen before accepting live bookings. The initial vehicle statuses are set to available only as initial records; once real reservations and maintenance are entered, availability must be calculated from those records.
 
-## 5. Business safety
+## 5. Admin modules now connected
+
+The admin workspace includes protected sign-in, reservation review and vehicle assignment, booking lifecycle actions, live fleet status, maintenance blocks, customer list derived from booking history, MAD payment/expense records, and model pricing. These screens require the Cloud Functions to be deployed and the first admin document to exist.
+
+## 6. Business safety
 
 - Customer booking requests are pending and do not block a vehicle until an administrator confirms and assigns a physical vehicle.
 - Confirmation checks for overlapping confirmed/active bookings in a Firestore transaction.
@@ -53,6 +63,6 @@ The initializer creates the five public models and nine known registration recor
 - Airport and out-of-zone delivery are tagged separately from free local delivery.
 - Payment is not automatically collected by this backend. Record only payments actually received; connect a payment provider before advertising online card payment.
 
-## 6. Before launch
+## 7. Before launch
 
 Configure and verify real model prices, terms and conditions, agency contact details, domain, Firebase billing/region, backups, monitoring, privacy notice, and production test accounts. Run Flutter analysis/tests and the Firebase Emulator Suite before publishing.
