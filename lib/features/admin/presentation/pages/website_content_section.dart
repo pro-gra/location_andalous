@@ -72,7 +72,7 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
   }
   Widget _field(String key,{int lines=1})=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(controller:_fields[key],maxLines:lines,decoration:InputDecoration(labelText:_labels[key],alignLabelWithHint:lines>1)));
   Widget _panel(String title,String subtitle,Widget child)=>Container(width:double.infinity,margin:const EdgeInsets.only(bottom:16),padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppColors.border)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.forestDeep,fontSize:15,fontWeight:FontWeight.w900)),const SizedBox(height:5),Text(subtitle,style:const TextStyle(color:AppColors.muted,fontSize:11,height:1.5)),const SizedBox(height:16),child]));
-  Widget _toggle(String label,bool value,ValueChanged<bool> onChanged)=>SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:Text(label,style:const TextStyle(color:AppColors.ink,fontWeight:FontWeight.w700,fontSize:12)),value:value,activeColor:AppColors.green,onChanged:onChanged);
+  Widget _toggle(String label,bool value,ValueChanged<bool> onChanged)=>SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:Text(label,style:const TextStyle(color:AppColors.ink,fontWeight:FontWeight.w700,fontSize:12)),value:value,activeThumbColor:AppColors.green,onChanged:onChanged);
   @override Widget build(BuildContext context){
     if(_loading)return const Center(child:Padding(padding:EdgeInsets.all(50),child:CircularProgressIndicator()));
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
