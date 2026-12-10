@@ -274,7 +274,7 @@ class _HomePageState extends State<HomePage> {
       key: _bookingKey,
       padding: EdgeInsets.all(compact ? 14 : 18),
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.78),
+        color: AppColors.cream.withValues(alpha: 0.42),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.2),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 35, offset: Offset(0, 14))],
