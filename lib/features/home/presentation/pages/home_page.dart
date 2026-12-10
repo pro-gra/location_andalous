@@ -10,7 +10,7 @@ import '../../../fleet/domain/entities/car_model.dart';
 
 /// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
 /// path; until it exists the hero falls back to a forest-green gradient.
-const _heroAsset = 'assets/images/hero/hero.jpg';
+const _heroAsset = 'assets/images/hero/hero.jpeg';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
