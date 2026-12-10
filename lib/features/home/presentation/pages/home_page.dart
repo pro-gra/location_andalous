@@ -965,51 +965,6 @@ class _NavLink extends StatelessWidget {
   );
 }
 
-class _MiniBenefit extends StatelessWidget {
-  const _MiniBenefit({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, color: AppColors.gold, size: 18),
-      const SizedBox(width: 7),
-      Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-    ],
-  );
-}
-
-class _DateBox extends StatelessWidget {
-  const _DateBox({required this.label, required this.value, required this.icon});
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(13), border: Border.all(color: AppColors.border)),
-    child: Row(
-      children: [
-        Icon(icon, color: AppColors.gold, size: 18),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text(value, style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class _CarCard extends StatelessWidget {
   const _CarCard({
     required this.name,
