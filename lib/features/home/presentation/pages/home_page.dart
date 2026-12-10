@@ -28,7 +28,7 @@ class _HomePageState extends State<HomePage> {
   DateTime? _rangeEnd;
   String _language = 'FR';
   String _currency = 'MAD';
-  bool _calendarExpanded = true;
+  bool _calendarExpanded = false;
   bool _hasSearched = false;
 
   String _t(String fr, String en, String ar) => switch (_language) {
@@ -180,7 +180,7 @@ class _HomePageState extends State<HomePage> {
           child: Image.asset(
             _heroAsset,
             fit: BoxFit.cover,
-            alignment: const Alignment(0, 0.15),
+            alignment: const Alignment(0, 0.35),
             filterQuality: FilterQuality.high,
             errorBuilder: (_, __, ___) => const DecoratedBox(
               decoration: BoxDecoration(
@@ -213,9 +213,9 @@ class _HomePageState extends State<HomePage> {
 
   Widget _heroContent(bool compact) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 700),
+      constraints: const BoxConstraints(minHeight: 610),
       child: Container(
-        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 58 : 82, compact ? 18 : 32, 54),
+        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 42 : 54, compact ? 18 : 32, 34),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1220),
