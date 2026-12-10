@@ -229,6 +229,115 @@ exports.listAdminBookings = onCall(async (request) => {
   };
 });
 
+exports.listAdminModels = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("carModels").orderBy("name").get();
+  return { models: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+});
+
+exports.listAdminMaintenance = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("maintenance").orderBy("startDate", "desc").limit(150).get();
+  return {
+    records: snap.docs.map((doc) => {
+      const item = doc.data();
+      return {
+        id: doc.id,
+        ...item,
+        startDate: item.startDate?.toDate().toISOString().slice(0, 10) ?? null,
+        endDate: item.endDate?.toDate().toISOString().slice(0, 10) ?? null,
+        createdAt: item.createdAt?.toDate().toISOString() ?? null,
+      };
+    }),
+  };
+});
+
+exports.createMaintenanceBlock = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const vehicleId = cleanText(request.data?.vehicleId, 128);
+  const reason = cleanText(request.data?.reason, 240);
+  const start = parseDate(request.data?.startDate, "début maintenance");
+  const end = parseDate(request.data?.endDate, "fin maintenance");
+  if (!vehicleId || !reason || end <= start) fail("invalid-argument", "Informations de maintenance invalides.");
+  const vehicle = await db.collection("vehicles").doc(vehicleId).get();
+  if (!vehicle.exists) fail("not-found", "Véhicule introuvable.");
+  const ref = await db.collection("maintenance").add({
+    vehicleId,
+    registrationNumber: vehicle.data().registrationNumber,
+    modelId: vehicle.data().modelId,
+    reason,
+    startDate: Timestamp.fromDate(start),
+    endDate: Timestamp.fromDate(end),
+    status: "planned",
+    createdBy: admin.uid,
+    createdAt: Timestamp.now(),
+  });
+  return { success: true, maintenanceId: ref.id };
+});
+
+exports.recordPayment = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const amountMad = Number(request.data?.amountMad);
+  const bookingId = cleanText(request.data?.bookingId, 128);
+  const method = cleanText(request.data?.method, 40);
+  const note = cleanText(request.data?.note, 300);
+  if (!Number.isFinite(amountMad) || amountMad <= 0 || amountMad > 1000000) fail("invalid-argument", "Montant de paiement invalide.");
+  if (!["cash", "bank_transfer", "card", "other"].includes(method)) fail("invalid-argument", "Mode de paiement invalide.");
+  if (bookingId) {
+    const booking = await db.collection("bookings").doc(bookingId).get();
+    if (!booking.exists) fail("not-found", "Réservation associée introuvable.");
+  }
+  const ref = await db.collection("payments").add({
+    bookingId: bookingId || null,
+    amountMad,
+    method,
+    note,
+    recordedBy: admin.uid,
+    receivedAt: Timestamp.now(),
+    createdAt: Timestamp.now(),
+  });
+  return { success: true, paymentId: ref.id };
+});
+
+exports.recordExpense = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const amountMad = Number(request.data?.amountMad);
+  const category = cleanText(request.data?.category, 60);
+  const note = cleanText(request.data?.note, 300);
+  if (!Number.isFinite(amountMad) || amountMad <= 0 || amountMad > 1000000 || !category) {
+    fail("invalid-argument", "Dépense invalide.");
+  }
+  const ref = await db.collection("expenses").add({
+    amountMad,
+    category,
+    note,
+    recordedBy: admin.uid,
+    spentAt: Timestamp.now(),
+    createdAt: Timestamp.now(),
+  });
+  return { success: true, expenseId: ref.id };
+});
+
+exports.listAdminFinance = onCall(async (request) => {
+  await requireAdmin(request);
+  const [payments, expenses] = await Promise.all([
+    db.collection("payments").orderBy("receivedAt", "desc").limit(150).get(),
+    db.collection("expenses").orderBy("spentAt", "desc").limit(150).get(),
+  ]);
+  const serialize = (doc, dateField) => {
+    const item = doc.data();
+    return {
+      id: doc.id,
+      ...item,
+      [dateField]: item[dateField]?.toDate().toISOString() ?? null,
+    };
+  };
+  return {
+    payments: payments.docs.map((doc) => serialize(doc, "receivedAt")),
+    expenses: expenses.docs.map((doc) => serialize(doc, "spentAt")),
+  };
+});
+
 exports.listAdminVehicles = onCall(async (request) => {
   await requireAdmin(request);
   const snap = await db.collection("vehicles").orderBy("registrationNumber").get();
