@@ -52,7 +52,7 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
       final Uint8List bytes=await file.readAsBytes();
       final ext=file.name.contains('.')?file.name.split('.').last.toLowerCase():'jpg';
       final mime=ext=='png'?'image/png':ext=='webp'?'image/webp':'image/jpeg';
-      final ref=FirebaseStorage.instance.ref().child('$folder/\${DateTime.now().millisecondsSinceEpoch}.$ext');
+      final ref=FirebaseStorage.instance.ref().child('$folder/${DateTime.now().millisecondsSinceEpoch}.$ext');
       final result=await ref.putData(bytes,SettableMetadata(contentType:mime));
       return result.ref.getDownloadURL();
     }catch(e){if(mounted)_toast('Téléversement impossible : $e',true);return null;}
@@ -140,7 +140,12 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
         _toggle('Questions fréquentes',_faq,(v)=>setState(()=>_faq=v)),_toggle('Engagements Andalous',_trust,(v)=>setState(()=>_trust=v)),
       ])),
       _panel('Coordonnées','Informations affichées dans le pied de page.',Column(children:[_field('footerAddress'),_field('footerPhone'),_field('footerHours')])),
-      Align(alignment:Alignment.centerRight,child:FilledButton.icon(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.save_outlined),label:Text(_saving?'Enregistrement…':'Enregistrer et publier'),style:FilledButton.styleFrom(backgroundColor:AppColors.forestDeep,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:22,vertical:17)))),
+      Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+        if (_pendingHeroUrl != null || _pendingCarUrls.isNotEmpty)
+          TextButton(onPressed:_saving?null:()=>setState((){_pendingHeroUrl=null;_pendingCarUrls.clear();}),child:const Text('Annuler les changements')),
+        const SizedBox(width:8),
+        FilledButton.icon(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.save_outlined),label:Text(_saving?'Enregistrement…':'Enregistrer et publier'),style:FilledButton.styleFrom(backgroundColor:AppColors.forestDeep,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:22,vertical:17))),
+      ]),
     ]);
   }
 }
