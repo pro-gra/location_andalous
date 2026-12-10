@@ -401,10 +401,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   );
 
   Future<void> _createMaintenance() async {
+    final messenger = ScaffoldMessenger.of(context);
     final data = await _loadReservations();
     final vehicles = data['vehicles'] as List<Map<String, dynamic>>;
     if (vehicles.isEmpty) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Initialisez d’abord le parc automobile.')));
+      if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Initialisez d’abord le parc automobile.')));
       return;
     }
     final reason = TextEditingController();
@@ -450,7 +451,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         });
         if (mounted) setState(() {});
       } catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Maintenance non enregistrée : $e')));
+        if (mounted) messenger.showSnackBar(SnackBar(content: Text('Maintenance non enregistrée : $e')));
       }
     }
     reason.dispose();
@@ -759,12 +760,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     final matchingModels = initialCarModels.where((m) => m.id == vehicle['modelId']).toList();
     final model = matchingModels.isEmpty ? null : matchingModels.first;
     final status = vehicle['status']?.toString() ?? 'available';
-    final statusLabel = switch (status) {
-      'available' => 'Disponible',
-      'maintenance' => 'Maintenance',
-      'unavailable' => 'Indisponible',
-      _ => status,
-    };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
