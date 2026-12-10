@@ -33,6 +33,7 @@ class _HomePageState extends State<HomePage> {
   bool _hasSearched = false;
   Map<String, dynamic> _siteContent = const {};
   String _siteT(String key, String fr, String en, String ar) { final v = _siteContent['${key}${_language}']; return v is String && v.trim().isNotEmpty ? v : _t(fr, en, ar); }
+  String _siteValue(String key, String fallback) { final v = _siteContent[key]; return v is String && v.trim().isNotEmpty ? v : fallback; }
 
   String _t(String fr, String en, String ar) => switch (_language) {
     'EN' => en,
@@ -189,7 +190,7 @@ class _HomePageState extends State<HomePage> {
         Positioned.fill(
           child: (_siteContent['heroImageUrl'] is String && (_siteContent['heroImageUrl'] as String).trim().isNotEmpty)
               ? Image.network(_siteContent['heroImageUrl'] as String, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => Image.asset(_heroAsset, fit: BoxFit.cover))
+                  errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep]))))
               : Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
                   errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])))),
         ),
@@ -953,11 +954,11 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text('CONTACT & AGENCE', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
                       SizedBox(height: 12),
-                      _FooterLine(icon: Icons.location_on_outlined, text: _t('Adresse de l’agence', 'Agency address', 'عنوان الوكالة')),
+                      _FooterLine(icon: Icons.location_on_outlined, text: _siteValue('footerAddress', _t('Adresse de l’agence', 'Agency address', 'عنوان الوكالة'))),
                       SizedBox(height: 9),
-                      _FooterLine(icon: Icons.phone_outlined, text: _t('Téléphone de contact', 'Contact phone', 'رقم الهاتف')),
+                      _FooterLine(icon: Icons.phone_outlined, text: _siteValue('footerPhone', _t('Téléphone de contact', 'Contact phone', 'رقم الهاتف'))),
                       SizedBox(height: 9),
-                      _FooterLine(icon: Icons.access_time, text: _t('Horaires d’ouverture', 'Opening hours', 'أوقات العمل')),
+                      _FooterLine(icon: Icons.access_time, text: _siteValue('footerHours', _t('Horaires d’ouverture', 'Opening hours', 'أوقات العمل'))),
                     ],
                   );
                   if (compact) {
