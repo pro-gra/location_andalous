@@ -690,7 +690,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   );
 
   Widget _vehicleDocumentLine(Map<String, dynamic> vehicle) {
-    final model = initialCarModels.where((m) => m.id == vehicle['modelId']).firstOrNull;
+    final matchingModels = initialCarModels.where((m) => m.id == vehicle['modelId']).toList();
+    final model = matchingModels.isEmpty ? null : matchingModels.first;
     final status = vehicle['status']?.toString() ?? 'available';
     final statusLabel = switch (status) {
       'available' => 'Disponible',
