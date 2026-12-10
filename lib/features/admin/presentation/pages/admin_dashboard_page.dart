@@ -13,7 +13,7 @@ class AdminDashboardPage extends StatefulWidget {
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
   final _sections = const ['Vue générale', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.settings_outlined];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -816,9 +816,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   Widget _panel(String title, Widget child) => Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)), const SizedBox(height: 12), child]));
-  Widget _placeholderSection(String title, String description, IconData icon) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _pageIntro(title, description), const SizedBox(height: 22),
-    Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 54), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)), child: Column(children: [Icon(icon, color: AppColors.green, size: 42), const SizedBox(height: 15), const Text('Module prêt pour intégration', style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w900)), const SizedBox(height: 8), const Text('Cette section est une interface de travail. Les données et les actions ne sont pas encore reliées au backend.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))])),
-  ]);
+
 }
 
