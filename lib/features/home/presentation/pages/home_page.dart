@@ -1305,3 +1305,42 @@ class _CarFeatureChip extends StatelessWidget {
   final IconData icon; final String label;
   @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:7),decoration:BoxDecoration(color:const Color(0xFFF7F5F0),borderRadius:BorderRadius.circular(9)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:13,color:AppColors.brassDeep),const SizedBox(width:5),Text(label,style:const TextStyle(color:AppColors.forestDeep,fontSize:10,fontWeight:FontWeight.w700))]));
 }
+
+class _TrustCard extends StatelessWidget {
+  const _TrustCard({required this.icon, required this.title, required this.body});
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.border)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, color: AppColors.gold, size: 27),
+        const SizedBox(height: 13),
+        Text(title, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 15)),
+        const SizedBox(height: 7),
+        Text(body, style: const TextStyle(color: AppColors.muted, height: 1.45, fontSize: 12)),
+      ],
+    ),
+  );
+}
+
+class _FooterLine extends StatelessWidget {
+  const _FooterLine({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, color: AppColors.gold, size: 17),
+      const SizedBox(width: 9),
+      Text(text, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+    ],
+  );
+}
