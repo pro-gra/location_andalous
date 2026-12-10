@@ -515,8 +515,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
         'phone': _phone.text.trim(),
         'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
-        'startDate': formatDate(start),
-        'endDate': formatDate(end),
+        'startDate': CarBookingPage.formatDate(start),
+        'endDate': CarBookingPage.formatDate(end),
       });
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
