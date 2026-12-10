@@ -1,10 +1,10 @@
 # Firebase setup — AUTO LOCATION ANDALOUSS
 
-The repository now contains the trusted Cloud Functions and deny-by-default Firestore/Storage rules. Firebase is not yet connected to a live project: no Firebase app configuration or credentials are stored in this repository.
+The app and backend use the Firebase project ID `locationandalous` (without a hyphen). The Web app configuration supplied for this project is already set in `lib/firebase_options.dart`. Never store service-account credentials in the Flutter app or repository.
 
 ## 1. Configure the existing project
 
-Use the existing Firebase project ID: `location-andalous`.
+Use the confirmed Firebase project ID: `locationandalous`.
 
 From the project root:
 
@@ -12,10 +12,10 @@ From the project root:
 npm install -g firebase-tools
 firebase login
 dart pub global activate flutterfire_cli
-flutterfire configure --project=location-andalous
+flutterfire configure --project=locationandalous --platforms=web
 ```
 
-FlutterFire replaces the repository bootstrap at `lib/firebase_options.dart` with the generated platform configuration. Keep that generated file in your local project so the web build can initialize Firebase. The Firebase app config is not a service-account secret; never commit service-account keys or private credentials.
+The current Web app configuration is already committed. Run FlutterFire again for Android/iOS only when you register those native apps in this same Firebase project. Firebase Web API keys are public app identifiers; never commit service-account keys or private credentials.
 
 Then install the Flutter packages:
 
@@ -29,10 +29,10 @@ flutter pub get
 cd functions
 npm install
 cd ..
-firebase deploy --project location-andalous --only functions,firestore:rules,firestore:indexes,storage
+firebase deploy --project locationandalous --only functions,firestore:rules,firestore:indexes,storage
 ```
 
-The Cloud Functions are deployed to `europe-west1`.
+The Cloud Functions are configured for `europe-west1` in project `locationandalous`.
 
 ## 3. Create the first administrator
 
