@@ -65,16 +65,28 @@ function makeTrackingCode() {
 }
 
 async function findConflicts(transaction, vehicleId, startDate, endDate) {
-  const candidates = await transaction.get(
-    db.collection("bookings")
-      .where("vehicleId", "==", vehicleId)
-      .where("status", "in", ACTIVE_STATUSES)
-      .where("startDate", "<", Timestamp.fromDate(endDate))
-  );
-  return candidates.docs.some((doc) => {
+  const [candidates, maintenance] = await Promise.all([
+    transaction.get(
+      db.collection("bookings")
+        .where("vehicleId", "==", vehicleId)
+        .where("status", "in", ACTIVE_STATUSES)
+        .where("startDate", "<", Timestamp.fromDate(endDate))
+    ),
+    transaction.get(
+      db.collection("maintenance")
+        .where("vehicleId", "==", vehicleId)
+        .where("startDate", "<", Timestamp.fromDate(endDate))
+    ),
+  ]);
+  const bookingConflict = candidates.docs.some((doc) => {
     const booking = doc.data();
     return booking.endDate.toDate() > startDate;
   });
+  const maintenanceConflict = maintenance.docs.some((doc) => {
+    const block = doc.data();
+    return block.status !== "cancelled" && block.endDate.toDate() > startDate;
+  });
+  return bookingConflict || maintenanceConflict;
 }
 
 // One-time initialization of the five public models and nine physical vehicles.
