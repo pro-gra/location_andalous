@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'website_content_section.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -12,8 +13,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Vue générale', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined];
+  final _sections = const ['Vue générale', 'Réservations', 'Parc automobile', 'Calendrier flotte', 'Clients', 'Maintenance', 'Finances', 'Tarifs & catalogue', 'Contenu du site'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined, Icons.web_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +88,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 5: return _maintenanceSection();
       case 6: return _financeSection();
       case 7: return _pricingSection();
+      case 8: return const WebsiteContentSection();
       default: return _overview();
     }
   }
