@@ -2,44 +2,56 @@
 
 Flutter car-rental platform for **STE : AUTO LOCATION ANDALOUSS**, targeting Web, Android and iOS.
 
-## Product structure
+## Customer experience
 
-- Customer website/app: landing page, five public car models, combined vehicle details and booking, and booking tracking.
-- Admin workspace: dashboard, fleet planning, physical vehicle management, reservations, contracts, inspections, maintenance and finance.
+- Premium responsive Moroccan car-rental website.
+- Five public models, with nine individually registered physical vehicles.
+- Date-first search and model detail / booking request.
+- Delivery choices: free Mohammedia, Aïn Harrouda, Zenata and Mansouria; paid Mohammed V Airport; other locations on request.
+- Booking tracking by unique code plus the original phone number.
+- French, English and Arabic homepage with RTL support.
+
+## Agency admin
+
+The `/admin` route is protected by Firebase Authentication and an enabled `admins/{uid}` record. The workspace includes:
+
+- Overview and initial fleet setup.
+- Booking review, confirmation/rejection, physical vehicle assignment and rental lifecycle.
+- Live fleet status and registration list.
+- Calendar of confirmed and active rentals.
+- Customer list derived from booking history.
+- Maintenance blocks that prevent conflicting vehicle assignments.
+- MAD payment and expense ledger.
+- Per-model daily pricing.
 
 ## Architecture
 
-The project uses feature-first organization:
+- Flutter, Riverpod, GoRouter and TableCalendar.
+- Firebase Authentication, Cloud Firestore, Cloud Storage and callable Cloud Functions.
+- Server-side booking validation and overlap checks.
+- Firestore and Storage security rules default to private access.
+- PDF and printing packages are present for the future contract workflow.
 
-- `lib/app`: application composition, routing and theme
-- `lib/core`: shared constants and reusable infrastructure
-- `lib/features/fleet`: public car models and individual physical vehicles
-- `lib/features/booking`: vehicle detail and reservation flow
-- `lib/features/bookings`: customer booking lookup
-- `lib/features/admin`: internal management workspace
+## Setup
 
-State management: Riverpod. Navigation: GoRouter. Calendar: TableCalendar. PDF generation and printing: pdf and printing.
+See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) before running the app. The existing Firebase project is `location-andalous`.
 
-## Fleet model
-
-Customers browse five models. Admins manage nine physical vehicles by registration number. Initial vehicle records are seeded with unknown operational status; availability must be calculated from confirmed bookings and maintenance blocks, not assumed from this static list.
-
-## Firebase
-
-The intended production architecture uses one Firebase project, `location-andalous`, for Authentication, Cloud Firestore and Storage across the public website, admin and mobile app. Firebase app configuration will be added after running FlutterFire configuration for the actual Firebase project. Never commit service-account keys or private credentials.
-
-## Local setup
-
-```bash
+```powershell
 flutter pub get
 flutter analyze
 flutter test
 flutter run -d chrome
 ```
 
-## Product rules
+## Fleet and pricing rules
 
-- No Economy/SUV category filters: the customer landing page lists the five actual models directly.
-- Prices, availability, booking confirmation, vehicle assignment and payment state must be validated by trusted backend logic.
-- A pending booking request is not a confirmed vehicle reservation.
-- Admin routes must be protected by authentication and server-enforced authorization before production.
+- No Economy/SUV filters: customers see the five actual models directly.
+- Nine physical registration records are separate from the five public models.
+- The initial 200 MAD/day value is a starting default only. Confirm every model's real rate in the admin pricing section before accepting production bookings.
+- Pending requests do not block vehicles. A confirmation must assign a physical vehicle and pass a server-side overlap check.
+- Maintenance periods also block overlapping assignments.
+- Payment records represent money manually received; no online card processor is connected yet.
+
+## Production checklist
+
+Firebase app configuration and deployment, first admin bootstrap, verified model prices, real business contact details, rental/legal terms, contract generation, inspection/signature workflow, domain/hosting, privacy notice, backups and production tests are required before launch.
