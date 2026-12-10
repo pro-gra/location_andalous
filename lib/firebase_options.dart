@@ -1,37 +1,40 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Replace this bootstrap file by running:
-/// flutterfire configure --project=location-andalous
-///
-/// The generated Firebase options are public app configuration, not service
-/// account credentials. Never place private service-account keys in Flutter.
+/// Firebase public app configuration for AUTO LOCATION ANDALOUSS.
+/// Android/iOS app IDs should be generated with FlutterFire before building
+/// those platforms. The Web configuration below matches the registered Web app.
 abstract final class DefaultFirebaseOptions {
-  static const projectId = 'location-andalous';
+  static const projectId = 'locationandalous';
+  static const messagingSenderId = '37939717205';
+  static const storageBucket = 'locationandalous.firebasestorage.app';
 
   static const web = FirebaseOptions(
-    apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
-    appId: String.fromEnvironment('FIREBASE_APP_ID'),
-    messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID'),
+    apiKey: 'AIzaSyCVGwFao23pmGglTbzkmco1tgoNeK4veww',
+    appId: '1:37939717205:web:fcf735e098795b003ca0dc',
+    messagingSenderId: messagingSenderId,
     projectId: projectId,
-    authDomain: 'location-andalous.firebaseapp.com',
-    storageBucket: 'location-andalous.firebasestorage.app',
+    authDomain: 'locationandalous.firebaseapp.com',
+    storageBucket: storageBucket,
+    measurementId: 'G-576WG94ZPX',
   );
 
+  // Generate the native app configurations with:
+  // flutterfire configure --project=locationandalous --platforms=android,ios
   static const android = FirebaseOptions(
-    apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
+    apiKey: 'AIzaSyCVGwFao23pmGglTbzkmco1tgoNeK4veww',
     appId: String.fromEnvironment('FIREBASE_ANDROID_APP_ID'),
-    messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID'),
+    messagingSenderId: messagingSenderId,
     projectId: projectId,
-    storageBucket: 'location-andalous.firebasestorage.app',
+    storageBucket: storageBucket,
   );
 
   static const ios = FirebaseOptions(
-    apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
+    apiKey: 'AIzaSyCVGwFao23pmGglTbzkmco1tgoNeK4veww',
     appId: String.fromEnvironment('FIREBASE_IOS_APP_ID'),
-    messagingSenderId: String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID'),
+    messagingSenderId: messagingSenderId,
     projectId: projectId,
-    storageBucket: 'location-andalous.firebasestorage.app',
+    storageBucket: storageBucket,
     iosBundleId: 'com.locationandalous',
   );
 
