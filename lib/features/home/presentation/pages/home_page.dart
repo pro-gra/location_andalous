@@ -77,6 +77,7 @@ class _HomePageState extends State<HomePage> {
           slivers: [
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
+            SliverToBoxAdapter(child: _buildMoroccoShowcase(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleet(context, models)),
             SliverToBoxAdapter(child: _buildServices(context)),
@@ -394,6 +395,134 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  Widget _buildMoroccoShowcase(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    final stories = [
+      (
+        'https://images.unsplash.com/photo-1539020140153-e479b8c22e70?auto=format&fit=crop&w=1100&q=85',
+        _t('VILLES & CULTURE', 'CITIES & CULTURE', 'المدن والثقافة'),
+        _t('Des ruelles pleines de vie', 'Streets full of life', 'أزقة تنبض بالحياة'),
+        _t('Prenez le temps de découvrir les médinas, les marchés et les adresses qui donnent au Maroc son caractère.', 'Take time to explore the medinas, markets and local places that give Morocco its character.', 'اكتشف المدن العتيقة والأسواق والأماكن التي تمنح المغرب طابعه الخاص.'),
+      ),
+      (
+        'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1100&q=85',
+        _t('GRANDS ESPACES', 'OPEN LANDSCAPES', 'الطبيعة الواسعة'),
+        _t('La route est à vous', 'The road is yours', 'الطريق ينتظرك'),
+        _t('Des paysages changeants, des haltes spontanées et la liberté de voyager à votre rythme.', 'Changing landscapes, spontaneous stops and the freedom to travel at your own pace.', 'مناظر متغيرة ومحطات عفوية وحرية السفر بإيقاعك الخاص.'),
+      ),
+      (
+        'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=1100&q=85',
+        _t('ESCAPADES', 'GETAWAYS', 'رحلات قصيرة'),
+        _t('Chaque trajet devient un souvenir', 'Make every drive a memory', 'اجعل كل رحلة ذكرى'),
+        _t('Que ce soit pour un week-end ou un long séjour, partez confortablement depuis Mohammedia.', 'Whether it is a weekend away or a longer stay, set off comfortably from Mohammedia.', 'سواء لعطلة نهاية الأسبوع أو إقامة أطول، انطلق براحة من المحمدية.'),
+      ),
+    ];
+
+    return Container(
+      color: const Color(0xFFF7F5F0),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 58 : 78),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1220),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_t('INSPIREZ-VOUS', 'GET INSPIRED', 'استلهم رحلتك'), style: const TextStyle(color: Color(0xFFB58A4A), fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              Text(
+                _t('Le Maroc se découvre\naussi sur la route.', 'Discover more of Morocco\nalong the way.', 'اكتشف المزيد من المغرب\nعلى الطريق.'),
+                style: TextStyle(color: AppColors.forestDeep, fontSize: compact ? 30 : 42, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -1.2),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 650),
+                child: Text(
+                  _t('Des escapades côtières aux villes historiques, trouvez l’inspiration pour votre prochain voyage.', 'From coastal escapes to historic cities, find inspiration for your next journey.', 'من الرحلات الساحلية إلى المدن التاريخية، استلهم وجهتك القادمة.'),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 14, height: 1.7),
+                ),
+              ),
+              const SizedBox(height: 28),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 900 ? 3 : constraints.maxWidth >= 600 ? 2 : 1;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: stories.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 18,
+                      mainAxisSpacing: 18,
+                      mainAxisExtent: compact ? 390 : 410,
+                    ),
+                    itemBuilder: (context, index) {
+                      final story = stories[index];
+                      return Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: const Color(0xFFE8E3DA)),
+                          boxShadow: const [BoxShadow(color: Color(0x100F2B24), blurRadius: 24, offset: Offset(0, 10))],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.network(
+                                    story.$1,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(colors: [AppColors.forest, AppColors.forestDeep]),
+                                      ),
+                                      child: Center(child: Icon(Icons.landscape_outlined, color: AppColors.goldLight, size: 54)),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 14,
+                                    top: 14,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .94), borderRadius: BorderRadius.circular(30)),
+                                      child: Text(story.$2, style: const TextStyle(color: AppColors.forest, fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w900)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              flex: 5,
+                              child: Padding(
+                                padding: const EdgeInsets.all(19),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(story.$3, style: const TextStyle(color: AppColors.forestDeep, fontSize: 18, fontWeight: FontWeight.w900)),
+                                    const SizedBox(height: 9),
+                                    Expanded(child: Text(story.$4, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildServices(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Container(
@@ -623,20 +752,23 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: 430,
+                      mainAxisExtent: 470,
                     ),
                     itemBuilder: (context, index) {
                       final model = models[index];
                       final imagePath = FleetImages.forModel(model.id) ?? '';
-                      final meta = [
-                        if (model.seats != null) _t('${model.seats} places', '${model.seats} seats', '${model.seats} مقاعد'),
-                        if (model.bodyType != null) model.bodyType!,
-                      ].join('  ·  ');
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
                         eyebrow: _t('DISPONIBLE', 'AVAILABLE', 'متوفرة'),
-                        discoverLabel: meta.isEmpty ? _t('Voir les détails', 'View details', 'عرض التفاصيل') : meta,
+                        fuel: model.fuel ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
+                        transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
+                        luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
+                        seats: model.seats == null ? null : '${model.seats} ${_t('places', 'seats', 'مقاعد')}',
+                        price: model.dailyRateMad == null
+                            ? _t('Tarif sur demande', 'Price on request', 'السعر عند الطلب')
+                            : '${model.dailyRateMad!.toStringAsFixed(0)} MAD',
+                        reserveLabel: _t('Réservez', 'Reserve', 'احجز'),
                         onTap: () => _openCar(model.id),
                       );
                     },
@@ -966,85 +1098,75 @@ class _CarCard extends StatelessWidget {
     required this.name,
     required this.imagePath,
     required this.eyebrow,
-    required this.discoverLabel,
+    required this.fuel,
+    required this.transmission,
+    required this.price,
+    required this.reserveLabel,
     required this.onTap,
+    this.luggage,
+    this.seats,
   });
 
   final String name;
   final String imagePath;
   final String eyebrow;
-  final String discoverLabel;
+  final String fuel;
+  final String transmission;
+  final String? luggage;
+  final String? seats;
+  final String price;
+  final String reserveLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFE8E6E1)),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFE8E3DA)),
+              boxShadow: const [BoxShadow(color: Color(0x120F2B24), blurRadius: 28, offset: Offset(0, 12))],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
+                  flex: 6,
                   child: Container(
                     margin: const EdgeInsets.all(10),
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [AppColors.cream, AppColors.stone],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
+                      color: const Color(0xFFF5F1E8),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Stack(
-                      alignment: Alignment.center,
                       fit: StackFit.expand,
                       children: [
                         if (imagePath.isNotEmpty)
-                          // Studio cut-outs keep the car in the lower half of a
-                          // square canvas, so crop towards the bottom.
                           Image.asset(
                             imagePath,
-                            fit: BoxFit.cover,
-                            alignment: const Alignment(0, 0.62),
-                            filterQuality: FilterQuality.medium,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Center(child: Icon(Icons.directions_car_rounded, size: 82, color: AppColors.green)),
+                            fit: BoxFit.contain,
+                            alignment: const Alignment(0, 0.55),
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.directions_car_rounded, size: 82, color: AppColors.green)),
                           )
                         else
-                          const Icon(Icons.directions_car_rounded, size: 82, color: AppColors.gold),
+                          const Center(child: Icon(Icons.directions_car_rounded, size: 82, color: AppColors.gold)),
                         Positioned(
-                          top: 14,
-                          left: 14,
+                          left: 13,
+                          top: 13,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .9),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
-                                const SizedBox(width: 6),
-                                Text(
-                                  eyebrow,
-                                  style: const TextStyle(
-                                    color: AppColors.green,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.05,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .94), borderRadius: BorderRadius.circular(30)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
+                              const SizedBox(width: 7),
+                              Text(eyebrow, style: const TextStyle(color: AppColors.green, fontSize: 9, letterSpacing: 1, fontWeight: FontWeight.w900)),
+                            ]),
                           ),
                         ),
                       ],
@@ -1052,49 +1174,48 @@ class _CarCard extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 7, 18, 18),
-                  child: Row(
+                  padding: const EdgeInsets.fromLTRB(18, 3, 18, 17),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF172521),
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.35,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              discoverLabel,
-                              style: const TextStyle(
-                                color: Color(0xFF718079),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.forestDeep, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -.4)),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 13,
+                        runSpacing: 9,
+                        children: [
+                          _CarSpec(icon: Icons.local_gas_station_outlined, label: fuel),
+                          _CarSpec(icon: Icons.settings_outlined, label: transmission),
+                          if (luggage != null) _CarSpec(icon: Icons.luggage_outlined, label: luggage!),
+                          if (seats != null) _CarSpec(icon: Icons.event_seat_outlined, label: seats!),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: AppColors.forest,
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_forward_rounded,
-                          color: Colors.white,
-                          size: 19,
-                        ),
+                      const SizedBox(height: 15),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.forestDeep, fontSize: 19, fontWeight: FontWeight.w900)),
+                                if (price.contains('MAD'))
+                                  Text('/ ${'jour'}', style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          FilledButton(
+                            onPressed: onTap,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.forest,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                            ),
+                            child: Text(reserveLabel),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1103,6 +1224,22 @@ class _CarCard extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+class _CarSpec extends StatelessWidget {
+  const _CarSpec({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: AppColors.green),
+          const SizedBox(width: 5),
+          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w700)),
+        ],
       );
 }
 
