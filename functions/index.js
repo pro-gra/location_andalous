@@ -1,0 +1,299 @@
+const { randomBytes } = require("node:crypto");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { setGlobalOptions } = require("firebase-functions/v2");
+
+initializeApp();
+setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
+
+const db = getFirestore();
+const ACTIVE_STATUSES = ["confirmed", "active"];
+const PUBLIC_MODELS = [
+  { id: "dacia-logan", name: "Dacia Logan", seats: 5, bodyType: "Berline" },
+  { id: "dacia-sandero", name: "Dacia Sandero", seats: 5, bodyType: "Citadine surélevée" },
+  { id: "peugeot-208", name: "Peugeot 208", seats: 5, bodyType: "Citadine" },
+  { id: "renault-clio-5", name: "Renault Clio 5", seats: 5, bodyType: "Citadine" },
+  { id: "mg-zs", name: "MG ZS", seats: 5, bodyType: "SUV compact" },
+];
+const INITIAL_VEHICLES = [
+  ["65703-A-14", "dacia-logan"], ["67205-A-14", "dacia-logan"],
+  ["65704-A-14", "dacia-sandero"], ["65705-A-14", "dacia-sandero"],
+  ["65709-A-14", "peugeot-208"], ["65710-A-14", "peugeot-208"],
+  ["72987-A-14", "mg-zs"], ["78248-A-14", "renault-clio-5"],
+  ["78448-A-14", "renault-clio-5"],
+];
+
+function fail(code, message) {
+  throw new HttpsError(code, message);
+}
+
+function cleanText(value, max = 180) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function normalizePhone(value) {
+  return cleanText(value, 32).replace(/[\s().-]/g, "");
+}
+
+function parseDate(value, field) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    fail("invalid-argument", `Date invalide: ${field}.`);
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    fail("invalid-argument", `Date invalide: ${field}.`);
+  }
+  return date;
+}
+
+function dayCount(start, end) {
+  return Math.ceil((end.getTime() - start.getTime()) / 86400000);
+}
+
+async function requireAdmin(request) {
+  if (!request.auth) fail("unauthenticated", "Connexion administrateur requise.");
+  const snap = await db.collection("admins").doc(request.auth.uid).get();
+  if (!snap.exists || snap.data().enabled !== true) {
+    fail("permission-denied", "Ce compte n'a pas les droits administrateur.");
+  }
+  return { uid: request.auth.uid, ...snap.data() };
+}
+
+function makeTrackingCode() {
+  return `AND-${randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+async function findConflicts(transaction, vehicleId, startDate, endDate) {
+  const candidates = await transaction.get(
+    db.collection("bookings")
+      .where("vehicleId", "==", vehicleId)
+      .where("status", "in", ACTIVE_STATUSES)
+      .where("startDate", "<", Timestamp.fromDate(endDate))
+  );
+  return candidates.docs.some((doc) => {
+    const booking = doc.data();
+    return booking.endDate.toDate() > startDate;
+  });
+}
+
+// One-time initialization of the five public models and nine physical vehicles.
+// An enabled admin must sign in first; create admins/{uid} manually in Firebase
+// Console for the first administrator, with { enabled: true, name: "..." }.
+exports.initializeAgencyData = onCall(async (request) => {
+  await requireAdmin(request);
+  const batch = db.batch();
+  const now = Timestamp.now();
+
+  for (const model of PUBLIC_MODELS) {
+    const ref = db.collection("carModels").doc(model.id);
+    const existing = await ref.get();
+    if (!existing.exists) {
+      batch.set(ref, {
+        ...model,
+        dailyRateMad: 200,
+        isPublished: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+
+  for (const [registrationNumber, modelId] of INITIAL_VEHICLES) {
+    const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
+    const ref = db.collection("vehicles").doc(id);
+    const existing = await ref.get();
+    if (!existing.exists) {
+      batch.set(ref, {
+        registrationNumber,
+        modelId,
+        status: "available",
+        currentMileage: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+
+  await batch.commit();
+  return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
+});
+
+exports.submitBookingRequest = onCall(async (request) => {
+  const data = request.data || {};
+  const modelId = cleanText(data.modelId, 60);
+  const customerName = cleanText(data.customerName, 100);
+  const phone = normalizePhone(data.phone);
+  const notes = cleanText(data.notes, 1000);
+  const deliveryLocation = cleanText(data.deliveryLocation, 100);
+
+  if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
+  if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
+  if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
+  if (!deliveryLocation) fail("invalid-argument", "Lieu de livraison requis.");
+
+  const start = parseDate(data.startDate, "départ");
+  const end = parseDate(data.endDate, "retour");
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const days = dayCount(start, end);
+  if (start < today || days < 1 || days > 90) fail("invalid-argument", "Période de location invalide (1 à 90 jours).");
+
+  const modelRef = db.collection("carModels").doc(modelId);
+  const modelSnap = await modelRef.get();
+  if (!modelSnap.exists || modelSnap.data().isPublished !== true) fail("not-found", "Ce véhicule n'est pas disponible à la réservation.");
+  const model = modelSnap.data();
+  const dailyRateMad = Number(model.dailyRateMad);
+  if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle doit être configuré par l'agence.");
+
+  const trackingCode = makeTrackingCode();
+  const bookingRef = db.collection("bookings").doc();
+  await bookingRef.create({
+    trackingCode,
+    modelId,
+    modelName: model.name,
+    customerName,
+    phone,
+    phoneLookup: phone,
+    notes,
+    deliveryLocation,
+    deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
+      ? "local_free"
+      : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
+    startDate: Timestamp.fromDate(start),
+    endDate: Timestamp.fromDate(end),
+    rentalDays: days,
+    dailyRateMad,
+    estimatedTotalMad: dailyRateMad * days,
+    currency: "MAD",
+    status: "pending_review",
+    vehicleId: null,
+    createdAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+    source: "website",
+  });
+
+  return {
+    success: true,
+    trackingCode,
+    status: "pending_review",
+    modelName: model.name,
+    startDate: data.startDate,
+    endDate: data.endDate,
+    rentalDays: days,
+    estimatedTotalMad: dailyRateMad * days,
+    currency: "MAD",
+  };
+});
+
+exports.lookupBooking = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
+    fail("invalid-argument", "Code de suivi ou téléphone invalide.");
+  }
+  const snap = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (snap.empty || snap.docs[0].data().phoneLookup !== phone) {
+    fail("not-found", "Aucune réservation trouvée avec ces informations.");
+  }
+  const b = snap.docs[0].data();
+  return {
+    trackingCode: b.trackingCode,
+    modelName: b.modelName,
+    startDate: b.startDate.toDate().toISOString().slice(0, 10),
+    endDate: b.endDate.toDate().toISOString().slice(0, 10),
+    status: b.status,
+    estimatedTotalMad: b.estimatedTotalMad,
+    currency: b.currency,
+    deliveryLocation: b.deliveryLocation,
+  };
+});
+
+exports.listAdminBookings = onCall(async (request) => {
+  await requireAdmin(request);
+  const limit = Math.min(Math.max(Number(request.data?.limit) || 100, 1), 250);
+  const snap = await db.collection("bookings").orderBy("createdAt", "desc").limit(limit).get();
+  return { bookings: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+});
+
+exports.updateBookingStatus = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const bookingId = cleanText(request.data?.bookingId, 128);
+  const nextStatus = cleanText(request.data?.status, 32);
+  const vehicleId = cleanText(request.data?.vehicleId, 128);
+  if (!bookingId || !["confirmed", "rejected", "cancelled", "completed"].includes(nextStatus)) {
+    fail("invalid-argument", "Action de réservation invalide.");
+  }
+
+  const bookingRef = db.collection("bookings").doc(bookingId);
+  await db.runTransaction(async (transaction) => {
+    const bookingSnap = await transaction.get(bookingRef);
+    if (!bookingSnap.exists) fail("not-found", "Réservation introuvable.");
+    const booking = bookingSnap.data();
+    if (booking.status !== "pending_review" && nextStatus !== "cancelled") {
+      fail("failed-precondition", "Cette demande a déjà été traitée.");
+    }
+
+    let assignedVehicle = null;
+    if (nextStatus === "confirmed") {
+      if (!vehicleId) fail("invalid-argument", "Choisissez un véhicule physique.");
+      const vehicleRef = db.collection("vehicles").doc(vehicleId);
+      const vehicleSnap = await transaction.get(vehicleRef);
+      if (!vehicleSnap.exists) fail("not-found", "Véhicule physique introuvable.");
+      const vehicle = vehicleSnap.data();
+      if (vehicle.modelId !== booking.modelId || vehicle.status === "maintenance" || vehicle.status === "unavailable") {
+        fail("failed-precondition", "Ce véhicule ne peut pas être attribué à cette demande.");
+      }
+      const conflict = await findConflicts(
+        transaction,
+        vehicleId,
+        booking.startDate.toDate(),
+        booking.endDate.toDate()
+      );
+      if (conflict) fail("already-exists", "Ce véhicule est déjà réservé sur cette période.");
+      assignedVehicle = vehicle.registrationNumber;
+      transaction.update(vehicleRef, { updatedAt: Timestamp.now() });
+    }
+
+    transaction.update(bookingRef, {
+      status: nextStatus,
+      vehicleId: nextStatus === "confirmed" ? vehicleId : null,
+      vehicleRegistration: assignedVehicle,
+      processedBy: admin.uid,
+      processedAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
+  });
+
+  return { success: true, bookingId, status: nextStatus };
+});
+
+exports.upsertVehicle = onCall(async (request) => {
+  await requireAdmin(request);
+  const registrationNumber = cleanText(request.data?.registrationNumber, 32).toUpperCase();
+  const modelId = cleanText(request.data?.modelId, 60);
+  const status = cleanText(request.data?.status, 24);
+  const mileage = request.data?.currentMileage;
+  if (!registrationNumber || !PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Véhicule ou modèle invalide.");
+  if (!["available", "maintenance", "unavailable"].includes(status)) fail("invalid-argument", "Statut véhicule invalide.");
+  if (mileage != null && (!Number.isInteger(mileage) || mileage < 0)) fail("invalid-argument", "Kilométrage invalide.");
+  const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
+  await db.collection("vehicles").doc(id).set({
+    registrationNumber, modelId, status, currentMileage: mileage ?? null,
+    updatedAt: Timestamp.now(),
+  }, { merge: true });
+  return { success: true, vehicleId: id };
+});
+
+exports.updateModelPricing = onCall(async (request) => {
+  await requireAdmin(request);
+  const modelId = cleanText(request.data?.modelId, 60);
+  const dailyRateMad = Number(request.data?.dailyRateMad);
+  if (!PUBLIC_MODELS.some((m) => m.id === modelId) || !Number.isFinite(dailyRateMad) || dailyRateMad < 200 || dailyRateMad > 20000) {
+    fail("invalid-argument", "Le tarif doit être compris entre 200 et 20 000 MAD par jour.");
+  }
+  await db.collection("carModels").doc(modelId).set({
+    dailyRateMad, updatedAt: Timestamp.now(),
+  }, { merge: true });
+  return { success: true, modelId, dailyRateMad };
+});
