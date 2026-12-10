@@ -1227,25 +1227,49 @@ class _CarCard extends StatelessWidget {
                                 ),
                                 Expanded(
                                   flex: 7,
-                                  child: Center(
-                                    child: imagePath.isEmpty
-                                        ? Icon(
+                                  child: imagePath.isEmpty
+                                      ? Center(
+                                          child: Icon(
                                             Icons.directions_car_rounded,
                                             size: compact ? 76 : 108,
                                             color: AppColors.muted,
-                                          )
-                                        : Image.asset(
-                                            imagePath,
-                                            fit: BoxFit.contain,
-                                            alignment: Alignment.center,
-                                            filterQuality: FilterQuality.high,
-                                            errorBuilder: (_, __, ___) => Icon(
-                                              Icons.directions_car_rounded,
-                                              size: compact ? 76 : 108,
-                                              color: AppColors.muted,
-                                            ),
                                           ),
-                                  ),
+                                        )
+                                      : Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            Positioned(
+                                              left: 18,
+                                              right: 18,
+                                              bottom: compact ? 10 : 14,
+                                              child: Container(
+                                                height: 7,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0x16000000),
+                                                  borderRadius: BorderRadius.circular(100),
+                                                  boxShadow: const [
+                                                    BoxShadow(
+                                                      color: Color(0x33000000),
+                                                      blurRadius: 15,
+                                                      spreadRadius: 2,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            Image.asset(
+                                              imagePath,
+                                              fit: BoxFit.contain,
+                                              alignment: Alignment.center,
+                                              filterQuality: FilterQuality.high,
+                                              errorBuilder: (_, __, ___) => Icon(
+                                                Icons.directions_car_rounded,
+                                                size: compact ? 76 : 108,
+                                                color: AppColors.muted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                 ),
                               ],
                             ),
