@@ -14,8 +14,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Tarifs', 'Site internet'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined, Icons.web_outlined];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Tarifs', 'Site internet', 'Analytiques'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined, Icons.web_outlined, Icons.insights_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +90,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 6: return _financeSection();
       case 7: return _pricingSection();
       case 8: return const WebsiteContentSection();
+      case 9: return _analyticsSection();
       default: return _overview();
     }
   }
@@ -630,6 +631,83 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     }
     controller.dispose();
   }
+
+  Widget _analyticsSection() => FutureBuilder<dynamic>(
+    future: FirebaseFunctions.instanceFor(region: 'europe-west1')
+        .httpsCallable('getAdminAnalytics').call(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: Padding(padding: EdgeInsets.all(60), child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _pageIntro('Analytiques de l’agence', 'Vue globale des réservations, du parc automobile, du service aéroport et des finances enregistrées.'),
+          const SizedBox(height: 18),
+          AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}), title: 'Analytiques indisponibles'),
+        ]);
+      }
+      final data = Map<String, dynamic>.from(snapshot.data.data as Map);
+      int n(String key) => (data[key] as num?)?.toInt() ?? 0;
+      double money(String key) => (data[key] as num?)?.toDouble() ?? 0;
+      final airportRequests = n('airportDeliveryCount') + n('airportReturnCount');
+      final net = money('revenueMad') - money('expensesMad');
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _pageIntro('Analytiques de l’agence', 'Indicateurs calculés sur l’ensemble des données enregistrées dans Firebase. Les revenus correspondent aux paiements réellement saisis, pas aux devis ou réservations estimés.'),
+        const SizedBox(height: 20),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth > 1000 ? 4 : constraints.maxWidth > 620 ? 2 : 1;
+          return GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: columns,
+            crossAxisSpacing: 14,
+            mainAxisSpacing: 14,
+            childAspectRatio: columns == 1 ? 3.2 : 1.8,
+            children: [
+              _metric('Total des demandes', '${n('bookingCount')}', 'Toutes les demandes reçues', Icons.event_note_outlined),
+              _metric('En attente', '${n('pendingCount')}', 'À traiter par l’agence', Icons.inbox_outlined),
+              _metric('Locations en cours', '${n('activeCount')}', 'Statut actif', Icons.key_outlined),
+              _metric('Locations terminées', '${n('completedCount')}', 'Dossiers clôturés', Icons.task_alt_outlined),
+              _metric('Service aéroport', '$airportRequests', '${n('airportDeliveryCount')} livraisons · ${n('airportReturnCount')} retours', Icons.flight_outlined),
+              _metric('Véhicules disponibles', '${n('availableVehicleCount')} / ${n('vehicleCount')}', 'Parc physique enregistré', Icons.directions_car_outlined),
+              _metric('Revenus encaissés', '${money('revenueMad').toStringAsFixed(0)} MAD', '${n('paymentCount')} paiements saisis', Icons.payments_outlined),
+              _metric('Dépenses enregistrées', '${money('expensesMad').toStringAsFixed(0)} MAD', '${n('expenseCount')} dépenses saisies', Icons.receipt_long_outlined),
+            ],
+          );
+        }),
+        const SizedBox(height: 18),
+        _panel('SYNTHÈSE FINANCIÈRE', Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Solde enregistré', style: TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('${net.toStringAsFixed(0)} MAD', style: TextStyle(color: net >= 0 ? AppColors.forestDeep : const Color(0xFF9F3028), fontSize: 28, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            const Text('Paiements enregistrés moins dépenses enregistrées.', style: TextStyle(color: AppColors.muted, fontSize: 10)),
+          ])),
+          const SizedBox(width: 20),
+          const Icon(Icons.account_balance_wallet_outlined, color: AppColors.brass, size: 34),
+        ])),
+        const SizedBox(height: 12),
+        _panel('ÉTAT DES RÉSERVATIONS', Wrap(spacing: 10, runSpacing: 10, children: [
+          _analyticsPill('Confirmées', n('confirmedCount')),
+          _analyticsPill('Refusées / annulées', n('cancelledCount')),
+          _analyticsPill('Autres lieux sur devis', n('otherLocationCount')),
+          _analyticsPill('Véhicules en maintenance', n('maintenanceVehicleCount')),
+        ])),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(
+          onPressed: () => setState(() => _section = 6),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: const Text('Ouvrir les finances détaillées'),
+        )),
+      ]);
+    },
+  );
+
+  Widget _analyticsPill(String label, int value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+    decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+    child: Text('$label · $value', style: const TextStyle(color: AppColors.ink, fontSize: 11, fontWeight: FontWeight.w800)),
+  );
 
   Widget _overview() => FutureBuilder<Map<String, dynamic>>(
     future: _loadReservations(),
