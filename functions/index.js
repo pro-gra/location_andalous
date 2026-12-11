@@ -100,7 +100,6 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
     transaction.get(
       db.collection("availabilityBlocks")
         .where("vehicleId", "==", vehicleId)
-        .where("startDate", "<", Timestamp.fromDate(endDate))
     ),
   ]);
   const bookingConflict = candidates.docs.some((doc) => {
@@ -208,29 +207,52 @@ exports.submitBookingRequest = onCall(async (request) => {
 
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
-  await bookingRef.create({
-    trackingCode,
-    modelId,
-    modelName: model.name,
-    customerName,
-    phone,
-    phoneLookup: phone,
-    notes,
-    deliveryLocation,
-    deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
-      ? "local_free"
-      : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
-    startDate: Timestamp.fromDate(start),
-    endDate: Timestamp.fromDate(end),
-    rentalDays: days,
-    dailyRateMad,
-    estimatedTotalMad: dailyRateMad * days,
-    currency: "MAD",
-    status: "pending_review",
-    vehicleId: null,
-    createdAt: Timestamp.now(),
-    updatedAt: Timestamp.now(),
-    source: "website",
+  await db.runTransaction(async (transaction) => {
+    const vehicles = await transaction.get(
+      db.collection("vehicles").where("modelId", "==", modelId)
+    );
+    let hasAvailableVehicle = false;
+    // A customer can request a model only when at least one physical vehicle
+    // is free for the selected dates. The exact vehicle is assigned by the
+    // agency when it confirms the request.
+    for (const vehicleDoc of vehicles.docs) {
+      if (vehicleDoc.data().status !== "available") continue;
+      const conflict = await findConflicts(transaction, vehicleDoc.id, start, end);
+      if (!conflict) {
+        hasAvailableVehicle = true;
+        break;
+      }
+    }
+    if (!hasAvailableVehicle) {
+      fail(
+        "failed-precondition",
+        "Aucun véhicule de ce modèle n’est libre sur cette période. Essayez d’autres dates ou contactez l’agence pour vérifier une disponibilité."
+      );
+    }
+    transaction.create(bookingRef, {
+      trackingCode,
+      modelId,
+      modelName: model.name,
+      customerName,
+      phone,
+      phoneLookup: phone,
+      notes,
+      deliveryLocation,
+      deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
+        ? "local_free"
+        : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
+      startDate: Timestamp.fromDate(start),
+      endDate: Timestamp.fromDate(end),
+      rentalDays: days,
+      dailyRateMad,
+      estimatedTotalMad: dailyRateMad * days,
+      currency: "MAD",
+      status: "pending_review",
+      vehicleId: null,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+      source: "website",
+    });
   });
 
   return {
