@@ -468,19 +468,21 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         const Text('Photos, prix et fiches des modèles, puis les véhicules physiques de l’agence. Tout ce que vous changez ici apparaît sur le site.',
             style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
         const SizedBox(height: 18),
-        if (_vehicles.isEmpty || _models.isEmpty)
-          _card(
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Ajoutez automatiquement les modèles et véhicules de départ. Vous pourrez ensuite tout modifier.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _busy.contains('init') ? null : _initialize,
-                icon: const Icon(Icons.directions_car_outlined),
-                label: const Text('Ajouter les véhicules de l’agence'),
-              ),
-            ]),
-          ),
+        _card(
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Mode lancement : tous les véhicules disponibles',
+                style: TextStyle(color: AppColors.ink, fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            const Text('Initialise les 5 modèles et les 9 véhicules connus, puis les marque comme disponibles. En mode temporaire, le site ignore les réservations et blocages de dates.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy.contains('init') ? null : _initialize,
+              icon: const Icon(Icons.directions_car_outlined),
+              label: Text(_busy.contains('init') ? 'Initialisation…' : 'Initialiser et rendre tout disponible'),
+            ),
+          ]),
+        ),
         for (final id in modelIds) ...[
           _modelCard(id),
           const SizedBox(height: 14),
