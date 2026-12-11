@@ -55,7 +55,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _notes = TextEditingController();
+  final _deliveryAddress = TextEditingController();
+  final _returnAddress = TextEditingController();
   String _delivery = 'Mohammedia';
+  String _returnLocation = 'Mohammedia';
   int _variantIndex = 0;
   bool _isSubmitting = false;
 
@@ -92,6 +95,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
     _name.dispose();
     _phone.dispose();
     _notes.dispose();
+    _deliveryAddress.dispose();
+    _returnAddress.dispose();
     super.dispose();
   }
 
@@ -470,16 +475,35 @@ class _CarBookingPageState extends State<CarBookingPage> {
         const SizedBox(height: 7),
         DropdownButtonFormField<String>(
           initialValue: _delivery,
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.location_on_outlined)),
           items: const [
-            DropdownMenuItem(value: 'Mohammedia', child: Text('Mohammedia')),
-            DropdownMenuItem(value: 'Aïn Harrouda', child: Text('Aïn Harrouda')),
-            DropdownMenuItem(value: 'Zenata', child: Text('Zenata')),
-            DropdownMenuItem(value: 'Mansouria', child: Text('Mansouria')),
-            DropdownMenuItem(value: 'Aéroport Mohammed V', child: Text('Aéroport Mohammed V — payant')),
-            DropdownMenuItem(value: 'Autre', child: Text('Autre lieu — sur demande')),
+            DropdownMenuItem(value: 'Mohammedia', child: Text('Mohammedia — gratuit')),
+            DropdownMenuItem(value: 'Aéroport Mohammed V', child: Text('Aéroport Mohammed V — service payant')),
+            DropdownMenuItem(value: 'Autre', child: Text('Autre ville / adresse — sur devis')),
           ],
           onChanged: (v) => setState(() => _delivery = v ?? _delivery),
         ),
+        if (_delivery == 'Autre') ...[
+          const SizedBox(height: 8),
+          TextField(controller: _deliveryAddress, decoration: const InputDecoration(labelText: 'Adresse de livraison souhaitée', prefixIcon: Icon(Icons.pin_drop_outlined))),
+        ],
+        const SizedBox(height: 14),
+        const Text('LIEU DE RETOUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 7),
+        DropdownButtonFormField<String>(
+          initialValue: _returnLocation,
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.flag_outlined)),
+          items: const [
+            DropdownMenuItem(value: 'Mohammedia', child: Text('Mohammedia — gratuit')),
+            DropdownMenuItem(value: 'Aéroport Mohammed V', child: Text('Aéroport Mohammed V — service payant')),
+            DropdownMenuItem(value: 'Autre', child: Text('Autre ville / adresse — sur devis')),
+          ],
+          onChanged: (v) => setState(() => _returnLocation = v ?? _returnLocation),
+        ),
+        if (_returnLocation == 'Autre') ...[
+          const SizedBox(height: 8),
+          TextField(controller: _returnAddress, decoration: const InputDecoration(labelText: 'Adresse de retour souhaitée', prefixIcon: Icon(Icons.pin_drop_outlined))),
+        ],
         const SizedBox(height: 14),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
         const SizedBox(height: 10),
@@ -534,6 +558,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
         'phone': _phone.text.trim(),
         'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
+        'returnLocation': _returnLocation,
+        'deliveryAddress': _deliveryAddress.text.trim(),
+        'returnAddress': _returnAddress.text.trim(),
         'startDate': CarBookingPage.formatDate(start),
         'endDate': CarBookingPage.formatDate(end),
       });
@@ -553,7 +580,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
               const SizedBox(height: 6),
               SelectableText('${data['trackingCode'] ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 23, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
-              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s). Le montant définitif sera confirmé par l’agence.'),
+              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s), hors frais éventuels de livraison ou retour. Les frais aéroport / hors Mohammedia seront confirmés par l’agence.'),
             ],
           ),
           actions: [
