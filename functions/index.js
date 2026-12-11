@@ -389,6 +389,7 @@ exports.createAvailabilityBlock = onCall(async (request) => {
     if (vehicleDocs.length === 0) fail("not-found", "Aucun véhicule disponible trouvé pour cette action.");
 
     // Complete all reads before writing anything in the transaction.
+    const blockableVehicleIds = new Set();
     for (const vehicleDoc of vehicleDocs) {
       const vehicle = vehicleDoc.data();
       if (vehicle.status !== "available") continue;
@@ -397,10 +398,11 @@ exports.createAvailabilityBlock = onCall(async (request) => {
         if (allVehicles) continue;
         fail("already-exists", `${vehicle.registrationNumber}: la période chevauche une réservation, une maintenance ou une indisponibilité déjà planifiée.`);
       }
+      blockableVehicleIds.add(vehicleDoc.id);
     }
     for (const vehicleDoc of vehicleDocs) {
       const vehicle = vehicleDoc.data();
-      if (vehicle.status !== "available") continue;
+      if (!blockableVehicleIds.has(vehicleDoc.id)) continue;
       const ref = db.collection("availabilityBlocks").doc();
       transaction.create(ref, {
         vehicleId: vehicleDoc.id,
