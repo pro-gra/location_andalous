@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -32,6 +33,7 @@ class _HomePageState extends State<HomePage> {
   String _currency = 'MAD';
   bool _calendarExpanded = false;
   bool _hasSearched = false;
+  Future<Set<String>>? _availabilityFuture;
   Map<String, dynamic> _siteContent = const {};
   String _siteT(String key, String fr, String en, String ar) { final suffix = _language == 'FR' ? 'Fr' : _language == 'EN' ? 'En' : 'Ar'; final v = _siteContent['$key$suffix']; return v is String && v.trim().isNotEmpty ? v : _t(fr, en, ar); }
   String _siteValue(String key, String fallback) { final v = _siteContent[key]; return v is String && v.trim().isNotEmpty ? v : fallback; }
@@ -60,7 +62,11 @@ class _HomePageState extends State<HomePage> {
       );
       return;
     }
-    setState(() => _hasSearched = true);
+    final availabilityFuture = _searchAvailableModels(_rangeStart!, _rangeEnd!);
+    setState(() {
+      _hasSearched = true;
+      _availabilityFuture = availabilityFuture;
+    });
     // The results are only built on the next frame, so scroll after it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _fleetKey.currentContext;
@@ -68,6 +74,19 @@ class _HomePageState extends State<HomePage> {
         Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
       }
     });
+  }
+
+  Future<Set<String>> _searchAvailableModels(DateTime start, DateTime end) async {
+    final callable = FirebaseFunctions.instanceFor(region: 'europe-west1')
+        .httpsCallable('searchAvailableCarModels');
+    final result = await callable.call({
+      'startDate': CarBookingPage.formatDate(start),
+      'endDate': CarBookingPage.formatDate(end),
+    });
+    final data = Map<String, dynamic>.from(result.data as Map);
+    return (data['availableModelIds'] as List? ?? const [])
+        .whereType<String>()
+        .toSet();
   }
 
   @override
@@ -575,54 +594,120 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildFleetWithLiveRates(BuildContext context, List<CarModel> fallbackModels) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('carModels').snapshots(),
-      builder: (context, snapshot) {
-        // Offline, rules not deployed yet, or still loading: show the defaults.
-        if (!snapshot.hasData) return _buildFleet(context, fallbackModels);
-        final records = {for (final doc in snapshot.data!.docs) doc.id: doc.data()};
-        final liveModels = <CarModel>[];
-        for (final model in fallbackModels) {
-          final r = records[model.id];
-          if (r == null) {
-            // Never edited in the admin: keep the default model.
-            liveModels.add(model);
-            continue;
-          }
-          // Only an explicit "hidden" removes a model from the site.
-          if (r['isPublished'] == false) continue;
-          String? text(String key) {
-            final v = r[key];
-            return v is String && v.trim().isNotEmpty ? v.trim() : null;
-          }
-          final rate = r['dailyRateMad'];
-          final seats = r['seats'];
-          final urls = r['imageUrls'];
-          liveModels.add(CarModel(
-            id: model.id,
-            name: text('name') ?? model.name,
-            dailyRateMad: rate is num ? rate.toDouble() : model.dailyRateMad,
-            transmission: text('transmission') ?? model.transmission,
-            fuel: text('fuel') ?? model.fuel,
-            seats: seats is num ? seats.toInt() : model.seats,
-            luggage: model.luggage,
-            doors: model.doors,
-            bootLiters: model.bootLiters,
-            bodyType: model.bodyType,
-            description: text('description') ?? model.description,
-            imageUrls: urls is List
-                ? urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList()
-                : model.imageUrls,
-            isVisible: model.isVisible,
-          ));
+    return FutureBuilder<Set<String>>(
+      future: _availabilityFuture,
+      builder: (context, availabilitySnapshot) {
+        if (availabilitySnapshot.connectionState == ConnectionState.waiting) {
+          return _availabilityMessage(
+            _t('Vérification des disponibilités…', 'Checking availability…', 'جارٍ التحقق من التوفر…'),
+            _t('Nous vérifions automatiquement les neuf véhicules sur toute la période choisie.', 'We are checking the full selected date range against the fleet.', 'نتحقق من السيارات التسع خلال كامل الفترة المختارة.'),
+            loading: true,
+          );
         }
-        return _buildFleet(context, liveModels);
+        if (availabilitySnapshot.hasError || !availabilitySnapshot.hasData) {
+          return _availabilityMessage(
+            _t('Disponibilités momentanément indisponibles', 'Availability is temporarily unavailable', 'التوفر غير متاح مؤقتاً'),
+            _t('Impossible de vérifier les dates auprès de l’agence. Réessayez dans un instant ; nous ne montrons pas de voitures sans vérification.', 'We could not verify the selected dates with the agency. Please try again; we do not show cars without a successful availability check.', 'تعذر التحقق من التواريخ. يرجى المحاولة لاحقاً؛ لن نعرض سيارات دون التحقق من توفرها.'),
+            error: true,
+          );
+        }
+        final availableIds = availabilitySnapshot.data!;
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('carModels').snapshots(),
+          builder: (context, snapshot) {
+            final records = snapshot.data == null
+                ? <String, Map<String, dynamic>>{}
+                : {for (final doc in snapshot.data!.docs) doc.id: doc.data()};
+            final liveModels = <CarModel>[];
+            for (final model in fallbackModels) {
+              if (!availableIds.contains(model.id)) continue;
+              final r = records[model.id];
+              if (r == null) {
+                liveModels.add(model);
+                continue;
+              }
+              if (r['isPublished'] == false) continue;
+              String? text(String key) {
+                final v = r[key];
+                return v is String && v.trim().isNotEmpty ? v.trim() : null;
+              }
+              final rate = r['dailyRateMad'];
+              final seats = r['seats'];
+              final urls = r['imageUrls'];
+              liveModels.add(CarModel(
+                id: model.id,
+                name: text('name') ?? model.name,
+                dailyRateMad: rate is num ? rate.toDouble() : model.dailyRateMad,
+                transmission: text('transmission') ?? model.transmission,
+                fuel: text('fuel') ?? model.fuel,
+                seats: seats is num ? seats.toInt() : model.seats,
+                luggage: model.luggage,
+                doors: model.doors,
+                bootLiters: model.bootLiters,
+                bodyType: model.bodyType,
+                description: text('description') ?? model.description,
+                imageUrls: urls is List
+                    ? urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList()
+                    : model.imageUrls,
+                isVisible: model.isVisible,
+              ));
+            }
+            return _buildFleet(context, liveModels);
+          },
+        );
       },
+    );
+  }
+
+  Widget _availabilityMessage(String title, String message, {bool loading = false, bool error = false}) {
+    final compact = MediaQuery.sizeOf(context).width < 700;
+    return Container(
+      key: _fleetKey,
+      color: AppColors.cream,
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 54),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 850),
+          child: Container(
+            padding: const EdgeInsets.all(26),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.hairline)),
+            child: Column(children: [
+              if (loading) const CircularProgressIndicator()
+              else Icon(error ? Icons.cloud_off_outlined : Icons.event_busy_outlined, color: AppColors.brass, size: 34),
+              const SizedBox(height: 14),
+              Text(title, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.forestDeep, fontSize: 19, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.6)),
+              if (!loading) ...[
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: error
+                      ? _findCar
+                      : () => setState(() {
+                            _hasSearched = false;
+                            _calendarExpanded = true;
+                          }),
+                  icon: Icon(error ? Icons.refresh_rounded : Icons.calendar_month_outlined),
+                  label: Text(error ? _t('Réessayer', 'Try again', 'أعد المحاولة') : _t('Changer les dates', 'Change dates', 'تغيير التواريخ')),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.forestDeep, foregroundColor: Colors.white),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildFleet(BuildContext context, List<CarModel> models) {
     final compact = MediaQuery.sizeOf(context).width < 700;
+    if (models.isEmpty) {
+      return _availabilityMessage(
+        _t('Aucune voiture disponible sur ces dates', 'No cars available for these dates', 'لا توجد سيارات متاحة في هذه التواريخ'),
+        _t('Toutes les voitures de notre flotte sont déjà réservées ou bloquées pendant cette période. Essayez d’autres dates.', 'Every car in our fleet is already booked or blocked during this period. Please try different dates.', 'جميع سياراتنا محجوزة أو غير متاحة خلال هذه الفترة. جرّب تواريخ أخرى.'),
+      );
+    }
     final start = _rangeStart;
     final end = _rangeEnd;
     final period = (start != null && end != null)
