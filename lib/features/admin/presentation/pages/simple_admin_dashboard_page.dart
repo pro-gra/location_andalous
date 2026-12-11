@@ -88,7 +88,10 @@ class _SimpleAdminDashboardPageState extends State<SimpleAdminDashboardPage> {
       });
       await _refresh();
       if (!mounted) return;
-      final updated = _bookings.where((b) => b['id'] == booking['id']).firstOrNull;
+      Map<String, dynamic>? updated;
+      for (final item in _bookings) {
+        if (item['id'] == booking['id']) { updated = item; break; }
+      }
       final plate = updated?['vehicleRegistration']?.toString();
       final message = status == 'confirmed'
           ? (plate == null || plate.isEmpty
