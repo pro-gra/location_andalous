@@ -709,7 +709,6 @@ exports.updateBookingStatus = onCall(async (request) => {
   const admin = await requireAdmin(request);
   const bookingId = cleanText(request.data?.bookingId, 128);
   const nextStatus = cleanText(request.data?.status, 32);
-  const vehicleId = cleanText(request.data?.vehicleId, 128);
   if (!bookingId || !["confirmed", "rejected", "cancelled", "active", "completed"].includes(nextStatus)) {
     fail("invalid-argument", "Action de réservation invalide.");
   }
@@ -735,34 +734,19 @@ exports.updateBookingStatus = onCall(async (request) => {
       const endDate = booking.endDate.toDate();
       let chosenDoc = null;
 
-      if (vehicleId) {
-        const requestedRef = db.collection("vehicles").doc(vehicleId);
-        const requestedSnap = await transaction.get(requestedRef);
-        if (!requestedSnap.exists) fail("not-found", "Véhicule physique introuvable.");
-        const requested = requestedSnap.data();
-        if (requested.modelId !== booking.modelId || requested.status !== "available") {
-          fail("failed-precondition", "Ce véhicule ne peut pas être attribué à cette demande.");
-        }
-        if (await findConflicts(transaction, vehicleId, startDate, endDate)) {
-          fail("already-exists", "Ce véhicule est déjà réservé sur cette période.");
-        }
-        chosenDoc = requestedSnap;
-      } else {
-        // Automatically choose the first physical car that is genuinely free
-        // for the entire rental period. The owner no longer needs to inspect
-        // each car's calendar manually before confirming.
-        const candidates = await transaction.get(
-          db.collection("vehicles").where("modelId", "==", booking.modelId)
-        );
-        for (const candidate of candidates.docs) {
-          if (candidate.data().status !== "available") continue;
-          if (await findConflicts(transaction, candidate.id, startDate, endDate)) continue;
-          chosenDoc = candidate;
-          break;
-        }
-        if (!chosenDoc) {
-          fail("failed-precondition", "Aucun véhicule de ce modèle n’est libre sur toute la période. La demande ne peut pas être confirmée.");
-        }
+      // Assignment is always automatic. The admin only confirms or rejects;
+      // the backend picks a free physical vehicle of the requested model.
+      const candidates = await transaction.get(
+        db.collection("vehicles").where("modelId", "==", booking.modelId)
+      );
+      for (const candidate of candidates.docs) {
+        if (candidate.data().status !== "available") continue;
+        if (await findConflicts(transaction, candidate.id, startDate, endDate)) continue;
+        chosenDoc = candidate;
+        break;
+      }
+      if (!chosenDoc) {
+        fail("failed-precondition", "Aucun véhicule de ce modèle n’est libre sur toute la période. La demande reste en attente.");
       }
       assignedVehicleId = chosenDoc.id;
       assignedVehicle = chosenDoc.data().registrationNumber;
