@@ -170,46 +170,40 @@ exports.initializeAgencyData = onCall(async (request) => {
   const batch = db.batch();
   const now = Timestamp.now();
 
+  // Launch setup: publish the standard catalogue and normalize the nine
+  // agency vehicles to available. Existing mileage and other metadata remain.
   for (const model of PUBLIC_MODELS) {
     const ref = db.collection("carModels").doc(model.id);
     const existing = await ref.get();
-    // Fill only the fields that are missing, so a document that already holds
-    // photos (or a price the agency set) is completed, never overwritten.
     const current = existing.exists ? existing.data() : {};
-    const patch = {};
-    for (const [key, value] of Object.entries({ ...model, dailyRateMad: 200, isPublished: true })) {
-      if (current[key] === undefined) patch[key] = value;
-    }
+    const patch = {
+      ...model,
+      dailyRateMad: current.dailyRateMad ?? 200,
+      isPublished: true,
+      updatedAt: now,
+    };
     if (!existing.exists) patch.createdAt = now;
-    if (Object.keys(patch).length > 0) {
-      patch.updatedAt = now;
-      batch.set(ref, patch, { merge: true });
-    }
+    batch.set(ref, patch, { merge: true });
   }
 
   for (const [registrationNumber, modelId, color] of INITIAL_VEHICLES) {
     const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
     const ref = db.collection("vehicles").doc(id);
     const existing = await ref.get();
-    if (!existing.exists) {
-      batch.set(ref, {
-        registrationNumber,
-        modelId,
-        color,
-        status: "available",
-        currentMileage: null,
-        createdAt: now,
-        updatedAt: now,
-      });
-    } else if (existing.data().status == null || existing.data().color == null) {
-      // Complete partially-created fleet records without overriding an
-      // intentional maintenance or unavailable status.
-      batch.set(ref, { ...(existing.data().status == null ? { status: "available" } : {}), ...(existing.data().color == null ? { color } : {}), updatedAt: now }, { merge: true });
-    }
+    const current = existing.exists ? existing.data() : {};
+    batch.set(ref, {
+      registrationNumber,
+      modelId,
+      color,
+      status: "available",
+      currentMileage: current.currentMileage ?? null,
+      createdAt: current.createdAt ?? now,
+      updatedAt: now,
+    }, { merge: true });
   }
 
   await batch.commit();
-  return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
+  return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length, allAvailable: true };
 });
 
 // Public availability search. A model appears only when at least one
@@ -229,38 +223,29 @@ exports.searchAvailableCarModels = onCall(async (request) => {
     db.collection("vehicles").get(),
   ]);
   const publishedIds = new Set(
-    modelsSnap.docs
-      .filter((doc) => doc.data().isPublished !== false)
-      .map((doc) => doc.id)
+    modelsSnap.docs.filter((doc) => doc.data().isPublished !== false).map((doc) => doc.id)
   );
-  // If agency setup has not created a model document yet, retain the safe
-  // bundled catalogue defaults just as the booking endpoint does.
   for (const model of PUBLIC_MODELS) {
     if (!modelsSnap.docs.some((doc) => doc.id === model.id)) publishedIds.add(model.id);
   }
 
-  const vehiclesByModel = new Map();
+  // TEMPORARY LAUNCH MODE: date conflicts are intentionally ignored.
+  // The admin initialization action marks the nine seeded vehicles available.
+  const availableCounts = {};
   for (const doc of vehiclesSnap.docs) {
     const vehicle = doc.data();
     if (vehicle.status !== "available" || !publishedIds.has(vehicle.modelId)) continue;
-    const list = vehiclesByModel.get(vehicle.modelId) || [];
-    list.push(doc);
-    vehiclesByModel.set(vehicle.modelId, list);
+    availableCounts[vehicle.modelId] = (availableCounts[vehicle.modelId] || 0) + 1;
   }
 
-  const availableModels = [];
-  const availability = {};
-  for (const [modelId, vehicles] of vehiclesByModel.entries()) {
-    let availableCount = 0;
-    for (const vehicle of vehicles) {
-      if (!(await vehicleHasConflict(vehicle.id, start, end))) availableCount += 1;
-    }
-    if (availableCount > 0) {
-      availableModels.push(modelId);
-      availability[modelId] = availableCount;
-    }
-  }
-  return { availableModelIds: availableModels, availability, startDate: request.data.startDate, endDate: request.data.endDate };
+  const availableModelIds = Object.keys(availableCounts).filter((id) => availableCounts[id] > 0);
+  return {
+    availableModelIds,
+    availability: availableCounts,
+    startDate: request.data.startDate,
+    endDate: request.data.endDate,
+    temporaryOpenAvailability: true,
+  };
 });
 
 exports.submitBookingRequest = onCall(async (request) => {
