@@ -4,7 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
-import 'admin_dashboard_page.dart';
+import 'simple_admin_dashboard_page.dart';
 
 class AdminAccessGate extends StatelessWidget {
   const AdminAccessGate({super.key});
@@ -55,7 +55,7 @@ class AdminAccessGate extends StatelessWidget {
                 onAction: () => FirebaseAuth.instance.signOut(),
               );
             }
-            return const AdminDashboardPage();
+            return const SimpleAdminDashboardPage();
           },
         );
       },
