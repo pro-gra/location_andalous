@@ -8,7 +8,7 @@ initializeApp();
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
 
 const db = getFirestore();
-const ACTIVE_STATUSES = ["confirmed", "active"];
+const ACTIVE_STATUSES = ["confirmed", "active", "pending_review"];
 const PUBLIC_MODELS = [
   { id: "dacia-logan", name: "Dacia Logan", seats: 5, bodyType: "Berline" },
   { id: "dacia-sandero", name: "Dacia Sandero", seats: 5, bodyType: "Citadine surélevée" },
@@ -94,6 +94,18 @@ function storedDateToDate(value) {
   return null;
 }
 
+function bookingOverlapsPeriod(booking, startDate, endDate) {
+  const bookingStart = storedDateToDate(booking.startDate);
+  const bookingEnd = storedDateToDate(booking.endDate);
+  // If an active request has malformed dates, conservatively keep it reserved.
+  if (!bookingStart || !bookingEnd) return true;
+  return bookingStart < endDate && bookingEnd > startDate;
+}
+
+function isBlockingBooking(booking) {
+  return ACTIVE_STATUSES.includes(String(booking.status || "").trim().toLowerCase());
+}
+
 async function vehicleHasConflict(vehicleId, startDate, endDate) {
   const [candidates, maintenance, availabilityBlocks] = await Promise.all([
     db.collection("bookings").where("vehicleId", "==", vehicleId).get(),
@@ -109,7 +121,7 @@ async function vehicleHasConflict(vehicleId, startDate, endDate) {
     return start < endDate && end > startDate;
   };
   const bookingConflict = candidates.docs.some((doc) =>
-    ACTIVE_STATUSES.includes(doc.data().status) && overlaps(doc.data())
+    isBlockingBooking(doc.data()) && overlaps(doc.data())
   );
   const maintenanceConflict = maintenance.docs.some((doc) =>
     doc.data().status !== "cancelled" && overlaps(doc.data())
@@ -132,7 +144,7 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
 
   const bookingConflict = candidates.docs.some((doc) => {
     const booking = doc.data();
-    if (!ACTIVE_STATUSES.includes(booking.status)) return false;
+    if (!isBlockingBooking(booking)) return false;
     const bookingStart = storedDateToDate(booking.startDate);
     const bookingEnd = storedDateToDate(booking.endDate);
     // An active booking with malformed dates must block assignment rather
@@ -218,9 +230,10 @@ exports.searchAvailableCarModels = onCall(async (request) => {
     fail("invalid-argument", "Période de location invalide (1 à 90 jours).");
   }
 
-  const [modelsSnap, vehiclesSnap] = await Promise.all([
+  const [modelsSnap, vehiclesSnap, bookingsSnap] = await Promise.all([
     db.collection("carModels").get(),
     db.collection("vehicles").get(),
+    db.collection("bookings").get(),
   ]);
   const publishedIds = new Set(
     modelsSnap.docs.filter((doc) => doc.data().isPublished !== false).map((doc) => doc.id)
@@ -229,15 +242,32 @@ exports.searchAvailableCarModels = onCall(async (request) => {
     if (!modelsSnap.docs.some((doc) => doc.id === model.id)) publishedIds.add(model.id);
   }
 
-  // A model is available only when at least one physical car is free for
-  // the complete requested period. Confirmed/active bookings, maintenance
-  // and owner-created availability blocks must always be respected.
+  // First count physical vehicles that are free for the full period.
+  // Then reserve capacity for website requests awaiting agency review:
+  // these requests have status "pending_review" and vehicleId=null, so a
+  // vehicleId-only lookup would otherwise incorrectly show the model as free.
   const availableCounts = {};
   for (const doc of vehiclesSnap.docs) {
     const vehicle = doc.data();
     if (vehicle.status !== "available" || !publishedIds.has(vehicle.modelId)) continue;
     if (await vehicleHasConflict(doc.id, start, end)) continue;
     availableCounts[vehicle.modelId] = (availableCounts[vehicle.modelId] || 0) + 1;
+  }
+
+  const unassignedReservationsByModel = {};
+  for (const doc of bookingsSnap.docs) {
+    const booking = doc.data();
+    if (!isBlockingBooking(booking) || booking.vehicleId) continue;
+    if (!booking.modelId || !publishedIds.has(booking.modelId)) continue;
+    if (!bookingOverlapsPeriod(booking, start, end)) continue;
+    unassignedReservationsByModel[booking.modelId] =
+      (unassignedReservationsByModel[booking.modelId] || 0) + 1;
+  }
+
+  for (const [modelId, reservedCount] of Object.entries(unassignedReservationsByModel)) {
+    const remaining = Math.max(0, (availableCounts[modelId] || 0) - reservedCount);
+    if (remaining > 0) availableCounts[modelId] = remaining;
+    else delete availableCounts[modelId];
   }
 
   const availableModelIds = Object.keys(availableCounts).filter((id) => availableCounts[id] > 0);
@@ -300,21 +330,25 @@ exports.submitBookingRequest = onCall(async (request) => {
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
   await db.runTransaction(async (transaction) => {
-    const vehicles = await transaction.get(
-      db.collection("vehicles").where("modelId", "==", modelId)
-    );
-    let hasAvailableVehicle = false;
-    // A customer can request a model only when at least one physical vehicle
-    // is free for the selected dates. The exact vehicle is assigned by the
-    // agency when it confirms the request.
+    const [vehicles, modelBookings] = await Promise.all([
+      transaction.get(db.collection("vehicles").where("modelId", "==", modelId)),
+      transaction.get(db.collection("bookings").where("modelId", "==", modelId)),
+    ]);
+    let freePhysicalVehicles = 0;
+    // Count all physically free cars, not just the first one. Pending website
+    // requests without a vehicle assignment reserve one unit of model capacity.
     for (const vehicleDoc of vehicles.docs) {
       if (vehicleDoc.data().status !== "available") continue;
       const conflict = await findConflicts(transaction, vehicleDoc.id, start, end);
-      if (!conflict) {
-        hasAvailableVehicle = true;
-        break;
-      }
+      if (!conflict) freePhysicalVehicles += 1;
     }
+    const unassignedReservations = modelBookings.docs.filter((doc) => {
+      const booking = doc.data();
+      return isBlockingBooking(booking) &&
+        !booking.vehicleId &&
+        bookingOverlapsPeriod(booking, start, end);
+    }).length;
+    const hasAvailableVehicle = freePhysicalVehicles > unassignedReservations;
     if (!hasAvailableVehicle) {
       fail(
         "failed-precondition",
