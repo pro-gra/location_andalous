@@ -184,11 +184,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               _bookingInfo(Icons.person_outline, booking['customerName']?.toString() ?? '—'),
               _bookingInfo(Icons.phone_outlined, booking['phone']?.toString() ?? '—'),
               _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} → ${booking['endDate']}'),
-              _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
+              _bookingInfo(Icons.location_on_outlined, 'Livraison : ${booking['deliveryLocation'] ?? '—'}'),
+              _bookingInfo(Icons.flag_outlined, 'Retour : ${booking['returnLocation'] ?? booking['deliveryLocation'] ?? '—'}'),
               _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD'),
               _bookingInfo(Icons.confirmation_number_outlined, booking['trackingCode']?.toString() ?? '—'),
             ],
           ),
+          if ((booking['deliveryAddress']?.toString() ?? '').isNotEmpty || (booking['returnAddress']?.toString() ?? '').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Adresses : livraison ${booking['deliveryAddress'] ?? '—'} · retour ${booking['returnAddress'] ?? '—'}', style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5)),
+          ],
           if ((booking['notes']?.toString() ?? '').isNotEmpty) ...[
             const SizedBox(height: 10),
             Text('Note client : ${booking['notes']}', style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5)),
