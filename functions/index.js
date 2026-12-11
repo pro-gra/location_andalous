@@ -665,6 +665,8 @@ exports.upsertVehicle = onCall(async (request) => {
   const modelId = cleanText(request.data?.modelId, 60);
   const status = cleanText(request.data?.status, 24);
   const mileage = request.data?.currentMileage;
+  const color = cleanText(request.data?.color, 24);
+  if (color && !["Black", "Grey"].includes(color)) fail("invalid-argument", "Couleur de véhicule invalide.");
   if (!registrationNumber) fail("invalid-argument", "Indiquez l'immatriculation du véhicule.");
   if (!PUBLIC_MODELS.some((m) => m.id === modelId) && !(await db.collection("carModels").doc(modelId).get()).exists) {
     fail("invalid-argument", "Modèle inconnu.");
@@ -674,6 +676,7 @@ exports.upsertVehicle = onCall(async (request) => {
   const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
   await db.collection("vehicles").doc(id).set({
     registrationNumber, modelId, status, currentMileage: mileage ?? null,
+    ...(color ? { color } : {}),
     updatedAt: Timestamp.now(),
   }, { merge: true });
   return { success: true, vehicleId: id };
