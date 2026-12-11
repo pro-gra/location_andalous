@@ -155,6 +155,10 @@ exports.initializeAgencyData = onCall(async (request) => {
         createdAt: now,
         updatedAt: now,
       });
+    } else if (existing.data().status == null) {
+      // Complete partially-created fleet records without overriding an
+      // intentional maintenance or unavailable status.
+      batch.set(ref, { status: "available", updatedAt: now }, { merge: true });
     }
   }
 
