@@ -12,7 +12,7 @@ import '../../../fleet/domain/entities/car_model.dart';
 
 /// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
 /// path; until it exists the hero falls back to a forest-green gradient.
-const _heroAsset = 'assets/images/hero/hero.jpeg';
+const _heroAsset = 'assets/images/hero/here.jpeg';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -86,11 +86,10 @@ class _HomePageState extends State<HomePage> {
               slivers: [
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
+            SliverToBoxAdapter(child: _buildAirportService(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleetWithLiveRates(context, models)),
             if (_siteContent['showServices'] != false) SliverToBoxAdapter(child: _buildServices(context)),
-            if (_siteContent['showHowItWorks'] != false) SliverToBoxAdapter(child: _buildHowItWorks(context)),
-            if (_siteContent['showShowcase'] != false) SliverToBoxAdapter(child: _buildMoroccoShowcase(context)),
             if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
             if (_siteContent['showFaq'] != false) SliverToBoxAdapter(child: _buildFaq(context)),
             if (_siteContent['showTrust'] != false) SliverToBoxAdapter(child: _buildTrustSection(context)),
@@ -189,34 +188,21 @@ class _HomePageState extends State<HomePage> {
       children: [
         // Photograph layer: fills the whole hero, whatever its height.
         Positioned.fill(
-          child: (_siteContent['heroImageUrl'] is String && (_siteContent['heroImageUrl'] as String).trim().isNotEmpty)
-              ? Image.network(
-                  _siteContent['heroImageUrl'] as String,
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, 0.35),
-                  filterQuality: FilterQuality.high,
-                  // Firebase Storage image URLs can fail in Flutter Web's
-                  // canvas renderer because of cross-origin restrictions.
-                  // Prefer a native browser image element for these URLs.
-                  webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    _heroAsset,
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0, 0.35),
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppColors.forest, AppColors.forestDeep],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])))),
+          child: Image.asset(
+            _heroAsset,
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, 0.35),
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.forest, AppColors.forestDeep],
+                ),
+              ),
+            ),
+          ),
         ),
         // Subtle forest-tinted overlay keeps title and calendar readable.
         const Positioned.fill(
@@ -418,6 +404,59 @@ class _HomePageState extends State<HomePage> {
       textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
     ),
   );
+
+  Widget _buildAirportService(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    return Container(
+      color: AppColors.forestDeep,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: compact ? 42 : 58),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1220),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final narrow = constraints.maxWidth < 760;
+            final copy = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_t('SERVICE AÉROPORT', 'AIRPORT SERVICE', 'خدمة المطار'),
+                    style: const TextStyle(color: AppColors.goldLight, fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                Text(_t('Votre voiture vous attend à l’aéroport Mohammed V.',
+                    'Your car, ready at Mohammed V Airport.',
+                    'سيارتك في انتظارك بمطار محمد الخامس.'),
+                    style: TextStyle(color: Colors.white, fontSize: compact ? 25 : 34, height: 1.12, fontWeight: FontWeight.w900, letterSpacing: -0.7)),
+                const SizedBox(height: 12),
+                Text(_t('Organisez la remise ou le retour du véhicule à l’aéroport. Ce service est payant et son tarif est confirmé par notre équipe avant validation.',
+                    'Arrange vehicle handover or return at the airport. This is a paid service; our team confirms the fee before your booking is approved.',
+                    'رتّب استلام السيارة أو إرجاعها في المطار. هذه خدمة مدفوعة ويؤكد فريقنا تكلفتها قبل تأكيد الحجز.'),
+                    style: const TextStyle(color: Color(0xFFD5E0DA), fontSize: 13, height: 1.7)),
+              ],
+            );
+            final detail = Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.goldLight.withValues(alpha: .35))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _airportLine(Icons.flight_land_rounded, _t('Prise en charge à l’arrivée', 'Airport pick-up', 'الاستلام عند الوصول')),
+                const SizedBox(height: 14),
+                _airportLine(Icons.flight_takeoff_rounded, _t('Retour du véhicule à l’aéroport', 'Airport vehicle return', 'إرجاع السيارة في المطار')),
+                const SizedBox(height: 14),
+                _airportLine(Icons.chat_bubble_outline_rounded, _t('Tarif communiqué avant confirmation', 'Fee confirmed before approval', 'يتم تحديد التكلفة قبل التأكيد')),
+              ]),
+            );
+            return narrow
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [copy, const SizedBox(height: 22), detail])
+                : Row(children: [Expanded(child: copy), const SizedBox(width: 40), Expanded(child: detail)]);
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _airportLine(IconData icon, String label) => Row(children: [
+    Icon(icon, color: AppColors.goldLight, size: 19),
+    const SizedBox(width: 12),
+    Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
+  ]);
 
   Widget _buildMoroccoShowcase(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
