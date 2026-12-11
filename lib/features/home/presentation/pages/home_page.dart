@@ -1235,13 +1235,12 @@ class _CarCard extends StatelessWidget {
     final compact=MediaQuery.sizeOf(context).width<700;
     return TweenAnimationBuilder<double>(tween:Tween(begin:.97,end:1),duration:const Duration(milliseconds:420),curve:Curves.easeOutCubic,builder:(context,v,child)=>Transform.scale(scale:v,child:child),child:Material(
       color:Colors.white,borderRadius:BorderRadius.circular(23),clipBehavior:Clip.antiAlias,
-      child: InkWell(onTap:onTap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFE8E0D3)),boxShadow:const [BoxShadow(color:Color(0x120F2B24),blurRadius:25,offset:Offset(0,10))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      child: InkWell(onTap:available ? onTap : null,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFE8E0D3)),boxShadow:const [BoxShadow(color:Color(0x120F2B24),blurRadius:25,offset:Offset(0,10))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFF8F7F3),Color(0xFFECE8DF)]))),
           Positioned.fill(child:CarPhoto(imageUrl:imageUrl,assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6))),
           Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:const Text('SÉLECTION ANDALOUSS',style:TextStyle(color:AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
           Positioned(top:14,right:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:8),decoration:BoxDecoration(color:available?const Color(0xFFE3F3E9):const Color(0xFFFCE8E6),borderRadius:BorderRadius.circular(30)),child:Text(availabilityLabel,style:TextStyle(color:available?const Color(0xFF176B3A):const Color(0xFFB3261E),fontSize:9,letterSpacing:.5,fontWeight:FontWeight.w900)))),
-          if(!available) Positioned.fill(child:ColoredBox(color:Colors.white.withValues(alpha:.34))),
         ])),
         Expanded(flex:5,child:Padding(padding:EdgeInsets.fromLTRB(compact?15:19,13,compact?15:19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:AppColors.forestDeep,fontSize:compact?19:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),
