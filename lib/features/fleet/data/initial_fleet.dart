@@ -55,13 +55,13 @@ const initialCarModels = <CarModel>[
 ];
 
 const initialVehicles = <Vehicle>[
-  Vehicle(registrationNumber: '65703-A-14', modelId: 'dacia-logan'),
-  Vehicle(registrationNumber: '67205-A-14', modelId: 'dacia-logan'),
-  Vehicle(registrationNumber: '65704-A-14', modelId: 'dacia-sandero'),
-  Vehicle(registrationNumber: '65705-A-14', modelId: 'dacia-sandero'),
-  Vehicle(registrationNumber: '65709-A-14', modelId: 'peugeot-208'),
-  Vehicle(registrationNumber: '65710-A-14', modelId: 'peugeot-208'),
-  Vehicle(registrationNumber: '72987-A-14', modelId: 'mg-zs'),
-  Vehicle(registrationNumber: '78248-A-14', modelId: 'renault-clio-5'),
-  Vehicle(registrationNumber: '78448-A-14', modelId: 'renault-clio-5'),
+  Vehicle(registrationNumber: '65703-A-14', modelId: 'dacia-logan', color: 'Black'),
+  Vehicle(registrationNumber: '67205-A-14', modelId: 'dacia-logan', color: 'Grey'),
+  Vehicle(registrationNumber: '65704-A-14', modelId: 'dacia-sandero', color: 'Black'),
+  Vehicle(registrationNumber: '65705-A-14', modelId: 'dacia-sandero', color: 'Grey'),
+  Vehicle(registrationNumber: '65709-A-14', modelId: 'peugeot-208', color: 'Black'),
+  Vehicle(registrationNumber: '65710-A-14', modelId: 'peugeot-208', color: 'Grey'),
+  Vehicle(registrationNumber: '72987-A-14', modelId: 'mg-zs', color: 'Black'),
+  Vehicle(registrationNumber: '78248-A-14', modelId: 'renault-clio-5', color: 'Black'),
+  Vehicle(registrationNumber: '78448-A-14', modelId: 'renault-clio-5', color: 'Grey'),
 ];
