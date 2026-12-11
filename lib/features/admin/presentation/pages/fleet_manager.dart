@@ -28,6 +28,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
   List<Map<String, dynamic>> _models = [];
   List<Map<String, dynamic>> _vehicles = [];
   List<Map<String, dynamic>> _bookings = [];
+  List<Map<String, dynamic>> _availabilityBlocks = [];
   final Set<String> _busy = {};
 
   @override
@@ -48,12 +49,14 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         _functions.httpsCallable('listAdminModels').call(),
         _functions.httpsCallable('listAdminVehicles').call(),
         _functions.httpsCallable('listAdminBookings').call({'limit': 150}),
+        _functions.httpsCallable('listAdminAvailabilityBlocks').call(),
       ]);
       if (!mounted) return;
       setState(() {
         _models = _list((results[0].data as Map)['models']);
         _vehicles = _list((results[1].data as Map)['vehicles']);
         _bookings = _list((results[2].data as Map)['bookings']);
+        _availabilityBlocks = _list((results[3].data as Map)['blocks']);
         _loading = false;
         _error = null;
       });
@@ -365,6 +368,49 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     }, ok: 'État du véhicule mis à jour.');
   }
 
+  Future<void> _blockAvailability({Map<String, dynamic>? vehicle}) async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 3),
+      helpText: vehicle == null ? 'Bloquer le parc disponible' : 'Bloquer ${vehicle['registrationNumber']}',
+      saveText: 'Continuer',
+    );
+    if (range == null || !mounted) return;
+    final reason = TextEditingController(text: 'Indisponibilité définie par l’agence');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Motif de l’indisponibilité'),
+        content: TextField(controller: reason, maxLength: 240, decoration: const InputDecoration(labelText: 'Motif', hintText: 'Ex. Véhicule réservé hors plateforme')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bloquer la période')),
+        ],
+      ),
+    );
+    if (confirmed != true) { reason.dispose(); return; }
+    String fmt(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    await _run('availability-${vehicle?['id'] ?? 'all'}', () async {
+      await _functions.httpsCallable('createAvailabilityBlock').call({
+        if (vehicle != null) 'vehicleId': vehicle['id'],
+        if (vehicle == null) 'allVehicles': true,
+        'startDate': fmt(range.start),
+        'endDate': fmt(range.end),
+        'reason': reason.text.trim(),
+      });
+    }, ok: vehicle == null ? 'Période bloquée pour tous les véhicules actuellement disponibles.' : 'Période bloquée pour ce véhicule.');
+    reason.dispose();
+  }
+
+  Future<void> _cancelAvailabilityBlock(Map<String, dynamic> block) async {
+    final ok = await _confirm('Rendre ce véhicule disponible ?', '${block['registrationNumber']} sera de nouveau réservable sur cette période, sauf réservation ou maintenance.');
+    if (!ok) return;
+    await _run('availability-${block['id']}', () async {
+      await _functions.httpsCallable('cancelAvailabilityBlock').call({'blockId': block['id']});
+    }, ok: 'Indisponibilité annulée.');
+  }
   Future<void> _deleteVehicle(Map<String, dynamic> vehicle) async {
     final ok = await _confirm('Supprimer ce véhicule ?', '${vehicle['registrationNumber']} sera retiré du parc. Impossible s’il a une réservation en cours.');
     if (!ok) return;
@@ -548,12 +594,28 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('VÉHICULES DE L’AGENCE · ${_vehicles.length}', style: const TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900))),
-        FilledButton.icon(onPressed: () => _editVehicle(), icon: const Icon(Icons.add, size: 18), label: const Text('Ajouter un véhicule')),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(onPressed: () => _blockAvailability(), icon: const Icon(Icons.event_busy_outlined, size: 17), label: const Text('Bloquer une période')),
+          FilledButton.icon(onPressed: () => _editVehicle(), icon: const Icon(Icons.add, size: 18), label: const Text('Ajouter un véhicule')),
+        ]),
       ]),
       const SizedBox(height: 10),
       if (_vehicles.isEmpty)
         const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Aucun véhicule pour le moment.', style: TextStyle(color: AppColors.muted, fontSize: 12))),
       for (final v in _vehicles) _vehicleRow(v),
+      if (_availabilityBlocks.where((b) => b['status'] != 'cancelled').isNotEmpty) ...[
+        const Divider(height: 24),
+        const Text('INDISPONIBILITÉS PLANIFIÉES', style: TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        for (final block in _availabilityBlocks.where((b) => b['status'] != 'cancelled'))
+          ListTile(
+            contentPadding: EdgeInsets.zero, dense: true,
+            leading: const Icon(Icons.event_busy_outlined, color: Color(0xFF9F3028)),
+            title: Text('${block['registrationNumber'] ?? _modelName(block['modelId']?.toString() ?? '')} · ${block['startDate']} → ${block['endDate']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+            subtitle: Text(block['reason']?.toString() ?? 'Indisponible', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+            trailing: IconButton(tooltip: 'Annuler le blocage', onPressed: () => _cancelAvailabilityBlock(block), icon: const Icon(Icons.lock_open_outlined, color: AppColors.green)),
+          ),
+      ],
     ]);
   }
 
@@ -589,12 +651,14 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
           onSelected: (a) {
             if (a == 'edit') { _editVehicle(v); }
             else if (a == 'delete') { _deleteVehicle(v); }
+            else if (a == 'block-period') { _blockAvailability(vehicle: v); }
             else { _quickStatus(v, a); }
           },
           itemBuilder: (_) => [
             if (status != 'available') const PopupMenuItem(value: 'available', child: Text('Marquer disponible')),
             if (status != 'maintenance') const PopupMenuItem(value: 'maintenance', child: Text('Mettre en maintenance')),
             if (status != 'unavailable') const PopupMenuItem(value: 'unavailable', child: Text('Marquer indisponible')),
+            const PopupMenuItem(value: 'block-period', child: Text('Bloquer une période')),
             const PopupMenuItem(value: 'edit', child: Text('Modifier')),
             const PopupMenuItem(value: 'delete', child: Text('Supprimer')),
           ],
