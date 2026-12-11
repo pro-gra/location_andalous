@@ -594,9 +594,18 @@ exports.getAdminAnalytics = onCall(async (request) => {
 exports.listAdminVehicles = onCall(async (request) => {
   await requireAdmin(request);
   const snap = await db.collection("vehicles").orderBy("registrationNumber").get();
-  return {
-    vehicles: snap.docs.map((doc) => serializeCallable({ id: doc.id, ...doc.data() })),
-  };
+  const vehicles = await Promise.all(snap.docs.map(async (doc) => {
+    const data = doc.data();
+    const seed = INITIAL_VEHICLES.find(([plate]) => plate === data.registrationNumber);
+    const color = data.color || seed?.[2] || null;
+    // Backfill colour metadata on existing vehicles without changing their
+    // availability, maintenance, mileage, or booking state.
+    if (!data.color && color) {
+      await doc.ref.set({ color, updatedAt: Timestamp.now() }, { merge: true });
+    }
+    return serializeCallable({ id: doc.id, ...data, color });
+  }));
+  return { vehicles };
 });
 
 exports.updateBookingStatus = onCall(async (request) => {
