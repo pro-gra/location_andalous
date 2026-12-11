@@ -259,6 +259,12 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     if (status == 'unavailable') return 'Indisponible';
     final now = DateTime.now();
     final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    for (final block in _availabilityBlocks) {
+      if (block['status'] == 'cancelled' || block['vehicleId']?.toString() != vehicle['id']?.toString()) continue;
+      final start = block['startDate']?.toString() ?? '';
+      final end = block['endDate']?.toString() ?? '';
+      if (start.isNotEmpty && end.isNotEmpty && start.compareTo(today) <= 0 && end.compareTo(today) > 0) return 'Indisponible';
+    }
     var reserved = false;
     for (final b in _bookings) {
       if (b['vehicleId']?.toString() != vehicle['id']?.toString()) continue;
@@ -449,7 +455,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         const Text('Photos, prix et fiches des modèles, puis les véhicules physiques de l’agence. Tout ce que vous changez ici apparaît sur le site.',
             style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
         const SizedBox(height: 18),
-        if (_vehicles.isEmpty && _models.isEmpty)
+        if (_vehicles.isEmpty || _models.isEmpty)
           _card(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Ajoutez automatiquement les modèles et véhicules de départ. Vous pourrez ensuite tout modifier.',
@@ -592,8 +598,9 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
 
   Widget _vehiclesPanel() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text('VÉHICULES DE L’AGENCE · ${_vehicles.length}', style: const TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900))),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('VÉHICULES DE L’AGENCE · ${_vehicles.length}', style: const TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 9),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: () => _blockAvailability(), icon: const Icon(Icons.event_busy_outlined, size: 17), label: const Text('Bloquer une période')),
           FilledButton.icon(onPressed: () => _editVehicle(), icon: const Icon(Icons.add, size: 18), label: const Text('Ajouter un véhicule')),
