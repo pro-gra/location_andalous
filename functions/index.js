@@ -755,7 +755,7 @@ exports.updateBookingStatus = onCall(async (request) => {
 
     transaction.update(bookingRef, {
       status: nextStatus,
-      // Keep the automatically or manually assigned car for the full rental.
+      // Keep the automatically assigned physical car for the full rental.
       vehicleId: nextStatus === "confirmed" ? assignedVehicleId : (booking.vehicleId ?? null),
       vehicleRegistration: nextStatus === "confirmed"
         ? assignedVehicle
