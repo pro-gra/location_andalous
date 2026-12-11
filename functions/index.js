@@ -555,6 +555,42 @@ exports.listAdminFinance = onCall(async (request) => {
   };
 });
 
+exports.getAdminAnalytics = onCall(async (request) => {
+  await requireAdmin(request);
+  const [bookingsSnap, vehiclesSnap, paymentsSnap, expensesSnap] = await Promise.all([
+    db.collection("bookings").get(),
+    db.collection("vehicles").get(),
+    db.collection("payments").get(),
+    db.collection("expenses").get(),
+  ]);
+  const bookings = bookingsSnap.docs.map((doc) => doc.data());
+  const vehicles = vehiclesSnap.docs.map((doc) => doc.data());
+  const payments = paymentsSnap.docs.map((doc) => doc.data());
+  const expenses = expensesSnap.docs.map((doc) => doc.data());
+  const sum = (items) => items.reduce((total, item) => total + (Number(item.amountMad) || 0), 0);
+  return {
+    bookingCount: bookings.length,
+    pendingCount: bookings.filter((b) => b.status === "pending_review").length,
+    confirmedCount: bookings.filter((b) => b.status === "confirmed").length,
+    activeCount: bookings.filter((b) => b.status === "active").length,
+    completedCount: bookings.filter((b) => b.status === "completed").length,
+    cancelledCount: bookings.filter((b) => ["cancelled", "rejected"].includes(b.status)).length,
+    airportDeliveryCount: bookings.filter((b) => b.deliveryLocation === "Aéroport Mohammed V").length,
+    airportReturnCount: bookings.filter((b) => b.returnLocation === "Aéroport Mohammed V").length,
+    otherLocationCount: bookings.filter((b) =>
+      (b.deliveryLocation && !["Mohammedia", "Aéroport Mohammed V"].includes(b.deliveryLocation)) ||
+      (b.returnLocation && !["Mohammedia", "Aéroport Mohammed V"].includes(b.returnLocation))
+    ).length,
+    vehicleCount: vehicles.length,
+    availableVehicleCount: vehicles.filter((v) => v.status === "available").length,
+    maintenanceVehicleCount: vehicles.filter((v) => v.status === "maintenance").length,
+    revenueMad: sum(payments),
+    paymentCount: payments.length,
+    expensesMad: sum(expenses),
+    expenseCount: expenses.length,
+  };
+});
+
 exports.listAdminVehicles = onCall(async (request) => {
   await requireAdmin(request);
   const snap = await db.collection("vehicles").orderBy("registrationNumber").get();
