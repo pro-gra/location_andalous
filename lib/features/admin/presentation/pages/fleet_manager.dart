@@ -297,6 +297,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
       for (final m in _models) m['id'].toString(),
     }.toList();
     var modelId = vehicle?['modelId']?.toString() ?? modelIds.first;
+    var color = vehicle?['color']?.toString() == 'Grey' ? 'Grey' : 'Black';
     var status = ['available', 'maintenance', 'unavailable'].contains(vehicle?['status']) ? vehicle!['status'].toString() : 'available';
     final formKey = GlobalKey<FormState>();
 
@@ -329,6 +330,16 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
                   TextFormField(controller: km, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Kilométrage')),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
+                    initialValue: color,
+                    decoration: const InputDecoration(labelText: 'Couleur'),
+                    items: const [
+                      DropdownMenuItem(value: 'Black', child: Text('Noir')),
+                      DropdownMenuItem(value: 'Grey', child: Text('Gris')),
+                    ],
+                    onChanged: (v) => setLocal(() => color = v ?? color),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
                     initialValue: status,
                     decoration: const InputDecoration(labelText: 'État'),
                     items: const [
@@ -358,6 +369,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         'registrationNumber': plate.text.trim(),
         'modelId': modelId,
         'status': status,
+        'color': color,
         'currentMileage': int.tryParse(km.text.trim()),
       });
     }, ok: editing ? 'Véhicule mis à jour.' : 'Véhicule ajouté.');
@@ -369,6 +381,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         'registrationNumber': vehicle['registrationNumber'],
         'modelId': vehicle['modelId'],
         'status': status,
+        'color': vehicle['color'],
         'currentMileage': vehicle['currentMileage'],
       });
     }, ok: 'État du véhicule mis à jour.');
@@ -643,7 +656,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_modelName(v['modelId'].toString()), style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w900)),
-            Text('${v['registrationNumber']} · ${v['currentMileage'] ?? '—'} km', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+            Text('${v['registrationNumber']} · ${v['color'] == 'Grey' ? 'Gris' : 'Noir'} · ${v['currentMileage'] ?? '—'} km', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
           ]),
         ),
         Container(
