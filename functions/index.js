@@ -17,11 +17,11 @@ const PUBLIC_MODELS = [
   { id: "mg-zs", name: "MG ZS", seats: 5, bodyType: "SUV compact" },
 ];
 const INITIAL_VEHICLES = [
-  ["65703-A-14", "dacia-logan"], ["67205-A-14", "dacia-logan"],
-  ["65704-A-14", "dacia-sandero"], ["65705-A-14", "dacia-sandero"],
-  ["65709-A-14", "peugeot-208"], ["65710-A-14", "peugeot-208"],
-  ["72987-A-14", "mg-zs"], ["78248-A-14", "renault-clio-5"],
-  ["78448-A-14", "renault-clio-5"],
+  ["65703-A-14", "dacia-logan", "Black"], ["67205-A-14", "dacia-logan", "Grey"],
+  ["65704-A-14", "dacia-sandero", "Black"], ["65705-A-14", "dacia-sandero", "Grey"],
+  ["65709-A-14", "peugeot-208", "Black"], ["65710-A-14", "peugeot-208", "Grey"],
+  ["72987-A-14", "mg-zs", "Black"], ["78248-A-14", "renault-clio-5", "Black"],
+  ["78448-A-14", "renault-clio-5", "Grey"],
 ];
 
 function fail(code, message) {
@@ -161,7 +161,7 @@ exports.initializeAgencyData = onCall(async (request) => {
     }
   }
 
-  for (const [registrationNumber, modelId] of INITIAL_VEHICLES) {
+  for (const [registrationNumber, modelId, color] of INITIAL_VEHICLES) {
     const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
     const ref = db.collection("vehicles").doc(id);
     const existing = await ref.get();
@@ -169,15 +169,16 @@ exports.initializeAgencyData = onCall(async (request) => {
       batch.set(ref, {
         registrationNumber,
         modelId,
+        color,
         status: "available",
         currentMileage: null,
         createdAt: now,
         updatedAt: now,
       });
-    } else if (existing.data().status == null) {
+    } else if (existing.data().status == null || existing.data().color == null) {
       // Complete partially-created fleet records without overriding an
       // intentional maintenance or unavailable status.
-      batch.set(ref, { status: "available", updatedAt: now }, { merge: true });
+      batch.set(ref, { ...(existing.data().status == null ? { status: "available" } : {}), ...(existing.data().color == null ? { color } : {}), updatedAt: now }, { merge: true });
     }
   }
 
@@ -192,11 +193,16 @@ exports.submitBookingRequest = onCall(async (request) => {
   const phone = normalizePhone(data.phone);
   const notes = cleanText(data.notes, 1000);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
+  const returnLocation = cleanText(data.returnLocation, 100);
+  const deliveryAddress = cleanText(data.deliveryAddress, 240);
+  const returnAddress = cleanText(data.returnAddress, 240);
 
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
   if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
-  if (!deliveryLocation) fail("invalid-argument", "Lieu de livraison requis.");
+  if (!deliveryLocation || !returnLocation) fail("invalid-argument", "Les lieux de livraison et de retour sont requis.");
+  if (deliveryLocation === "Autre" && !deliveryAddress) fail("invalid-argument", "Précisez l’adresse de livraison.");
+  if (returnLocation === "Autre" && !returnAddress) fail("invalid-argument", "Précisez l’adresse de retour.");
 
   const start = parseDate(data.startDate, "départ");
   const end = parseDate(data.endDate, "retour");
@@ -261,9 +267,17 @@ exports.submitBookingRequest = onCall(async (request) => {
       phoneLookup: phone,
       notes,
       deliveryLocation,
-      deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
+      returnLocation,
+      deliveryAddress: deliveryAddress || null,
+      returnAddress: returnAddress || null,
+      deliveryType: deliveryLocation === "Mohammedia"
         ? "local_free"
         : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
+      returnType: returnLocation === "Mohammedia"
+        ? "local_free"
+        : returnLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
+      deliveryFeeStatus: deliveryLocation === "Mohammedia" ? "free" : "quote_required",
+      returnFeeStatus: returnLocation === "Mohammedia" ? "free" : "quote_required",
       startDate: Timestamp.fromDate(start),
       endDate: Timestamp.fromDate(end),
       rentalDays: days,
@@ -311,6 +325,9 @@ exports.lookupBooking = onCall(async (request) => {
     estimatedTotalMad: b.estimatedTotalMad,
     currency: b.currency,
     deliveryLocation: b.deliveryLocation,
+    returnLocation: b.returnLocation ?? b.deliveryLocation,
+    deliveryAddress: b.deliveryAddress ?? null,
+    returnAddress: b.returnAddress ?? null,
   };
 });
 
