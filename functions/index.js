@@ -350,17 +350,28 @@ exports.createAvailabilityBlock = onCall(async (request) => {
 
   const created = [];
   await db.runTransaction(async (transaction) => {
-    const vehiclesSnap = allVehicles
-      ? await transaction.get(db.collection("vehicles").where("status", "==", "available"))
-      : await transaction.get(db.collection("vehicles").where("__name__", "==", vehicleId));
-    if (vehiclesSnap.empty) fail("not-found", "Aucun véhicule disponible trouvé pour cette action.");
-    for (const vehicleDoc of vehiclesSnap.docs) {
+    const vehicleDocs = [];
+    if (allVehicles) {
+      const vehiclesSnap = await transaction.get(db.collection("vehicles").where("status", "==", "available"));
+      vehicleDocs.push(...vehiclesSnap.docs);
+    } else {
+      const vehicleSnap = await transaction.get(db.collection("vehicles").doc(vehicleId));
+      if (vehicleSnap.exists) vehicleDocs.push(vehicleSnap);
+    }
+    if (vehicleDocs.length === 0) fail("not-found", "Aucun véhicule disponible trouvé pour cette action.");
+
+    // Complete all reads before writing anything in the transaction.
+    for (const vehicleDoc of vehicleDocs) {
       const vehicle = vehicleDoc.data();
       if (vehicle.status !== "available") continue;
       const conflict = await findConflicts(transaction, vehicleDoc.id, start, end);
       if (conflict) {
         fail("already-exists", `${vehicle.registrationNumber}: la période chevauche une réservation, une maintenance ou une indisponibilité déjà planifiée.`);
       }
+    }
+    for (const vehicleDoc of vehicleDocs) {
+      const vehicle = vehicleDoc.data();
+      if (vehicle.status !== "available") continue;
       const ref = db.collection("availabilityBlocks").doc();
       transaction.create(ref, {
         vehicleId: vehicleDoc.id,
