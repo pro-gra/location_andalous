@@ -36,13 +36,7 @@ class _WebsiteContentSectionState extends State<WebsiteContentSection>{
         'showServices':_services,
         'showDelivery':_delivery,'showFaq':_faq,'showTrust':_trust,'updatedAt':FieldValue.serverTimestamp(),
       },SetOptions(merge:true));
-      if (mounted) {
-        setState(() {
-          if (_pendingHeroUrl != null) _heroUrl = _pendingHeroUrl!;
-          _pendingHeroUrl = null;
-        });
-        _toast('Modifications enregistrées et publiées.');
-      }
+      if (mounted) _toast('Modifications enregistrées et publiées.');
     }catch(e){if(mounted)_toast('Enregistrement impossible : $e',true);}
     if(mounted)setState(()=>_saving=false);
   }
