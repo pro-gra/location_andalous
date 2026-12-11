@@ -201,9 +201,6 @@ exports.submitBookingRequest = onCall(async (request) => {
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
   if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
   if (!deliveryLocation || !returnLocation) fail("invalid-argument", "Les lieux de livraison et de retour sont requis.");
-  const allowedLocations = ["Mohammedia", "Aéroport Mohammed V", "Autre"];
-  if (!allowedLocations.includes(deliveryLocation) && !deliveryAddress) fail("invalid-argument", "Précisez l’adresse de livraison hors Mohammedia.");
-  if (!allowedLocations.includes(returnLocation) && !returnAddress) fail("invalid-argument", "Précisez l’adresse de retour hors Mohammedia.");
   if (deliveryLocation === "Autre" && !deliveryAddress) fail("invalid-argument", "Précisez l’adresse de livraison.");
   if (returnLocation === "Autre" && !returnAddress) fail("invalid-argument", "Précisez l’adresse de retour.");
 
