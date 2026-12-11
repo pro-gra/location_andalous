@@ -797,7 +797,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(vehicle['modelId'].toString(), style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w900)),
-            Text('${vehicle['registrationNumber']} · ${vehicle['currentMileage'] ?? 'Km non renseigné'} km', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+            Text('${vehicle['registrationNumber']} · ${vehicle['color'] == 'Grey' ? 'Gris' : 'Noir'} · ${vehicle['currentMileage'] ?? 'Km non renseigné'} km', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
           ])),
           Text(labels[status] ?? status, style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
         ],
