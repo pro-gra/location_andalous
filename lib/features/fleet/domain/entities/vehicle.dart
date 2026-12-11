@@ -13,10 +13,12 @@ class Vehicle {
     required this.modelId,
     this.status = VehicleStatus.unknown,
     this.currentMileage,
+    this.color,
   });
 
   final String registrationNumber;
   final String modelId;
   final VehicleStatus status;
   final int? currentMileage;
+  final String? color;
 }
