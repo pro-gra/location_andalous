@@ -831,7 +831,8 @@ class _HomePageState extends State<HomePage> {
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
-                        imageUrl: model.imageUrls.isNotEmpty ? model.imageUrls.first : null,
+                        // Keep the Logan's original transparent product cut-out, like the other fleet cards.
+                        imageUrl: model.id == 'dacia-logan' || model.imageUrls.isEmpty ? null : model.imageUrls.first,
                         fuel: model.fuel ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
