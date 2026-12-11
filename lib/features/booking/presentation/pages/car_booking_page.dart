@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../fleet/data/fleet_images.dart';
+import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
 
@@ -62,9 +64,25 @@ class _CarBookingPageState extends State<CarBookingPage> {
     return DateTime.utc(n.year, n.month, n.day);
   }
 
+  /// Photos published from the admin (empty until the agency uploads some).
+  List<String> _uploaded = const [];
+
+  Future<void> _loadUploadedPhotos() async {
+    try {
+      final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
+      final urls = doc.data()?['imageUrls'];
+      if (urls is List && mounted) {
+        setState(() => _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList());
+      }
+    } catch (_) {
+      // Not published yet or offline: the bundled photos are used.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadUploadedPhotos();
     // Never let a stale link push the calendar before today.
     if (_focused.isBefore(_firstDay)) _focused = _firstDay;
   }
@@ -109,8 +127,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
       );
     }
 
-    final variants = FleetImages.variantsFor(model.id);
-    final variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
+    // Photos published by the agency win; otherwise the bundled colour photos.
+    final List<_Shot> variants = _uploaded.isNotEmpty
+        ? [for (var i = 0; i < _uploaded.length; i++) _Shot('Photo ${i + 1}', url: _uploaded[i])]
+        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset)];
+    final _Shot? variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -197,12 +218,12 @@ class _CarBookingPageState extends State<CarBookingPage> {
 
   // ---------------------------------------------------------------- photos
 
-  Widget _media(CarModel model, List<CarVariant> variants, CarVariant? variant) {
+  Widget _media(CarModel model, List<_Shot> variants, _Shot? variant) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AspectRatio(
-          aspectRatio: 4 / 3,
+          aspectRatio: 16 / 10,
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
@@ -220,16 +241,13 @@ class _CarBookingPageState extends State<CarBookingPage> {
                 if (variant != null)
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
-                    child: Image.asset(
-                      variant.asset,
-                      key: ValueKey(variant.asset),
-                      fit: BoxFit.cover,
-                      // The car sits in the lower half of the square studio
-                      // canvas, so crop towards the bottom.
-                      alignment: const Alignment(0, 0.62),
-                      filterQuality: FilterQuality.medium,
-                      errorBuilder: (_, __, ___) => const Center(
-                        child: Icon(Icons.directions_car, size: 120, color: AppColors.green),
+                    child: SizedBox.expand(
+                      key: ValueKey('${variant.url}${variant.asset}'),
+                      child: CarPhoto(
+                        imageUrl: variant.url,
+                        assetPath: variant.asset,
+                        padding: const EdgeInsets.fromLTRB(20, 36, 20, 12),
+                        iconSize: 120,
                       ),
                     ),
                   )
@@ -244,7 +262,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Text('COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+              Text(_uploaded.isNotEmpty ? 'PHOTOS' : 'COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
               const SizedBox(width: 14),
               for (var i = 0; i < variants.length; i++)
                 Padding(
@@ -252,6 +270,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
                   child: _VariantChip(
                     label: variants[i].label,
                     asset: variants[i].asset,
+                    url: variants[i].url,
                     selected: i == _variantIndex,
                     onTap: () => setState(() => _variantIndex = i),
                   ),
@@ -611,9 +630,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
 }
 
 class _VariantChip extends StatelessWidget {
-  const _VariantChip({required this.label, required this.asset, required this.selected, required this.onTap});
+  const _VariantChip({required this.label, this.asset, this.url, required this.selected, required this.onTap});
   final String label;
-  final String asset;
+  final String? asset;
+  final String? url;
   final bool selected;
   final VoidCallback onTap;
 
@@ -637,12 +657,7 @@ class _VariantChip extends StatelessWidget {
                 height: 40,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(color: AppColors.stone),
-                  child: Image.asset(
-                    asset,
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0, 0.62),
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
+                  child: CarPhoto(imageUrl: url, assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
                 ),
               ),
             ),
@@ -668,4 +683,13 @@ class _Pill extends StatelessWidget {
           Text(label, style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
         ]),
       );
+}
+
+
+/// One picture of the car: an uploaded [url] or a bundled [asset].
+class _Shot {
+  const _Shot(this.label, {this.url, this.asset});
+  final String label;
+  final String? url;
+  final String? asset;
 }

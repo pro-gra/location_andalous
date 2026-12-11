@@ -18,7 +18,9 @@ service cloud.firestore {
     }
 
     match /carModels/{modelId} {
-      allow read: if resource.data.isPublished == true;
+      // Catalogue data only (names, prices, photos). Readable by everyone so the
+      // site can hide a model whose isPublished is false.
+      allow read: if true;
       allow create, update, delete: if isAdmin();
     }
 

@@ -100,14 +100,17 @@ exports.initializeAgencyData = onCall(async (request) => {
   for (const model of PUBLIC_MODELS) {
     const ref = db.collection("carModels").doc(model.id);
     const existing = await ref.get();
-    if (!existing.exists) {
-      batch.set(ref, {
-        ...model,
-        dailyRateMad: 200,
-        isPublished: true,
-        createdAt: now,
-        updatedAt: now,
-      });
+    // Fill only the fields that are missing, so a document that already holds
+    // photos (or a price the agency set) is completed, never overwritten.
+    const current = existing.exists ? existing.data() : {};
+    const patch = {};
+    for (const [key, value] of Object.entries({ ...model, dailyRateMad: 200, isPublished: true })) {
+      if (current[key] === undefined) patch[key] = value;
+    }
+    if (!existing.exists) patch.createdAt = now;
+    if (Object.keys(patch).length > 0) {
+      patch.updatedAt = now;
+      batch.set(ref, patch, { merge: true });
     }
   }
 
@@ -243,8 +246,20 @@ exports.listAdminBookings = onCall(async (request) => {
 
 exports.listAdminModels = onCall(async (request) => {
   await requireAdmin(request);
-  const snap = await db.collection("carModels").orderBy("name").get();
-  return { models: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) };
+  const snap = await db.collection("carModels").get();
+  const models = snap.docs.map((doc) => {
+    const data = doc.data();
+    const known = PUBLIC_MODELS.find((m) => m.id === doc.id);
+    return {
+      ...data,
+      id: doc.id,
+      name: data.name || known?.name || doc.id,
+      updatedAt: data.updatedAt?.toDate?.().toISOString?.() ?? null,
+      createdAt: data.createdAt?.toDate?.().toISOString?.() ?? null,
+    };
+  });
+  models.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  return { models };
 });
 
 exports.listAdminMaintenance = onCall(async (request) => {
@@ -430,7 +445,10 @@ exports.upsertVehicle = onCall(async (request) => {
   const modelId = cleanText(request.data?.modelId, 60);
   const status = cleanText(request.data?.status, 24);
   const mileage = request.data?.currentMileage;
-  if (!registrationNumber || !PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Véhicule ou modèle invalide.");
+  if (!registrationNumber) fail("invalid-argument", "Indiquez l'immatriculation du véhicule.");
+  if (!PUBLIC_MODELS.some((m) => m.id === modelId) && !(await db.collection("carModels").doc(modelId).get()).exists) {
+    fail("invalid-argument", "Modèle inconnu.");
+  }
   if (!["available", "maintenance", "unavailable"].includes(status)) fail("invalid-argument", "Statut véhicule invalide.");
   if (mileage != null && (!Number.isInteger(mileage) || mileage < 0)) fail("invalid-argument", "Kilométrage invalide.");
   const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
@@ -439,6 +457,57 @@ exports.upsertVehicle = onCall(async (request) => {
     updatedAt: Timestamp.now(),
   }, { merge: true });
   return { success: true, vehicleId: id };
+});
+
+exports.deleteVehicle = onCall(async (request) => {
+  await requireAdmin(request);
+  const vehicleId = cleanText(request.data?.vehicleId, 128);
+  if (!vehicleId) fail("invalid-argument", "Véhicule invalide.");
+  const ref = db.collection("vehicles").doc(vehicleId);
+  if (!(await ref.get()).exists) fail("not-found", "Véhicule introuvable.");
+  const inUse = await db.collection("bookings")
+    .where("vehicleId", "==", vehicleId)
+    .where("status", "in", ["confirmed", "active"])
+    .limit(1)
+    .get();
+  if (!inUse.empty) {
+    fail("failed-precondition", "Ce véhicule a une réservation confirmée ou en cours. Terminez ou annulez-la d'abord.");
+  }
+  await ref.delete();
+  return { success: true, vehicleId };
+});
+
+exports.updateModelDetails = onCall(async (request) => {
+  await requireAdmin(request);
+  const data = request.data || {};
+  const modelId = cleanText(data.modelId, 60);
+  if (!modelId) fail("invalid-argument", "Modèle invalide.");
+  const patch = {};
+  if (data.dailyRateMad !== undefined) {
+    const rate = Number(data.dailyRateMad);
+    if (!Number.isFinite(rate) || rate < 200 || rate > 20000) {
+      fail("invalid-argument", "Le tarif doit être compris entre 200 et 20 000 MAD par jour.");
+    }
+    patch.dailyRateMad = rate;
+  }
+  if (typeof data.isPublished === "boolean") patch.isPublished = data.isPublished;
+  if (data.fuel !== undefined) patch.fuel = cleanText(data.fuel, 40);
+  if (data.transmission !== undefined) patch.transmission = cleanText(data.transmission, 40);
+  if (data.description !== undefined) patch.description = cleanText(data.description, 600);
+  if (data.seats !== undefined) {
+    const seats = Number(data.seats);
+    if (!Number.isInteger(seats) || seats < 1 || seats > 9) fail("invalid-argument", "Nombre de places invalide.");
+    patch.seats = seats;
+  }
+  const known = PUBLIC_MODELS.find((m) => m.id === modelId);
+  const ref = db.collection("carModels").doc(modelId);
+  const snap = await ref.get();
+  if (!snap.exists && !known) fail("not-found", "Modèle introuvable.");
+  // A model that was never initialised still gets its basic identity.
+  if (!snap.exists || snap.data().name === undefined) Object.assign(patch, { name: known?.name ?? modelId, bodyType: known?.bodyType ?? null });
+  patch.updatedAt = Timestamp.now();
+  await ref.set(patch, { merge: true });
+  return { success: true, modelId };
 });
 
 exports.updateModelPricing = onCall(async (request) => {

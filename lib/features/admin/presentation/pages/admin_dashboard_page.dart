@@ -1,9 +1,10 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'admin_error_box.dart';
+import 'fleet_manager.dart';
 import 'website_content_section.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../fleet/data/initial_fleet.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   const AdminDashboardPage({super.key});
@@ -121,10 +122,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             return const Padding(padding: EdgeInsets.all(50), child: Center(child: CircularProgressIndicator()));
           }
           if (snapshot.hasError) {
-            return _panel('CONNEXION AUX RÉSERVATIONS', Text(
-              'Impossible de charger les réservations. Vérifiez le déploiement des fonctions Firebase et les droits administrateur. ${snapshot.error}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6),
-            ));
+            return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}), title: 'Réservations indisponibles');
           }
           final bookings = snapshot.data!['bookings'] as List<Map<String, dynamic>>;
           final vehicles = snapshot.data!['vehicles'] as List<Map<String, dynamic>>;
@@ -310,7 +308,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         future: _loadReservations(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('PLANNING', const Text('Impossible de charger le planning.', style: TextStyle(color: AppColors.muted)));
+          if (snapshot.hasError) return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}));
           final bookings = (snapshot.data!['bookings'] as List<Map<String, dynamic>>)
               .where((b) => b['status'] == 'confirmed' || b['status'] == 'active')
               .toList()
@@ -348,7 +346,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         future: _loadReservations(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('FICHIER CLIENTS', const Text('Impossible de charger les clients.', style: TextStyle(color: AppColors.muted)));
+          if (snapshot.hasError) return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}));
           final bookings = snapshot.data!['bookings'] as List<Map<String, dynamic>>;
           final unique = <String, Map<String, dynamic>>{};
           for (final b in bookings) {
@@ -382,7 +380,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminMaintenance').call(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('MAINTENANCE', const Text('Impossible de charger les immobilisations.', style: TextStyle(color: AppColors.muted)));
+          if (snapshot.hasError) return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}));
           final records = List<Map<String, dynamic>>.from((snapshot.data.data as Map)['records'].map((e) => Map<String, dynamic>.from(e as Map)));
           if (records.isEmpty) return _panel('AUCUNE MAINTENANCE', const Text('Aucune immobilisation planifiée.', style: TextStyle(color: AppColors.muted)));
           return _panel('HISTORIQUE DES IMMOBILISATIONS', Column(children: [
@@ -471,7 +469,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminFinance').call(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('JOURNAL FINANCIER', const Text('Impossible de charger les opérations.', style: TextStyle(color: AppColors.muted)));
+          if (snapshot.hasError) return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}));
           final data = snapshot.data.data as Map;
           final payments = List<Map<String, dynamic>>.from(data['payments'].map((e) => Map<String, dynamic>.from(e as Map)));
           final expenses = List<Map<String, dynamic>>.from(data['expenses'].map((e) => Map<String, dynamic>.from(e as Map)));
@@ -582,7 +580,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminModels').call(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('TARIFS', const Text('Impossible de charger les tarifs. Initialisez les données de l’agence si nécessaire.', style: TextStyle(color: AppColors.muted)));
+          if (snapshot.hasError) return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}));
           final models = List<Map<String, dynamic>>.from((snapshot.data.data as Map)['models'].map((e) => Map<String, dynamic>.from(e as Map)));
           return _panel('TARIFS JOURNALIERS', Column(children: [
             for (final model in models)
@@ -705,112 +703,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     },
   );
 
-  Future<void> _initializeAgency() async {
-    try {
-      await FirebaseFunctions.instanceFor(region: 'europe-west1')
-          .httpsCallable('initializeAgencyData')
-          .call();
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Les cinq modèles et les neuf véhicules ont été initialisés.')));
-      }
-    } on FirebaseFunctionsException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Initialisation impossible.')));
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Une erreur est survenue pendant l’initialisation.')));
-    }
-  }
-
   Widget _pageIntro(String title, String subtitle) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.6)), const SizedBox(height: 7), Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6))]);
   Widget _metric(String title, String value, String note, IconData icon) => Container(padding: const EdgeInsets.all(17), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Row(children: [Expanded(child: Text(title, style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700))), Icon(icon, color: AppColors.green, size: 19)]), Text(value, style: const TextStyle(color: AppColors.ink, fontSize: 27, fontWeight: FontWeight.w900)), Text(note, style: const TextStyle(color: AppColors.muted, fontSize: 10))]));
-  Widget _fleetSection() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _pageIntro('Parc automobile', 'Gérez les neuf véhicules physiques, leurs immatriculations, leur kilométrage et leur état opérationnel.'),
-      const SizedBox(height: 20),
-      FutureBuilder<Map<String, dynamic>>(
-        future: _loadReservations(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return _panel('PARC AUTOMOBILE', const Text('Impossible de charger les véhicules. Vérifiez la connexion au service de gestion.', style: TextStyle(color: AppColors.muted)));
-          final vehicles = snapshot.data!['vehicles'] as List<Map<String, dynamic>>;
-          if (vehicles.isEmpty) {
-            return _panel('PRÉPARER VOTRE PARC AUTOMOBILE', Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Ajoutez automatiquement les 5 modèles et les 9 véhicules de départ. Vous pourrez ensuite modifier les immatriculations et les disponibilités.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
-                const SizedBox(height: 14),
-                FilledButton.icon(onPressed: _initializeAgency, icon: const Icon(Icons.directions_car_outlined), label: const Text('Ajouter les véhicules de l’agence')),
-              ],
-            ));
-          }
-          return _panel('VÉHICULES DE L’AGENCE · ${vehicles.length}', Column(
-            children: [
-              for (final vehicle in vehicles) _vehicleDocumentLine(vehicle),
-            ],
-          ));
-        },
-      ),
-      const SizedBox(height: 14),
-      const Text('Les réservations confirmées et les périodes de maintenance sont vérifiées côté serveur avant toute attribution.', style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.6)),
-    ],
-  );
-
-  Widget _vehicleDocumentLine(Map<String, dynamic> vehicle) {
-    final matchingModels = initialCarModels.where((m) => m.id == vehicle['modelId']).toList();
-    final model = matchingModels.isEmpty ? null : matchingModels.first;
-    final status = vehicle['status']?.toString() ?? 'available';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Container(width: 40, height: 40, decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.directions_car_outlined, color: AppColors.green)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(model?.name ?? vehicle['modelId'].toString(), style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w900)),
-            Text('${vehicle['registrationNumber']} · ${vehicle['currentMileage'] ?? 'Km non renseigné'} km', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
-          ])),
-          SizedBox(
-            width: 145,
-            child: DropdownButtonFormField<String>(
-              initialValue: ['available', 'maintenance', 'unavailable'].contains(status) ? status : 'available',
-              isDense: true,
-              decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 9, vertical: 7)),
-              items: const [
-                DropdownMenuItem(value: 'available', child: Text('Disponible')),
-                DropdownMenuItem(value: 'maintenance', child: Text('Maintenance')),
-                DropdownMenuItem(value: 'unavailable', child: Text('Indisponible')),
-              ],
-              onChanged: (value) {
-                if (value != null && value != status) _updateVehicleStatus(vehicle, value);
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _updateVehicleStatus(Map<String, dynamic> vehicle, String status) async {
-    try {
-      await FirebaseFunctions.instanceFor(region: 'europe-west1')
-          .httpsCallable('upsertVehicle')
-          .call({
-            'registrationNumber': vehicle['registrationNumber'],
-            'modelId': vehicle['modelId'],
-            'status': status,
-            'currentMileage': vehicle['currentMileage'],
-          });
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('État du véhicule mis à jour.')));
-      }
-    } on FirebaseFunctionsException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Mise à jour impossible.')));
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Une erreur est survenue.')));
-    }
-  }
+  Widget _fleetSection() => const FleetManagerSection();
 
   Widget _panel(String title, Widget child) => Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)), const SizedBox(height: 12), child]));
 

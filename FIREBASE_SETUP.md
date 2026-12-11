@@ -65,3 +65,13 @@ The admin workspace includes protected sign-in, reservation review and vehicle a
 ## 7. Before launch
 
 Configure and verify real model prices, terms and conditions, agency contact details, domain, Firebase billing/region, backups, monitoring, privacy notice, and production test accounts. Run Flutter analysis/tests and the Firebase Emulator Suite before publishing.
+
+## Déploiement après mise à jour du parc automobile
+
+Le panneau « Voitures » utilise de nouvelles fonctions (`deleteVehicle`, `updateModelDetails`) et la lecture publique de `carModels`. Redéployez :
+
+```
+firebase deploy --only functions,firestore:rules,storage
+```
+
+Votre compte doit avoir un document `admins/<UID>` avec `enabled: true` (Firestore), sinon les photos et les fonctions sont refusées. Si l'envoi de photo échoue, le message affiché dans l'admin indique la cause exacte.

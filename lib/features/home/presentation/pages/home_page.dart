@@ -6,6 +6,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../booking/presentation/pages/car_booking_page.dart';
 import '../../../fleet/data/fleet_images.dart';
+import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
 
@@ -699,39 +700,47 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFleetWithLiveRates(BuildContext context, List<CarModel> fallbackModels) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('carModels')
-          .where('isPublished', isEqualTo: true)
-          .snapshots(),
+      stream: FirebaseFirestore.instance.collection('carModels').snapshots(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return _buildFleet(context, fallbackModels);
+        // Offline, rules not deployed yet, or still loading: show the defaults.
+        if (!snapshot.hasData) return _buildFleet(context, fallbackModels);
+        final records = {for (final doc in snapshot.data!.docs) doc.id: doc.data()};
+        final liveModels = <CarModel>[];
+        for (final model in fallbackModels) {
+          final r = records[model.id];
+          if (r == null) {
+            // Never edited in the admin: keep the default model.
+            liveModels.add(model);
+            continue;
+          }
+          // Only an explicit "hidden" removes a model from the site.
+          if (r['isPublished'] == false) continue;
+          String? text(String key) {
+            final v = r[key];
+            return v is String && v.trim().isNotEmpty ? v.trim() : null;
+          }
+          final rate = r['dailyRateMad'];
+          final seats = r['seats'];
+          final urls = r['imageUrls'];
+          liveModels.add(CarModel(
+            id: model.id,
+            name: text('name') ?? model.name,
+            dailyRateMad: rate is num ? rate.toDouble() : model.dailyRateMad,
+            transmission: text('transmission') ?? model.transmission,
+            fuel: text('fuel') ?? model.fuel,
+            seats: seats is num ? seats.toInt() : model.seats,
+            luggage: model.luggage,
+            doors: model.doors,
+            bootLiters: model.bootLiters,
+            bodyType: model.bodyType,
+            description: text('description') ?? model.description,
+            imageUrls: urls is List
+                ? urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList()
+                : model.imageUrls,
+            isVisible: model.isVisible,
+          ));
         }
-        final records = {
-          for (final doc in snapshot.data!.docs) doc.id: doc.data(),
-        };
-        final liveModels = fallbackModels
-            .where((model) => records.containsKey(model.id))
-            .map((model) {
-              final rate = records[model.id]!['dailyRateMad'];
-              return CarModel(
-                id: model.id,
-                name: model.name,
-                dailyRateMad: rate is num ? rate.toDouble() : model.dailyRateMad,
-                transmission: model.transmission,
-                fuel: model.fuel,
-                seats: model.seats,
-                luggage: model.luggage,
-                doors: model.doors,
-                bootLiters: model.bootLiters,
-                bodyType: model.bodyType,
-                description: model.description,
-                imageUrls: records[model.id]!['imageUrls'] is List ? List<String>.from(records[model.id]!['imageUrls'].whereType<String>()) : model.imageUrls,
-                isVisible: model.isVisible,
-              );
-            })
-            .toList();
-        return _buildFleet(context, liveModels.isEmpty ? fallbackModels : liveModels);
+        return _buildFleet(context, liveModels);
       },
     );
   }
@@ -804,11 +813,7 @@ class _HomePageState extends State<HomePage> {
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
                         seats: model.seats == null ? null : '${model.seats} ${_t('places', 'seats', 'مقاعد')}',
-                        price: (model.dailyRateMad ?? 200) < 200
-                            ? _t('À partir de 200 MAD', 'From 200 MAD', 'ابتداءً من 200 درهم')
-                            : model.dailyRateMad == null
-                                ? _t('À partir de 200 MAD', 'From 200 MAD', 'ابتداءً من 200 درهم')
-                                : '${model.dailyRateMad!.toStringAsFixed(0)} MAD',
+                        price: '${(model.dailyRateMad == null || model.dailyRateMad! < 200 ? 200 : model.dailyRateMad!).toStringAsFixed(0)} MAD',
                         perDay: _t('/ jour', '/ day', '/ يوم'),
                         reserveLabel: _t('Réservez', 'Reserve', 'احجز'),
                         onTap: () => _openCar(model.id),
@@ -954,9 +959,9 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text('CONTACT & AGENCE', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
                       SizedBox(height: 12),
-                      _FooterLine(icon: Icons.location_on_outlined, text: _siteValue('footerAddress', _t('Adresse de l’agence', 'Agency address', 'عنوان الوكالة'))),
+                      _FooterLine(icon: Icons.location_on_outlined, text: _siteValue('footerAddress', 'GH3 IMM6 Magasin 2, Mohammedia, Maroc')),
                       SizedBox(height: 9),
-                      _FooterLine(icon: Icons.phone_outlined, text: _siteValue('footerPhone', _t('Téléphone de contact', 'Contact phone', 'رقم الهاتف'))),
+                      _FooterLine(icon: Icons.phone_outlined, text: _siteValue('footerPhone', '07 03 188 777 · 07 03 188 877')),
                       SizedBox(height: 9),
                       _FooterLine(icon: Icons.access_time, text: _siteValue('footerHours', _t('Horaires d’ouverture', 'Opening hours', 'أوقات العمل'))),
                     ],
@@ -1272,8 +1277,7 @@ class _CarCard extends StatelessWidget {
       child: InkWell(onTap:onTap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFE8E0D3)),boxShadow:const [BoxShadow(color:Color(0x120F2B24),blurRadius:25,offset:Offset(0,10))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFF8F7F3),Color(0xFFECE8DF)]))),
-          Positioned(left:25,right:25,bottom:18,child:Container(height:15,decoration:BoxDecoration(color:const Color(0x160F2B24),borderRadius:BorderRadius.circular(40),boxShadow:const [BoxShadow(color:Color(0x220F2B24),blurRadius:20,spreadRadius:3)]))),
-          Padding(padding:const EdgeInsets.all(18),child:imageUrl!=null && imageUrl!.trim().isNotEmpty ? Image.network(imageUrl!,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>imagePath.isEmpty?const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted):Image.asset(imagePath,fit:BoxFit.contain)) : imagePath.isEmpty?const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted):Image.asset(imagePath,fit:BoxFit.contain,filterQuality:FilterQuality.high,errorBuilder:(_,__,___)=>const Icon(Icons.directions_car_rounded,size:100,color:AppColors.muted))),
+          Positioned.fill(child:CarPhoto(imageUrl:imageUrl,assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6))),
           Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:const Text('SÉLECTION ANDALOUSS',style:TextStyle(color:AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
         ])),
         Expanded(flex:5,child:Padding(padding:EdgeInsets.fromLTRB(compact?15:19,13,compact?15:19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
