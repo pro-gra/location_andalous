@@ -406,7 +406,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         'endDate': fmt(range.end),
         'reason': reason.text.trim(),
       });
-    }, ok: vehicle == null ? 'Période bloquée pour tous les véhicules actuellement disponibles.' : 'Période bloquée pour ce véhicule.');
+    }, ok: vehicle == null ? 'Période appliquée aux véhicules libres sur ces dates. Les véhicules déjà réservés ont été conservés.' : 'Période bloquée pour ce véhicule.');
     reason.dispose();
   }
 
