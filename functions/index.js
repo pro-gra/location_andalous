@@ -112,7 +112,9 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
   });
   const availabilityConflict = availabilityBlocks.docs.some((doc) => {
     const block = doc.data();
-    return block.status !== "cancelled" && block.endDate.toDate() > startDate;
+    return block.status !== "cancelled"
+      && block.startDate.toDate() < endDate
+      && block.endDate.toDate() > startDate;
   });
   return bookingConflict || maintenanceConflict || availabilityConflict;
 }
@@ -392,6 +394,7 @@ exports.createAvailabilityBlock = onCall(async (request) => {
       if (vehicle.status !== "available") continue;
       const conflict = await findConflicts(transaction, vehicleDoc.id, start, end);
       if (conflict) {
+        if (allVehicles) continue;
         fail("already-exists", `${vehicle.registrationNumber}: la période chevauche une réservation, une maintenance ou une indisponibilité déjà planifiée.`);
       }
     }
