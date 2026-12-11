@@ -58,6 +58,35 @@ class _CarBookingPageState extends State<CarBookingPage> {
   String _delivery = 'Mohammedia';
   int _variantIndex = 0;
   bool _isSubmitting = false;
+  // Free units for the chosen dates: null = not checked / unknown.
+  int? _free;
+  bool _checking = false;
+
+  bool get _soldOut => _free != null && _free! < 1;
+
+  Future<void> _checkStock() async {
+    final s = _start;
+    final e = _end;
+    if (s == null || e == null || !e.isAfter(s) || Firebase.apps.isEmpty) {
+      setState(() { _free = null; _checking = false; });
+      return;
+    }
+    setState(() { _checking = true; _free = null; });
+    try {
+      final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getModelAvailability')
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e)});
+      final entry = ((res.data as Map)['availability'] as Map)[widget.modelId];
+      int? free;
+      if (entry is Map && ((entry['total'] as num?)?.toInt() ?? 0) > 0) {
+        free = (entry['free'] as num?)?.toInt();
+      }
+      if (!mounted || s != _start || e != _end) return;
+      setState(() { _free = free; _checking = false; });
+    } catch (_) {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
 
   static DateTime _today() {
     final n = DateTime.now();
@@ -83,6 +112,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   void initState() {
     super.initState();
     _loadUploadedPhotos();
+    if (_start != null && _end != null) _checkStock();
     // Never let a stale link push the calendar before today.
     if (_focused.isBefore(_firstDay)) _focused = _firstDay;
   }
@@ -288,9 +318,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: _soldOut ? const Color(0xFF9F3028) : AppColors.green, shape: BoxShape.circle)),
             const SizedBox(width: 7),
-            const Text('DISPONIBLE', style: TextStyle(color: AppColors.green, fontSize: 9.5, letterSpacing: 1, fontWeight: FontWeight.w900)),
+            Text(_soldOut ? 'INDISPONIBLE' : 'DISPONIBLE', style: TextStyle(color: _soldOut ? const Color(0xFF9F3028) : AppColors.green, fontSize: 9.5, letterSpacing: 1, fontWeight: FontWeight.w900)),
           ],
         ),
       );
@@ -317,15 +347,19 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: _soldOut ? const Color(0xFFFFF5F3) : AppColors.paleGreen, borderRadius: BorderRadius.circular(16)),
             child: Row(children: [
-              const Icon(Icons.event_available_outlined, color: AppColors.green),
+              Icon(_soldOut ? Icons.event_busy_outlined : Icons.event_available_outlined, color: _soldOut ? const Color(0xFF9F3028) : AppColors.green),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  hasDates
-                      ? 'Disponible du ${_date(_start)} au ${_date(_end)}'
-                      : 'Disponible. Choisissez vos dates plus bas pour envoyer votre demande.',
+                  !hasDates
+                      ? 'Choisissez vos dates plus bas pour vérifier la disponibilité.'
+                      : _checking
+                          ? 'Vérification de la disponibilité…'
+                          : _soldOut
+                              ? 'Non disponible du ${_date(_start)} au ${_date(_end)}. Choisissez d’autres dates ou un autre modèle.'
+                              : 'Disponible du ${_date(_start)} au ${_date(_end)}',
                   style: const TextStyle(color: AppColors.forestDeep, fontSize: 13, fontWeight: FontWeight.w700, height: 1.5),
                 ),
               ),
@@ -458,11 +492,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
             rangeStartTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
             rangeEndTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
           ),
-          onRangeSelected: (a, b, f) => setState(() {
+          onRangeSelected: (a, b, f) {
+          setState(() {
             _start = a;
             _end = b;
             _focused = f;
-          }),
+            _free = null;
+          });
+          if (a != null && b != null) _checkStock();
+        },
           onPageChanged: (d) => _focused = d,
         ),
         const SizedBox(height: 12),
@@ -494,11 +532,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
-            onPressed: _isSubmitting ? null : () => _submit(model),
+            onPressed: (_isSubmitting || _checking || _soldOut) ? null : () => _submit(model),
             icon: _isSubmitting
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : const Icon(Icons.send_rounded),
-            label: Text(_isSubmitting ? 'Envoi en cours…' : 'Envoyer ma demande'),
+            label: Text(_isSubmitting ? 'Envoi en cours…' : _soldOut ? 'Indisponible sur ces dates' : 'Envoyer ma demande'),
           ),
         ),
         const SizedBox(height: 8),

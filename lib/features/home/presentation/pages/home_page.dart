@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -28,6 +29,9 @@ class _HomePageState extends State<HomePage> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
+  // Free units per model for the searched dates (absent = unknown).
+  Map<String, int> _stock = {};
+  bool _checkingStock = false;
   String _language = 'FR';
   String _currency = 'MAD';
   bool _calendarExpanded = false;
@@ -47,6 +51,30 @@ class _HomePageState extends State<HomePage> {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
+  Future<void> _loadAvailability() async {
+    final s = _rangeStart;
+    final e = _rangeEnd;
+    if (s == null || e == null) return;
+    setState(() { _checkingStock = true; _stock = {}; });
+    try {
+      final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getModelAvailability')
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e)});
+      final raw = (res.data as Map)['availability'] as Map;
+      final next = <String, int>{};
+      raw.forEach((key, value) {
+        final m = value as Map;
+        final total = (m['total'] as num?)?.toInt() ?? 0;
+        if (total > 0) next[key.toString()] = (m['free'] as num?)?.toInt() ?? 0;
+      });
+      if (!mounted || s != _rangeStart || e != _rangeEnd) return;
+      setState(() { _stock = next; _checkingStock = false; });
+    } catch (_) {
+      // Unknown: the server still refuses a sold-out car when the request is sent.
+      if (mounted) setState(() => _checkingStock = false);
+    }
+  }
+
   void _findCar() {
     if (_rangeStart == null || _rangeEnd == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -61,6 +89,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     setState(() => _hasSearched = true);
+    _loadAvailability();
     // The results are only built on the next frame, so scroll after it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _fleetKey.currentContext;
@@ -768,7 +797,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildFleet(BuildContext context, List<CarModel> models) {
+  Widget _buildFleet(BuildContext context, List<CarModel> allModels) {
+    final models = [...allModels]..sort((a, b) {
+        final fa = (_stock[a.id] ?? 1) > 0 ? 0 : 1;
+        final fb = (_stock[b.id] ?? 1) > 0 ? 0 : 1;
+        return fa.compareTo(fb);
+      });
+    final freeCount = models.where((m) => (_stock[m.id] ?? 1) > 0).length;
     final compact = MediaQuery.sizeOf(context).width < 700;
     final start = _rangeStart;
     final end = _rangeEnd;
@@ -808,7 +843,7 @@ class _HomePageState extends State<HomePage> {
                         Text(period, style: const TextStyle(color: AppColors.brassDeep, fontSize: 12, fontWeight: FontWeight.w800)),
                       ]),
                     ),
-                  Text(_t('${models.length} modèles disponibles. Touchez une voiture pour voir ses détails.', '${models.length} models available. Tap a car to see its details.', '${models.length} طرازات متوفرة. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+                  Text(_checkingStock ? _t('Vérification des disponibilités…', 'Checking availability…', 'جارٍ التحقق من التوفر…') : freeCount == 0 && _stock.isNotEmpty ? _t('Aucune voiture libre sur ces dates. Essayez d’autres dates.', 'No car is free on these dates. Try other dates.', 'لا توجد سيارة متوفرة في هذه التواريخ. جرّب تواريخ أخرى.') : _t('$freeCount modèle${freeCount > 1 ? 's' : ''} disponible${freeCount > 1 ? 's' : ''} sur ces dates. Touchez une voiture pour voir ses détails.', '$freeCount model${freeCount > 1 ? 's' : ''} available on these dates. Tap a car to see its details.', '$freeCount طرازات متوفرة في هذه التواريخ. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
                 ],
               ),
               const SizedBox(height: 32),
@@ -840,6 +875,8 @@ class _HomePageState extends State<HomePage> {
                         price: '${(model.dailyRateMad == null || model.dailyRateMad! < 200 ? 200 : model.dailyRateMad!).toStringAsFixed(0)} MAD',
                         perDay: _t('/ jour', '/ day', '/ يوم'),
                         reserveLabel: _t('Réservez', 'Reserve', 'احجز'),
+                        soldOut: (_stock[model.id] ?? 1) < 1,
+                        soldOutLabel: _t('Indisponible', 'Unavailable', 'غير متوفرة'),
                         onTap: () => _openCar(model.id),
                       );
                     },
@@ -1289,20 +1326,22 @@ class _NavLink extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.imageUrl});
+  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.imageUrl,this.soldOut=false,this.soldOutLabel='Indisponible'});
   final String name,imagePath,fuel,transmission,price,perDay,reserveLabel;
   final String? luggage,seats,imageUrl;
   final VoidCallback onTap;
+  final bool soldOut;
+  final String soldOutLabel;
   @override
   Widget build(BuildContext context) {
     final compact=MediaQuery.sizeOf(context).width<700;
     return TweenAnimationBuilder<double>(tween:Tween(begin:.97,end:1),duration:const Duration(milliseconds:420),curve:Curves.easeOutCubic,builder:(context,v,child)=>Transform.scale(scale:v,child:child),child:Material(
       color:Colors.white,borderRadius:BorderRadius.circular(23),clipBehavior:Clip.antiAlias,
-      child: InkWell(onTap:onTap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFE8E0D3)),boxShadow:const [BoxShadow(color:Color(0x120F2B24),blurRadius:25,offset:Offset(0,10))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      child: InkWell(onTap:soldOut?null:onTap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFE8E0D3)),boxShadow:const [BoxShadow(color:Color(0x120F2B24),blurRadius:25,offset:Offset(0,10))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFF8F7F3),Color(0xFFECE8DF)]))),
-          Positioned.fill(child:CarPhoto(imageUrl:imageUrl,assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6))),
-          Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:const Text('SÉLECTION ANDALOUSS',style:TextStyle(color:AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
+          Positioned.fill(child:Opacity(opacity:soldOut?.45:1,child:CarPhoto(imageUrl:imageUrl,assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6)))),
+          Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:Text(soldOut?soldOutLabel.toUpperCase():'SÉLECTION ANDALOUSS',style:TextStyle(color:soldOut?const Color(0xFF9F3028):AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
         ])),
         Expanded(flex:5,child:Padding(padding:EdgeInsets.fromLTRB(compact?15:19,13,compact?15:19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:AppColors.forestDeep,fontSize:compact?19:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),
@@ -1321,7 +1360,7 @@ class _CarCard extends StatelessWidget {
               Row(crossAxisAlignment:CrossAxisAlignment.baseline,textBaseline:TextBaseline.alphabetic,children:[Flexible(child:Text(price,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:AppColors.forestDeep,fontSize:compact?19:22,fontWeight:FontWeight.w900))),const SizedBox(width:4),Text(perDay,style:const TextStyle(color:AppColors.muted,fontSize:10))]),
             ])),
             const SizedBox(width:8),
-            FilledButton(onPressed:onTap,style:FilledButton.styleFrom(backgroundColor:AppColors.forestDeep,foregroundColor:Colors.white,elevation:0,padding:EdgeInsets.symmetric(horizontal:compact?12:17,vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),textStyle:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),child:Row(mainAxisSize:MainAxisSize.min,children:[Text(reserveLabel),const SizedBox(width:6),const Icon(Icons.arrow_forward_rounded,size:14)])),
+            FilledButton(onPressed:soldOut?null:onTap,style:FilledButton.styleFrom(disabledBackgroundColor:const Color(0xFFD9D4C8),backgroundColor:AppColors.forestDeep,foregroundColor:Colors.white,elevation:0,padding:EdgeInsets.symmetric(horizontal:compact?12:17,vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13)),textStyle:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),child:Row(mainAxisSize:MainAxisSize.min,children:[Text(soldOut?soldOutLabel:reserveLabel),if(!soldOut)...[const SizedBox(width:6),const Icon(Icons.arrow_forward_rounded,size:14)]])),
           ]),
         ]))),
       ]))),

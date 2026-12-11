@@ -136,6 +136,52 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
   return bookingConflict || maintenanceConflict || availabilityConflict;
 }
 
+
+// Counts how many units of a model are really free for [start, end).
+// A unit is free when the vehicle is "available", has no confirmed/active
+// booking, maintenance or manual block on those dates, AND is not already
+// claimed by a pending request (pending requests have no vehicle yet, so each
+// overlapping one reserves one unit of the model).
+async function modelStock(reader, modelId, start, end) {
+  const vehicles = await reader.get(db.collection("vehicles").where("modelId", "==", modelId));
+  let freeVehicles = 0;
+  let total = 0;
+  for (const vehicleDoc of vehicles.docs) {
+    if (vehicleDoc.data().status === "unavailable") continue;
+    total += 1;
+    if (vehicleDoc.data().status !== "available") continue;
+    const conflict = await findConflicts(reader, vehicleDoc.id, start, end);
+    if (!conflict) freeVehicles += 1;
+  }
+  const pendingSnap = await reader.get(
+    db.collection("bookings").where("modelId", "==", modelId).where("status", "==", "pending_review")
+  );
+  const pending = pendingSnap.docs.filter((doc) => {
+    const b = doc.data();
+    const bs = storedDateToDate(b.startDate);
+    const be = storedDateToDate(b.endDate);
+    if (!bs || !be) return true;
+    return bs < end && be > start;
+  }).length;
+  return { total, free: Math.max(0, freeVehicles - pending) };
+}
+
+// Public: which models can be booked for the chosen dates.
+exports.getModelAvailability = onCall(async (request) => {
+  const start = parseDate(request.data?.startDate, "départ");
+  const end = parseDate(request.data?.endDate, "retour");
+  if (dayCount(start, end) < 1) fail("invalid-argument", "Période invalide.");
+  const snap = await db.collection("carModels").get();
+  const ids = new Set(PUBLIC_MODELS.map((m) => m.id));
+  snap.docs.forEach((d) => ids.add(d.id));
+  const reader = { get: (q) => q.get() };
+  const availability = {};
+  for (const id of ids) {
+    availability[id] = await modelStock(reader, id, start, end);
+  }
+  return { availability };
+});
+
 // One-time initialization of the five public models and nine physical vehicles.
 // An enabled admin must sign in first; create admins/{uid} manually in Firebase
 // Console for the first administrator, with { enabled: true, name: "..." }.
@@ -231,25 +277,12 @@ exports.submitBookingRequest = onCall(async (request) => {
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
   await db.runTransaction(async (transaction) => {
-    const vehicles = await transaction.get(
-      db.collection("vehicles").where("modelId", "==", modelId)
-    );
-    let hasAvailableVehicle = false;
-    // A customer can request a model only when at least one physical vehicle
-    // is free for the selected dates. The exact vehicle is assigned by the
-    // agency when it confirms the request.
-    for (const vehicleDoc of vehicles.docs) {
-      if (vehicleDoc.data().status !== "available") continue;
-      const conflict = await findConflicts(transaction, vehicleDoc.id, start, end);
-      if (!conflict) {
-        hasAvailableVehicle = true;
-        break;
-      }
-    }
-    if (!hasAvailableVehicle) {
+    // Reserve stock: free vehicles minus pending requests already holding one.
+    const stock = await modelStock(transaction, modelId, start, end);
+    if (stock.free < 1) {
       fail(
         "failed-precondition",
-        "Aucun véhicule de ce modèle n’est libre sur cette période. Essayez d’autres dates ou contactez l’agence pour vérifier une disponibilité."
+        "Cette voiture n’est pas disponible sur ces dates. Essayez d’autres dates ou un autre modèle, ou contactez l’agence."
       );
     }
     transaction.create(bookingRef, {
