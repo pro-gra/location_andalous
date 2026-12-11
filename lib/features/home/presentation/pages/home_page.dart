@@ -190,8 +190,31 @@ class _HomePageState extends State<HomePage> {
         // Photograph layer: fills the whole hero, whatever its height.
         Positioned.fill(
           child: (_siteContent['heroImageUrl'] is String && (_siteContent['heroImageUrl'] as String).trim().isNotEmpty)
-              ? Image.network(_siteContent['heroImageUrl'] as String, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep]))))
+              ? Image.network(
+                  _siteContent['heroImageUrl'] as String,
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0, 0.35),
+                  filterQuality: FilterQuality.high,
+                  // Firebase Storage image URLs can fail in Flutter Web's
+                  // canvas renderer because of cross-origin restrictions.
+                  // Prefer a native browser image element for these URLs.
+                  webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+                  errorBuilder: (_, __, ___) => Image.asset(
+                    _heroAsset,
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, 0.35),
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [AppColors.forest, AppColors.forestDeep],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
               : Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
                   errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])))),
         ),
