@@ -94,6 +94,32 @@ function storedDateToDate(value) {
   return null;
 }
 
+async function vehicleHasConflict(vehicleId, startDate, endDate) {
+  const [candidates, maintenance, availabilityBlocks] = await Promise.all([
+    db.collection("bookings").where("vehicleId", "==", vehicleId).get(),
+    db.collection("maintenance").where("vehicleId", "==", vehicleId).get(),
+    db.collection("availabilityBlocks").where("vehicleId", "==", vehicleId).get(),
+  ]);
+  const overlaps = (item) => {
+    const start = storedDateToDate(item.startDate);
+    const end = storedDateToDate(item.endDate);
+    // Fail closed for malformed active records: never advertise a possibly
+    // occupied vehicle as available.
+    if (!start || !end) return true;
+    return start < endDate && end > startDate;
+  };
+  const bookingConflict = candidates.docs.some((doc) =>
+    ACTIVE_STATUSES.includes(doc.data().status) && overlaps(doc.data())
+  );
+  const maintenanceConflict = maintenance.docs.some((doc) =>
+    doc.data().status !== "cancelled" && overlaps(doc.data())
+  );
+  const blockConflict = availabilityBlocks.docs.some((doc) =>
+    doc.data().status !== "cancelled" && overlaps(doc.data())
+  );
+  return bookingConflict || maintenanceConflict || blockConflict;
+}
+
 async function findConflicts(transaction, vehicleId, startDate, endDate) {
   // Read by vehicle first, then compare dates in JavaScript. Older records
   // may contain ISO strings while newer records use Firestore Timestamps;
@@ -184,6 +210,57 @@ exports.initializeAgencyData = onCall(async (request) => {
 
   await batch.commit();
   return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
+});
+
+// Public availability search. A model appears only when at least one
+// physical vehicle is free for the complete requested date range.
+exports.searchAvailableCarModels = onCall(async (request) => {
+  const start = parseDate(request.data?.startDate, "départ");
+  const end = parseDate(request.data?.endDate, "retour");
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const days = dayCount(start, end);
+  if (start < today || days < 1 || days > 90) {
+    fail("invalid-argument", "Période de location invalide (1 à 90 jours).");
+  }
+
+  const [modelsSnap, vehiclesSnap] = await Promise.all([
+    db.collection("carModels").get(),
+    db.collection("vehicles").get(),
+  ]);
+  const publishedIds = new Set(
+    modelsSnap.docs
+      .filter((doc) => doc.data().isPublished !== false)
+      .map((doc) => doc.id)
+  );
+  // If agency setup has not created a model document yet, retain the safe
+  // bundled catalogue defaults just as the booking endpoint does.
+  for (const model of PUBLIC_MODELS) {
+    if (!modelsSnap.docs.some((doc) => doc.id === model.id)) publishedIds.add(model.id);
+  }
+
+  const vehiclesByModel = new Map();
+  for (const doc of vehiclesSnap.docs) {
+    const vehicle = doc.data();
+    if (vehicle.status !== "available" || !publishedIds.has(vehicle.modelId)) continue;
+    const list = vehiclesByModel.get(vehicle.modelId) || [];
+    list.push(doc);
+    vehiclesByModel.set(vehicle.modelId, list);
+  }
+
+  const availableModels = [];
+  const availability = {};
+  for (const [modelId, vehicles] of vehiclesByModel.entries()) {
+    let availableCount = 0;
+    for (const vehicle of vehicles) {
+      if (!(await vehicleHasConflict(vehicle.id, start, end))) availableCount += 1;
+    }
+    if (availableCount > 0) {
+      availableModels.push(modelId);
+      availability[modelId] = availableCount;
+    }
+  }
+  return { availableModelIds: availableModels, availability, startDate: request.data.startDate, endDate: request.data.endDate };
 });
 
 exports.submitBookingRequest = onCall(async (request) => {
