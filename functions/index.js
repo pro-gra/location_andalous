@@ -229,12 +229,14 @@ exports.searchAvailableCarModels = onCall(async (request) => {
     if (!modelsSnap.docs.some((doc) => doc.id === model.id)) publishedIds.add(model.id);
   }
 
-  // TEMPORARY LAUNCH MODE: date conflicts are intentionally ignored.
-  // The admin initialization action marks the nine seeded vehicles available.
+  // A model is available only when at least one physical car is free for
+  // the complete requested period. Confirmed/active bookings, maintenance
+  // and owner-created availability blocks must always be respected.
   const availableCounts = {};
   for (const doc of vehiclesSnap.docs) {
     const vehicle = doc.data();
     if (vehicle.status !== "available" || !publishedIds.has(vehicle.modelId)) continue;
+    if (await vehicleHasConflict(doc.id, start, end)) continue;
     availableCounts[vehicle.modelId] = (availableCounts[vehicle.modelId] || 0) + 1;
   }
 
@@ -244,7 +246,6 @@ exports.searchAvailableCarModels = onCall(async (request) => {
     availability: availableCounts,
     startDate: request.data.startDate,
     endDate: request.data.endDate,
-    temporaryOpenAvailability: true,
   };
 });
 
