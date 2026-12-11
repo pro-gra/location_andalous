@@ -32,6 +32,7 @@ class _HomePageState extends State<HomePage> {
   // Free units per model for the searched dates (absent = unknown).
   Map<String, int> _stock = {};
   bool _checkingStock = false;
+  bool _stockFailed = false;
   String _language = 'FR';
   String _currency = 'MAD';
   bool _calendarExpanded = false;
@@ -55,7 +56,7 @@ class _HomePageState extends State<HomePage> {
     final s = _rangeStart;
     final e = _rangeEnd;
     if (s == null || e == null) return;
-    setState(() { _checkingStock = true; _stock = {}; });
+    setState(() { _checkingStock = true; _stockFailed = false; _stock = {}; });
     try {
       final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getModelAvailability')
@@ -71,7 +72,7 @@ class _HomePageState extends State<HomePage> {
       setState(() { _stock = next; _checkingStock = false; });
     } catch (_) {
       // Unknown: the server still refuses a sold-out car when the request is sent.
-      if (mounted) setState(() => _checkingStock = false);
+      if (mounted) setState(() { _checkingStock = false; _stockFailed = true; });
     }
   }
 
@@ -843,7 +844,7 @@ class _HomePageState extends State<HomePage> {
                         Text(period, style: const TextStyle(color: AppColors.brassDeep, fontSize: 12, fontWeight: FontWeight.w800)),
                       ]),
                     ),
-                  Text(_checkingStock ? _t('Vérification des disponibilités…', 'Checking availability…', 'جارٍ التحقق من التوفر…') : freeCount == 0 && _stock.isNotEmpty ? _t('Aucune voiture libre sur ces dates. Essayez d’autres dates.', 'No car is free on these dates. Try other dates.', 'لا توجد سيارة متوفرة في هذه التواريخ. جرّب تواريخ أخرى.') : _t('$freeCount modèle${freeCount > 1 ? 's' : ''} disponible${freeCount > 1 ? 's' : ''} sur ces dates. Touchez une voiture pour voir ses détails.', '$freeCount model${freeCount > 1 ? 's' : ''} available on these dates. Tap a car to see its details.', '$freeCount طرازات متوفرة في هذه التواريخ. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+                  Text(_stockFailed ? _t('Disponibilités non vérifiées (service indisponible). Réessayez ou contactez l’agence.', 'Availability could not be checked. Try again or contact the agency.', 'تعذر التحقق من التوفر. أعد المحاولة أو اتصل بالوكالة.') : _checkingStock ? _t('Vérification des disponibilités…', 'Checking availability…', 'جارٍ التحقق من التوفر…') : freeCount == 0 && _stock.isNotEmpty ? _t('Aucune voiture libre sur ces dates. Essayez d’autres dates.', 'No car is free on these dates. Try other dates.', 'لا توجد سيارة متوفرة في هذه التواريخ. جرّب تواريخ أخرى.') : _t('$freeCount modèle${freeCount > 1 ? 's' : ''} disponible${freeCount > 1 ? 's' : ''} sur ces dates. Touchez une voiture pour voir ses détails.', '$freeCount model${freeCount > 1 ? 's' : ''} available on these dates. Tap a car to see its details.', '$freeCount طرازات متوفرة في هذه التواريخ. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
                 ],
               ),
               const SizedBox(height: 32),
@@ -876,6 +877,7 @@ class _HomePageState extends State<HomePage> {
                         perDay: _t('/ jour', '/ day', '/ يوم'),
                         reserveLabel: _t('Réservez', 'Reserve', 'احجز'),
                         soldOut: (_stock[model.id] ?? 1) < 1,
+                        leftCount: _stock[model.id],
                         soldOutLabel: _t('Indisponible', 'Unavailable', 'غير متوفرة'),
                         onTap: () => _openCar(model.id),
                       );
@@ -1326,11 +1328,12 @@ class _NavLink extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.imageUrl,this.soldOut=false,this.soldOutLabel='Indisponible'});
+  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.imageUrl,this.soldOut=false,this.leftCount,this.soldOutLabel='Indisponible'});
   final String name,imagePath,fuel,transmission,price,perDay,reserveLabel;
   final String? luggage,seats,imageUrl;
   final VoidCallback onTap;
   final bool soldOut;
+  final int? leftCount;
   final String soldOutLabel;
   @override
   Widget build(BuildContext context) {
@@ -1341,6 +1344,7 @@ class _CarCard extends StatelessWidget {
         Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFF8F7F3),Color(0xFFECE8DF)]))),
           Positioned.fill(child:Opacity(opacity:soldOut ? 0.45 : 1,child:CarPhoto(imageUrl:imageUrl,assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6)))),
+          if(leftCount!=null&&leftCount!>0)Positioned(top:14,right:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:leftCount==1?const Color(0xFFFFF1DC):const Color(0xFFE6F2EC),borderRadius:BorderRadius.circular(30)),child:Text(leftCount==1?'DERNIÈRE VOITURE':'$leftCount DISPONIBLES',style:TextStyle(color:leftCount==1?const Color(0xFF9A6A1E):AppColors.green,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
           Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:Text(soldOut?soldOutLabel.toUpperCase():'SÉLECTION ANDALOUSS',style:TextStyle(color:soldOut?const Color(0xFF9F3028):AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
         ])),
         Expanded(flex:5,child:Padding(padding:EdgeInsets.fromLTRB(compact?15:19,13,compact?15:19,15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
