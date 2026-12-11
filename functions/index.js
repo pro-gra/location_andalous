@@ -709,30 +709,50 @@ exports.updateBookingStatus = onCall(async (request) => {
     }
 
     let assignedVehicle = null;
+    let assignedVehicleId = null;
     if (nextStatus === "confirmed") {
-      if (!vehicleId) fail("invalid-argument", "Choisissez un véhicule physique.");
-      const vehicleRef = db.collection("vehicles").doc(vehicleId);
-      const vehicleSnap = await transaction.get(vehicleRef);
-      if (!vehicleSnap.exists) fail("not-found", "Véhicule physique introuvable.");
-      const vehicle = vehicleSnap.data();
-      if (vehicle.modelId !== booking.modelId || vehicle.status === "maintenance" || vehicle.status === "unavailable") {
-        fail("failed-precondition", "Ce véhicule ne peut pas être attribué à cette demande.");
+      const startDate = booking.startDate.toDate();
+      const endDate = booking.endDate.toDate();
+      let chosenDoc = null;
+
+      if (vehicleId) {
+        const requestedRef = db.collection("vehicles").doc(vehicleId);
+        const requestedSnap = await transaction.get(requestedRef);
+        if (!requestedSnap.exists) fail("not-found", "Véhicule physique introuvable.");
+        const requested = requestedSnap.data();
+        if (requested.modelId !== booking.modelId || requested.status !== "available") {
+          fail("failed-precondition", "Ce véhicule ne peut pas être attribué à cette demande.");
+        }
+        if (await findConflicts(transaction, vehicleId, startDate, endDate)) {
+          fail("already-exists", "Ce véhicule est déjà réservé sur cette période.");
+        }
+        chosenDoc = requestedSnap;
+      } else {
+        // Automatically choose the first physical car that is genuinely free
+        // for the entire rental period. The owner no longer needs to inspect
+        // each car's calendar manually before confirming.
+        const candidates = await transaction.get(
+          db.collection("vehicles").where("modelId", "==", booking.modelId)
+        );
+        for (const candidate of candidates.docs) {
+          if (candidate.data().status !== "available") continue;
+          if (await findConflicts(transaction, candidate.id, startDate, endDate)) continue;
+          chosenDoc = candidate;
+          break;
+        }
+        if (!chosenDoc) {
+          fail("failed-precondition", "Aucun véhicule de ce modèle n’est libre sur toute la période. La demande ne peut pas être confirmée.");
+        }
       }
-      const conflict = await findConflicts(
-        transaction,
-        vehicleId,
-        booking.startDate.toDate(),
-        booking.endDate.toDate()
-      );
-      if (conflict) fail("already-exists", "Ce véhicule est déjà réservé sur cette période.");
-      assignedVehicle = vehicle.registrationNumber;
-      transaction.update(vehicleRef, { updatedAt: Timestamp.now() });
+      assignedVehicleId = chosenDoc.id;
+      assignedVehicle = chosenDoc.data().registrationNumber;
+      transaction.update(chosenDoc.ref, { updatedAt: Timestamp.now() });
     }
 
     transaction.update(bookingRef, {
       status: nextStatus,
-      // Keep the assigned vehicle when a confirmed rental starts or finishes.
-      vehicleId: nextStatus === "confirmed" ? vehicleId : (booking.vehicleId ?? null),
+      // Keep the automatically or manually assigned car for the full rental.
+      vehicleId: nextStatus === "confirmed" ? assignedVehicleId : (booking.vehicleId ?? null),
       vehicleRegistration: nextStatus === "confirmed"
         ? assignedVehicle
         : (booking.vehicleRegistration ?? null),
