@@ -84,38 +84,55 @@ function makeTrackingCode() {
   return `AND-${randomBytes(4).toString("hex").toUpperCase()}`;
 }
 
+function storedDateToDate(value) {
+  if (value instanceof Date) return value;
+  if (value && typeof value.toDate === "function") return value.toDate();
+  if (typeof value === "string" || typeof value === "number") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  return null;
+}
+
 async function findConflicts(transaction, vehicleId, startDate, endDate) {
+  // Read by vehicle first, then compare dates in JavaScript. Older records
+  // may contain ISO strings while newer records use Firestore Timestamps;
+  // filtering by Timestamp in the query silently misses those legacy records.
   const [candidates, maintenance, availabilityBlocks] = await Promise.all([
-    transaction.get(
-      db.collection("bookings")
-        .where("vehicleId", "==", vehicleId)
-        .where("status", "in", ACTIVE_STATUSES)
-        .where("startDate", "<", Timestamp.fromDate(endDate))
-    ),
-    transaction.get(
-      db.collection("maintenance")
-        .where("vehicleId", "==", vehicleId)
-        .where("startDate", "<", Timestamp.fromDate(endDate))
-    ),
-    transaction.get(
-      db.collection("availabilityBlocks")
-        .where("vehicleId", "==", vehicleId)
-    ),
+    transaction.get(db.collection("bookings").where("vehicleId", "==", vehicleId)),
+    transaction.get(db.collection("maintenance").where("vehicleId", "==", vehicleId)),
+    transaction.get(db.collection("availabilityBlocks").where("vehicleId", "==", vehicleId)),
   ]);
+
   const bookingConflict = candidates.docs.some((doc) => {
     const booking = doc.data();
-    return booking.endDate.toDate() > startDate;
+    if (!ACTIVE_STATUSES.includes(booking.status)) return false;
+    const bookingStart = storedDateToDate(booking.startDate);
+    const bookingEnd = storedDateToDate(booking.endDate);
+    // An active booking with malformed dates must block assignment rather
+    // than risk double-booking the vehicle.
+    if (!bookingStart || !bookingEnd) return true;
+    return bookingStart < endDate && bookingEnd > startDate;
   });
+
   const maintenanceConflict = maintenance.docs.some((doc) => {
     const block = doc.data();
-    return block.status !== "cancelled" && block.endDate.toDate() > startDate;
+    if (block.status === "cancelled") return false;
+    const blockStart = storedDateToDate(block.startDate);
+    const blockEnd = storedDateToDate(block.endDate);
+    if (!blockStart || !blockEnd) return true;
+    return blockStart < endDate && blockEnd > startDate;
   });
+
   const availabilityConflict = availabilityBlocks.docs.some((doc) => {
     const block = doc.data();
-    return block.status !== "cancelled"
-      && block.startDate.toDate() < endDate
-      && block.endDate.toDate() > startDate;
+    if (block.status === "cancelled") return false;
+    const blockStart = storedDateToDate(block.startDate);
+    const blockEnd = storedDateToDate(block.endDate);
+    if (!blockStart || !blockEnd) return true;
+    return blockStart < endDate && blockEnd > startDate;
   });
+
   return bookingConflict || maintenanceConflict || availabilityConflict;
 }
 
