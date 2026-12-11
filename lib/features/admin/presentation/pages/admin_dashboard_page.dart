@@ -214,9 +214,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   label: const Text('Refuser'),
                 ),
                 FilledButton.icon(
-                  onPressed: () => _confirmBooking(booking, vehicles),
+                  onPressed: () => _confirmBooking(booking),
                   icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Confirmer et attribuer'),
+                  label: const Text('Confirmer · attribution automatique'),
                 ),
               ],
             ),
@@ -247,41 +247,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ],
   );
 
-  Future<void> _confirmBooking(Map<String, dynamic> booking, List<Map<String, dynamic>> vehicles) async {
-    final candidates = vehicles.where((v) =>
-      v['modelId'] == booking['modelId'] &&
-      v['status'] != 'maintenance' &&
-      v['status'] != 'unavailable'
-    ).toList();
-    if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aucun véhicule attribuable pour ce modèle.')));
-      return;
-    }
-    String selectedId = candidates.first['id'].toString();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Attribuer un véhicule'),
-          content: DropdownButtonFormField<String>(
-            initialValue: selectedId,
-            isExpanded: true,
-            items: candidates.map((v) => DropdownMenuItem(
-              value: v['id'].toString(),
-              child: Text(v['registrationNumber'].toString()),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) setDialogState(() => selectedId = value);
-            },
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
-          ],
-        ),
-      ),
-    );
-    if (confirmed == true) await _processBooking(booking, 'confirmed', vehicleId: selectedId);
+  Future<void> _confirmBooking(Map<String, dynamic> booking) async {
+    // The backend chooses a physical vehicle automatically after rechecking
+    // all bookings, maintenance periods and owner availability blocks.
+    await _processBooking(booking, 'confirmed');
   }
 
   Future<void> _processBooking(Map<String, dynamic> booking, String status, {String? vehicleId}) async {
