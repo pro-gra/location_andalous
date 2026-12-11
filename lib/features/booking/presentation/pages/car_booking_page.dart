@@ -543,6 +543,14 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
       return;
     }
+    if (_delivery == 'Autre' && _deliveryAddress.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Précisez l’adresse de livraison souhaitée.')));
+      return;
+    }
+    if (_returnLocation == 'Autre' && _returnAddress.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Précisez l’adresse de retour souhaitée.')));
+      return;
+    }
     if (Firebase.apps.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le service de réservation sera disponible après la configuration Firebase de l’agence.')));
       return;
