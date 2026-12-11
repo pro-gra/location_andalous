@@ -613,7 +613,7 @@ class _HomePageState extends State<HomePage> {
                   mainAxisSpacing: 16,
                   childAspectRatio: columns == 1 ? 1.25 : 1.22,
                   children: [
-                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia et villes voisines', 'Mohammedia and nearby towns', 'المحمدية والمدن المجاورة'), body: _t('Livraison gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Free delivery in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'توصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.'), accent: true),
+                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia', 'Mohammedia', 'المحمدية'), body: _t('Livraison gratuite uniquement à Mohammedia.', 'Free delivery in Mohammedia only.', 'التوصيل مجاني في المحمدية فقط.'), accent: true),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=88', icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=88', icon: Icons.location_on_outlined, tag: _t('HORS ZONE GRATUITE', 'OUTSIDE FREE ZONE', 'خارج نطاق التوصيل المجاني'), title: _t('Autres lieux sur demande', 'Other locations on request', 'مناطق أخرى عند الطلب'), body: _t('Pour les villes hors de notre zone de livraison gratuite, contactez-nous. Des frais peuvent s’appliquer selon la distance.', 'For locations outside our free delivery area, contact us. Additional fees may apply depending on distance.', 'للمناطق خارج نطاق التوصيل المجاني، يرجى التواصل معنا. قد تُطبق رسوم حسب المسافة.'), accent: false),
                   ],
@@ -702,7 +702,7 @@ class _HomePageState extends State<HomePage> {
         Text(_t('Profitez de la livraison gratuite à', 'Enjoy free delivery in', 'استفد من التوصيل المجاني في'), style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13)),
         const SizedBox(height: 18),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final city in ['Mohammedia', 'Aïn Harrouda', 'Zenata', 'Mansouria'])
+          for (final city in ['Mohammedia'])
             Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white24)), child: Text(city, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
         ]),
         const SizedBox(height: 22),
@@ -908,7 +908,7 @@ class _HomePageState extends State<HomePage> {
     final questions = [
       (_t('Comment réserver une voiture ?', 'How do I book a car?', 'كيف أحجز سيارة؟'), _t('Choisissez vos dates, consultez les modèles proposés puis envoyez votre demande de réservation. Notre équipe vous confirme la disponibilité et les détails.', 'Choose your dates, review the models shown, then send a booking request. Our team will confirm availability and the details.', 'اختر التواريخ، ثم تصفح السيارات وأرسل طلب الحجز. سيؤكد فريقنا التوفر والتفاصيل.')),
       (_t('Ma réservation est-elle confirmée immédiatement ?', 'Is my booking confirmed immediately?', 'هل يتم تأكيد الحجز فوراً؟'), _t('Non. Votre demande doit être vérifiée par notre équipe. La réservation est confirmée uniquement après validation.', 'No. Your request must be reviewed by our team. The booking is confirmed only after approval.', 'لا. يجب مراجعة طلبك من فريقنا، ولا يتم تأكيد الحجز إلا بعد الموافقة.')),
-      (_t('Où la livraison est-elle gratuite ?', 'Where is delivery free?', 'أين يتوفر التوصيل المجاني؟'), _t('La livraison est gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Delivery is free in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'التوصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.')),
+      (_t('Où la livraison est-elle gratuite ?', 'Where is delivery free?', 'أين يتوفر التوصيل المجاني؟'), _t('La livraison est gratuite uniquement à Mohammedia. Les autres lieux sont sur devis.', 'Delivery is free in Mohammedia only. Other locations require a quote.', 'التوصيل مجاني في المحمدية فقط. المواقع الأخرى تتطلب عرض سعر.')),
       (_t('Proposez-vous une livraison à l’aéroport ?', 'Do you offer airport delivery?', 'هل توفرون التوصيل إلى المطار؟'), _t('Oui. La prise en charge ou le retour à l’aéroport Mohammed V est proposé comme service payant, sur demande.', 'Yes. Pick-up or drop-off at Mohammed V Airport is available as a paid service on request.', 'نعم، تتوفر خدمة الاستلام أو الإرجاع في مطار محمد الخامس مقابل رسوم وعند الطلب.')),
     ];
     return Container(
