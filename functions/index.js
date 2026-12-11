@@ -85,7 +85,7 @@ function makeTrackingCode() {
 }
 
 async function findConflicts(transaction, vehicleId, startDate, endDate) {
-  const [candidates, maintenance] = await Promise.all([
+  const [candidates, maintenance, availabilityBlocks] = await Promise.all([
     transaction.get(
       db.collection("bookings")
         .where("vehicleId", "==", vehicleId)
@@ -94,6 +94,11 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
     ),
     transaction.get(
       db.collection("maintenance")
+        .where("vehicleId", "==", vehicleId)
+        .where("startDate", "<", Timestamp.fromDate(endDate))
+    ),
+    transaction.get(
+      db.collection("availabilityBlocks")
         .where("vehicleId", "==", vehicleId)
         .where("startDate", "<", Timestamp.fromDate(endDate))
     ),
@@ -106,7 +111,11 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
     const block = doc.data();
     return block.status !== "cancelled" && block.endDate.toDate() > startDate;
   });
-  return bookingConflict || maintenanceConflict;
+  const availabilityConflict = availabilityBlocks.docs.some((doc) => {
+    const block = doc.data();
+    return block.status !== "cancelled" && block.endDate.toDate() > startDate;
+  });
+  return bookingConflict || maintenanceConflict || availabilityConflict;
 }
 
 // One-time initialization of the five public models and nine physical vehicles.
@@ -175,11 +184,27 @@ exports.submitBookingRequest = onCall(async (request) => {
   if (start < today || days < 1 || days > 90) fail("invalid-argument", "Période de location invalide (1 à 90 jours).");
 
   const modelRef = db.collection("carModels").doc(modelId);
-  const modelSnap = await modelRef.get();
-  if (!modelSnap.exists || modelSnap.data().isPublished !== true) fail("not-found", "Ce véhicule n'est pas disponible à la réservation.");
+  let modelSnap = await modelRef.get();
+  // A public model can be displayed from the bundled catalogue before the
+  // agency has run its first setup. Create its safe defaults instead of
+  // rejecting a valid customer request with a misleading 404.
+  if (!modelSnap.exists) {
+    const known = PUBLIC_MODELS.find((item) => item.id === modelId);
+    await modelRef.set({
+      ...known,
+      dailyRateMad: 200,
+      isPublished: true,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    }, { merge: true });
+    modelSnap = await modelRef.get();
+  }
+  if (modelSnap.data().isPublished === false) {
+    fail("failed-precondition", "Ce modèle est temporairement masqué par l'agence. Choisissez un autre modèle ou contactez-nous.");
+  }
   const model = modelSnap.data();
-  const dailyRateMad = Number(model.dailyRateMad);
-  if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle doit être configuré par l'agence.");
+  const dailyRateMad = Number(model.dailyRateMad ?? 200);
+  if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
 
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
@@ -291,6 +316,79 @@ exports.listAdminMaintenance = onCall(async (request) => {
       });
     }),
   };
+});
+
+
+// Owner-managed date-based availability blocks. No block means the vehicle is
+// available (subject to confirmed bookings and maintenance).
+exports.listAdminAvailabilityBlocks = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("availabilityBlocks").orderBy("startDate", "desc").limit(150).get();
+  return {
+    blocks: snap.docs.map((doc) => {
+      const item = doc.data();
+      return serializeCallable({
+        id: doc.id,
+        ...item,
+        startDate: item.startDate?.toDate?.().toISOString().slice(0, 10) ?? item.startDate ?? null,
+        endDate: item.endDate?.toDate?.().toISOString().slice(0, 10) ?? item.endDate ?? null,
+      });
+    }),
+  };
+});
+
+exports.createAvailabilityBlock = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const vehicleId = cleanText(request.data?.vehicleId, 128);
+  const allVehicles = request.data?.allVehicles === true;
+  const reason = cleanText(request.data?.reason, 240) || "Indisponibilité définie par l’agence";
+  const start = parseDate(request.data?.startDate, "début de période");
+  const end = parseDate(request.data?.endDate, "fin de période");
+  if ((!vehicleId && !allVehicles) || end <= start) {
+    fail("invalid-argument", "Choisissez un véhicule et une période valide.");
+  }
+
+  const created = [];
+  await db.runTransaction(async (transaction) => {
+    const vehiclesSnap = allVehicles
+      ? await transaction.get(db.collection("vehicles").where("status", "==", "available"))
+      : await transaction.get(db.collection("vehicles").where("__name__", "==", vehicleId));
+    if (vehiclesSnap.empty) fail("not-found", "Aucun véhicule disponible trouvé pour cette action.");
+    for (const vehicleDoc of vehiclesSnap.docs) {
+      const vehicle = vehicleDoc.data();
+      if (vehicle.status !== "available") continue;
+      const conflict = await findConflicts(transaction, vehicleDoc.id, start, end);
+      if (conflict) {
+        fail("already-exists", `${vehicle.registrationNumber}: la période chevauche une réservation, une maintenance ou une indisponibilité déjà planifiée.`);
+      }
+      const ref = db.collection("availabilityBlocks").doc();
+      transaction.create(ref, {
+        vehicleId: vehicleDoc.id,
+        registrationNumber: vehicle.registrationNumber,
+        modelId: vehicle.modelId,
+        reason,
+        startDate: Timestamp.fromDate(start),
+        endDate: Timestamp.fromDate(end),
+        status: "blocked",
+        createdBy: admin.uid,
+        createdAt: Timestamp.now(),
+      });
+      created.push(ref.id);
+    }
+    if (created.length === 0) fail("failed-precondition", "Aucun véhicule avec le statut Disponible à bloquer.");
+  });
+  return { success: true, blockIds: created, count: created.length };
+});
+
+exports.cancelAvailabilityBlock = onCall(async (request) => {
+  await requireAdmin(request);
+  const blockId = cleanText(request.data?.blockId, 128);
+  if (!blockId) fail("invalid-argument", "Période invalide.");
+  const ref = db.collection("availabilityBlocks").doc(blockId);
+  const snap = await ref.get();
+  if (!snap.exists) fail("not-found", "Période introuvable.");
+  await ref.update({ status: "cancelled", cancelledAt: Timestamp.now() });
+  return { success: true, blockId };
 });
 
 exports.createMaintenanceBlock = onCall(async (request) => {
