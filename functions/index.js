@@ -28,6 +28,26 @@ function fail(code, message) {
   throw new HttpsError(code, message);
 }
 
+// Callable responses must contain JSON-safe values. Raw Firestore Timestamp
+// instances in admin list responses can make every dashboard request fail with
+// the opaque Firebase Functions "internal [0]" error.
+function serializeCallable(value) {
+  if (value == null) return value;
+  if (value instanceof Timestamp) return value.toDate().toISOString();
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(serializeCallable);
+  if (typeof value === "object") {
+    if (typeof value.toDate === "function") return value.toDate().toISOString();
+    const result = {};
+    for (const [key, nested] of Object.entries(value)) {
+      if (nested !== undefined) result[key] = serializeCallable(nested);
+    }
+    return result;
+  }
+  if (["string", "number", "boolean"].includes(typeof value)) return value;
+  return null;
+}
+
 function cleanText(value, max = 180) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
@@ -231,15 +251,12 @@ exports.listAdminBookings = onCall(async (request) => {
   return {
     bookings: snap.docs.map((doc) => {
       const b = doc.data();
-      return {
+      return serializeCallable({
         id: doc.id,
         ...b,
-        startDate: b.startDate?.toDate().toISOString().slice(0, 10) ?? null,
-        endDate: b.endDate?.toDate().toISOString().slice(0, 10) ?? null,
-        createdAt: b.createdAt?.toDate().toISOString() ?? null,
-        updatedAt: b.updatedAt?.toDate().toISOString() ?? null,
-        processedAt: b.processedAt?.toDate().toISOString() ?? null,
-      };
+        startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
+        endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
+      });
     }),
   };
 });
@@ -250,13 +267,11 @@ exports.listAdminModels = onCall(async (request) => {
   const models = snap.docs.map((doc) => {
     const data = doc.data();
     const known = PUBLIC_MODELS.find((m) => m.id === doc.id);
-    return {
+    return serializeCallable({
       ...data,
       id: doc.id,
       name: data.name || known?.name || doc.id,
-      updatedAt: data.updatedAt?.toDate?.().toISOString?.() ?? null,
-      createdAt: data.createdAt?.toDate?.().toISOString?.() ?? null,
-    };
+    });
   });
   models.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return { models };
@@ -268,13 +283,12 @@ exports.listAdminMaintenance = onCall(async (request) => {
   return {
     records: snap.docs.map((doc) => {
       const item = doc.data();
-      return {
+      return serializeCallable({
         id: doc.id,
         ...item,
-        startDate: item.startDate?.toDate().toISOString().slice(0, 10) ?? null,
-        endDate: item.endDate?.toDate().toISOString().slice(0, 10) ?? null,
-        createdAt: item.createdAt?.toDate().toISOString() ?? null,
-      };
+        startDate: item.startDate?.toDate?.().toISOString().slice(0, 10) ?? item.startDate ?? null,
+        endDate: item.endDate?.toDate?.().toISOString().slice(0, 10) ?? item.endDate ?? null,
+      });
     }),
   };
 });
@@ -359,11 +373,7 @@ exports.listAdminFinance = onCall(async (request) => {
   ]);
   const serialize = (doc, dateField) => {
     const item = doc.data();
-    return {
-      id: doc.id,
-      ...item,
-      [dateField]: item[dateField]?.toDate().toISOString() ?? null,
-    };
+    return serializeCallable({ id: doc.id, ...item });
   };
   return {
     payments: payments.docs.map((doc) => serialize(doc, "receivedAt")),
@@ -375,7 +385,7 @@ exports.listAdminVehicles = onCall(async (request) => {
   await requireAdmin(request);
   const snap = await db.collection("vehicles").orderBy("registrationNumber").get();
   return {
-    vehicles: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+    vehicles: snap.docs.map((doc) => serializeCallable({ id: doc.id, ...doc.data() })),
   };
 });
 
