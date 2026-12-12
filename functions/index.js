@@ -382,6 +382,7 @@ exports.submitBookingRequest = onCall(async (request) => {
   const model = modelSnap.data();
   const dailyRateMad = Number(model.dailyRateMad ?? 200);
   if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
+  const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
 
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
@@ -413,7 +414,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
-      ...quoteRental(dailyRateMad, days, await readRentalDiscounts()),
+      ...quote,
       status: "pending_review",
       vehicleId: null,
       createdAt: Timestamp.now(),
@@ -431,7 +432,7 @@ exports.submitBookingRequest = onCall(async (request) => {
     endDate: data.endDate,
     startTime: startT.text,
     endTime: endT.text,
-    ...quoteRental(dailyRateMad, days, await readRentalDiscounts()),
+    ...quote,
   };
 });
 
