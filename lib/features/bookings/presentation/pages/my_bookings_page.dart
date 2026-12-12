@@ -246,6 +246,19 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     );
   }
 
+  Widget _helpCard() => Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+    Icon(Icons.support_agent_outlined, color: Color(0xFFE0C58F), size: 28),
+    SizedBox(height: 14),
+    Text('Besoin d’aide ?', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+    SizedBox(height: 9),
+    Text('Vous avez envoyé une demande mais vous n’avez pas reçu votre code de suivi ? Contactez directement l’agence.', style: TextStyle(color: Color(0xFFD7E1DC), fontSize: 12, height: 1.6)),
+    SizedBox(height: 18),
+    Divider(color: Color(0x44FFFFFF)),
+    SizedBox(height: 8),
+    Row(children: [Icon(Icons.assignment_turned_in_outlined, color: Color(0xFFE0C58F), size: 18), SizedBox(width: 9), Expanded(child: Text('Le contrat PDF sera disponible après validation.', style: TextStyle(color: Colors.white, fontSize: 11, height: 1.5)))]),
+  ]));
+}
+
 class _SignaturePad extends StatefulWidget {
   const _SignaturePad({super.key});
   @override
@@ -306,17 +319,4 @@ class _SignaturePainter extends CustomPainter {
   }
   @override
   bool shouldRepaint(covariant _SignaturePainter oldDelegate) => oldDelegate.points != points;
-}
-
-  Widget _helpCard() => Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-    Icon(Icons.support_agent_outlined, color: Color(0xFFE0C58F), size: 28),
-    SizedBox(height: 14),
-    Text('Besoin d’aide ?', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-    SizedBox(height: 9),
-    Text('Vous avez envoyé une demande mais vous n’avez pas reçu votre code de suivi ? Contactez directement l’agence.', style: TextStyle(color: Color(0xFFD7E1DC), fontSize: 12, height: 1.6)),
-    SizedBox(height: 18),
-    Divider(color: Color(0x44FFFFFF)),
-    SizedBox(height: 8),
-    Row(children: [Icon(Icons.assignment_turned_in_outlined, color: Color(0xFFE0C58F), size: 18), SizedBox(width: 9), Expanded(child: Text('Le contrat PDF sera disponible après validation.', style: TextStyle(color: Colors.white, fontSize: 11, height: 1.5)))]),
-  ]));
 }
