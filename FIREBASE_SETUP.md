@@ -75,3 +75,13 @@ firebase deploy --only functions,firestore:rules,storage
 ```
 
 Votre compte doit avoir un document `admins/<UID>` avec `enabled: true` (Firestore), sinon les photos et les fonctions sont refusées. Si l'envoi de photo échoue, le message affiché dans l'admin indique la cause exacte.
+
+## Chat, analyses et conditions
+
+Le chat du site écrit dans `chatThreads` (règles dans `firestore.rules`). Déployez les règles :
+
+```
+firebase deploy --only firestore:rules
+```
+
+Recommandé : activer Firebase App Check pour limiter le spam sur le chat public.

@@ -11,6 +11,9 @@ import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
+import '../../../chat/presentation/widgets/chat_widget.dart';
+import '../../../../shared/widgets/reveal.dart';
+import '../widgets/stats_band.dart';
 
 /// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
 /// path; until it exists the hero falls back to a forest-green gradient.
@@ -110,7 +113,8 @@ class _HomePageState extends State<HomePage> {
     return Directionality(
       textDirection: _language == 'AR' ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      body: Stack(children: [
+      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('siteContent').doc('home').snapshots(),
         builder: (context, contentSnapshot) {
           _siteContent = contentSnapshot.data?.data() ?? const {};
@@ -121,18 +125,33 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleetWithLiveRates(context, models)),
-            if (_siteContent['showServices'] != false) SliverToBoxAdapter(child: _buildServices(context)),
-            if (_siteContent['showHowItWorks'] != false) SliverToBoxAdapter(child: _buildHowItWorks(context)),
-            if (_siteContent['showShowcase'] != false) SliverToBoxAdapter(child: _buildMoroccoShowcase(context)),
-            if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: _buildDeliveryCoverage(context)),
-            if (_siteContent['showFaq'] != false) SliverToBoxAdapter(child: _buildFaq(context)),
-            if (_siteContent['showTrust'] != false) SliverToBoxAdapter(child: _buildTrustSection(context)),
+            SliverToBoxAdapter(
+              child: StatsBand(
+                vehicles: 9,
+                models: models.length,
+                fromPrice: 200,
+                labels: [
+                  _t('véhicules dans notre parc', 'vehicles in our fleet', 'سيارة في أسطولنا'),
+                  _t('modèles au choix', 'models to choose from', 'طرازات للاختيار'),
+                  _t('à partir de, par jour', 'from, per day', 'ابتداءً من، لليوم'),
+                  _t('prise en charge jusqu’à', 'pick-up until', 'الاستلام حتى'),
+                ],
+              ),
+            ),
+            if (_siteContent['showServices'] != false) SliverToBoxAdapter(child: Reveal(child: _buildServices(context))),
+            if (_siteContent['showHowItWorks'] != false) SliverToBoxAdapter(child: Reveal(child: _buildHowItWorks(context))),
+            if (_siteContent['showShowcase'] != false) SliverToBoxAdapter(child: Reveal(child: _buildMoroccoShowcase(context))),
+            if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: Reveal(child: _buildDeliveryCoverage(context))),
+            if (_siteContent['showFaq'] != false) SliverToBoxAdapter(child: Reveal(child: _buildFaq(context))),
+            if (_siteContent['showTrust'] != false) SliverToBoxAdapter(child: Reveal(child: _buildTrustSection(context))),
             SliverToBoxAdapter(child: _buildFooter(context)),
               ],
             ),
           );
         },
       ),
+      ChatWidget(english: _language == 'EN'),
+      ]),
     ));
   }
 
@@ -1048,6 +1067,10 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 34),
               const Divider(color: Color(0x33FFFFFF)),
               const SizedBox(height: 16),
+              Wrap(spacing: 18, children: [
+                TextButton(onPressed: () => context.push('/conditions'), child: Text(_t('Conditions de location', 'Rental conditions', 'شروط الإيجار'), style: const TextStyle(color: Color(0xFFE0C58F), fontWeight: FontWeight.w700))),
+                TextButton(onPressed: () => context.push('/my-bookings'), child: Text(_t('Suivre ma demande', 'Track my request', 'تتبع طلبي'), style: const TextStyle(color: Color(0xFFE0C58F), fontWeight: FontWeight.w700))),
+              ]),
               Text(_t('© AUTO LOCATION ANDALOUSS — Tous droits réservés.', '© AUTO LOCATION ANDALOUSS — All rights reserved.', '© AUTO LOCATION ANDALOUSS — جميع الحقوق محفوظة.'), style: TextStyle(color: Colors.white54, fontSize: 11)),
             ],
           ),

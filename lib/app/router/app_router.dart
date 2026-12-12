@@ -4,6 +4,7 @@ import '../../features/admin/presentation/pages/admin_access_gate.dart';
 import '../../features/booking/presentation/pages/car_booking_page.dart';
 import '../../features/bookings/presentation/pages/my_bookings_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
+import '../../features/legal/presentation/pages/conditions_page.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -23,6 +24,11 @@ final appRouter = GoRouter(
         initialStartTime: state.uri.queryParameters['st'],
         initialEndTime: state.uri.queryParameters['et'],
       ),
+    ),
+    GoRoute(
+      path: '/conditions',
+      name: 'conditions',
+      builder: (context, state) => const ConditionsPage(),
     ),
     GoRoute(
       path: '/my-bookings',

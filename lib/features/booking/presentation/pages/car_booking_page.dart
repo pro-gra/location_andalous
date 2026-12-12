@@ -60,6 +60,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _notes = TextEditingController();
+  bool _acceptedConditions = false;
   final _cin = TextEditingController();
   final _license = TextEditingController();
   final _licenseOn = TextEditingController();
@@ -571,6 +572,16 @@ class _CarBookingPageState extends State<CarBookingPage> {
         const SizedBox(height: 10),
         TextField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse au Maroc', prefixIcon: Icon(Icons.home_outlined))),
         const SizedBox(height: 10),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _acceptedConditions,
+          onChanged: (v) => setState(() => _acceptedConditions = v ?? false),
+          title: Wrap(children: [
+            const Text('J’ai lu et j’accepte les ', style: TextStyle(fontSize: 12)),
+            InkWell(onTap: () => context.push('/conditions'), child: const Text('conditions de location', style: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w800, decoration: TextDecoration.underline))),
+          ]),
+        ),
         TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Message (facultatif)', prefixIcon: Icon(Icons.notes))),
         const SizedBox(height: 16),
         SizedBox(
@@ -599,6 +610,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
     }
     if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
+      return;
+    }
+    if (!_acceptedConditions) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez accepter les conditions de location.')));
       return;
     }
     if (_cin.text.trim().length < 4 || _license.text.trim().length < 4) {
