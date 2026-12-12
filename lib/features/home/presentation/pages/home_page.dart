@@ -13,7 +13,6 @@ import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
 import '../../../chat/presentation/widgets/chat_widget.dart';
 import '../../../../shared/widgets/reveal.dart';
-import '../widgets/gallery_section.dart';
 import '../../../../shared/widgets/car_shuttle.dart';
 
 /// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
@@ -127,16 +126,6 @@ class _HomePageState extends State<HomePage> {
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleetWithLiveRates(context, models)),
             if (_siteContent['showServices'] != false) SliverToBoxAdapter(child: Reveal(child: _buildServices(context))),
-            if (_siteContent['showGallery'] != false)
-              SliverToBoxAdapter(
-                child: Reveal(
-                  child: GallerySection(
-                    eyebrow: _t('GALERIE', 'GALLERY', 'المعرض'),
-                    title: _t('Prenez la route avec style', 'Hit the road in style', 'انطلق بأناقة'),
-                    subtitle: _t('Des routes du Maroc à notre flotte : un aperçu de ce qui vous attend.', 'From the roads of Morocco to our fleet: a glimpse of what awaits you.', 'من طرق المغرب إلى أسطولنا: لمحة عمّا ينتظرك.'),
-                  ),
-                ),
-              ),
             if (_siteContent['showHowItWorks'] != false) SliverToBoxAdapter(child: Reveal(child: _buildHowItWorks(context))),
             if (_siteContent['showShowcase'] != false) SliverToBoxAdapter(child: Reveal(child: _buildMoroccoShowcase(context))),
             if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: Reveal(child: _buildDeliveryCoverage(context))),
@@ -876,7 +865,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 32),
               if (_checkingStock)
-                Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: const CarShuttle(asset: 'assets/images/cars/dacia_sandero/sandero-stepway-black.png')))
+                Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: const CarShuttle()))
               else
               LayoutBuilder(
                 builder: (context, constraints) {

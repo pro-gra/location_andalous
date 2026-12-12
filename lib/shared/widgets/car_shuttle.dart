@@ -7,9 +7,8 @@ import '../../app/theme/app_theme.dart';
 /// A waiting animation: a car drives along a road, turns around at the end and
 /// drives back, again and again.
 class CarShuttle extends StatefulWidget {
-  const CarShuttle({super.key, required this.asset, this.caption});
+  const CarShuttle({super.key, this.caption});
 
-  final String asset;
   final String? caption;
 
   @override
@@ -29,10 +28,10 @@ class _CarShuttleState extends State<CarShuttle> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth;
-      final carW = math.min(240.0, width * .5);
-      final carH = carW * 820 / 1400 * 1.0;
+      const carW = 64.0;
+      const carH = 40.0;
       return SizedBox(
-        height: carH + 54,
+        height: carH + 40,
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) {
@@ -46,16 +45,16 @@ class _CarShuttleState extends State<CarShuttle> with SingleTickerProviderStateM
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: 30,
+                bottom: 18,
                 child: CustomPaint(size: Size(width, 4), painter: _RoadPainter(offset: t * 160 * (forward ? -1 : 1))),
               ),
               Positioned(
                 left: x,
-                bottom: 30 + bob,
+                bottom: 17 + bob,
                 child: Transform(
                   alignment: Alignment.center,
                   transform: Matrix4.diagonal3Values(forward ? 1 : -1, 1, 1),
-                  child: Image.asset(widget.asset, width: carW, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.directions_car_filled_rounded, size: carW * .4, color: AppColors.forest)),
+                  child: const Icon(Icons.directions_car_filled_rounded, size: carW, color: AppColors.forest),
                 ),
               ),
               if (widget.caption != null)
