@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -115,7 +116,9 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
       body: Stack(children: [
       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('siteContent').doc('home').snapshots(),
+        stream: Firebase.apps.isEmpty
+            ? const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty()
+            : FirebaseFirestore.instance.collection('siteContent').doc('home').snapshots(),
         builder: (context, contentSnapshot) {
           _siteContent = contentSnapshot.data?.data() ?? const {};
           return SelectionArea(
