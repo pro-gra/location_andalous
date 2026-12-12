@@ -28,7 +28,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/conditions',
       name: 'conditions',
-      builder: (context, state) => const ConditionsPage(),
+      builder: (context, state) => ConditionsPage(initialLang: state.uri.queryParameters['lang']),
     ),
     GoRoute(
       path: '/my-bookings',

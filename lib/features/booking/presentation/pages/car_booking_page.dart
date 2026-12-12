@@ -534,9 +534,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
           initialValue: _delivery,
           items: const [
             DropdownMenuItem(value: 'Mohammedia', child: Text('Mohammedia')),
-            DropdownMenuItem(value: 'Aïn Harrouda', child: Text('Aïn Harrouda')),
-            DropdownMenuItem(value: 'Zenata', child: Text('Zenata')),
-            DropdownMenuItem(value: 'Mansouria', child: Text('Mansouria')),
             DropdownMenuItem(value: 'Aéroport Mohammed V', child: Text('Aéroport Mohammed V — payant')),
             DropdownMenuItem(value: 'Autre', child: Text('Autre lieu — sur demande')),
           ],

@@ -27,13 +27,11 @@ class ChatWidget extends StatefulWidget {
 
 enum _Mode { bot, form, team }
 
-class _ChatWidgetState extends State<ChatWidget> with SingleTickerProviderStateMixin {
+class _ChatWidgetState extends State<ChatWidget> {
   final _input = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _scroll = ScrollController();
-  late final AnimationController _pulse =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
 
   bool _open = false;
   _Mode _mode = _Mode.bot;
@@ -56,7 +54,6 @@ class _ChatWidgetState extends State<ChatWidget> with SingleTickerProviderStateM
 
   @override
   void dispose() {
-    _pulse.dispose();
     _input.dispose();
     _name.dispose();
     _phone.dispose();
@@ -149,11 +146,7 @@ class _ChatWidgetState extends State<ChatWidget> with SingleTickerProviderStateM
         children: [
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 260),
-            switchInCurve: Curves.easeOutBack,
-            transitionBuilder: (child, anim) => FadeTransition(
-              opacity: anim,
-              child: ScaleTransition(scale: Tween(begin: .88, end: 1.0).animate(anim), alignment: Alignment.bottomRight, child: child),
-            ),
+                        transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
             child: _open
                 ? Material(
                     key: const ValueKey('panel'),
@@ -167,52 +160,24 @@ class _ChatWidgetState extends State<ChatWidget> with SingleTickerProviderStateM
           ),
           const SizedBox(height: 12),
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Tooltip(
-              message: 'WhatsApp',
-              child: Material(
-                color: const Color(0xFF25D366),
-                shape: const CircleBorder(),
-                elevation: 6,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _whatsapp,
-                  child: const Padding(padding: EdgeInsets.all(14), child: Icon(Icons.call_rounded, color: Colors.white, size: 24)),
-                ),
-              ),
-            ),
+            _roundButton(icon: Icons.phone_rounded, color: const Color(0xFF25D366), tooltip: 'WhatsApp', onTap: _whatsapp),
             const SizedBox(width: 10),
-            Stack(alignment: Alignment.center, children: [
-              if (!_open)
-                AnimatedBuilder(
-                  animation: _pulse,
-                  builder: (_, __) => Container(
-                    width: 56 + 26 * _pulse.value,
-                    height: 56 + 26 * _pulse.value,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.forest.withValues(alpha: .28 * (1 - _pulse.value))),
-                  ),
-                ),
-              Material(
-                color: AppColors.forest,
-                shape: const CircleBorder(),
-                elevation: 8,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => setState(() => _open = !_open),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(_open ? Icons.close_rounded : Icons.chat_bubble_rounded, key: ValueKey(_open), color: Colors.white, size: 24),
-                    ),
-                  ),
-                ),
-              ),
-            ]),
+            _roundButton(icon: _open ? Icons.close_rounded : Icons.chat_bubble_rounded, color: AppColors.forest, tooltip: 'Chat', onTap: () => setState(() => _open = !_open)),
           ]),
         ],
       ),
     );
   }
+
+  Widget _roundButton({required IconData icon, required Color color, required String tooltip, required VoidCallback onTap}) => Tooltip(
+        message: tooltip,
+        child: Material(
+          color: color,
+          shape: const CircleBorder(),
+          elevation: 3,
+          child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.all(13), child: Icon(icon, color: Colors.white, size: 22))),
+        ),
+      );
 
   Widget _header() => Container(
         color: AppColors.forest,

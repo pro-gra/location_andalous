@@ -13,7 +13,8 @@ import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
 import '../../../chat/presentation/widgets/chat_widget.dart';
 import '../../../../shared/widgets/reveal.dart';
-import '../widgets/stats_band.dart';
+import '../widgets/gallery_section.dart';
+import '../../../../shared/widgets/car_shuttle.dart';
 
 /// Hero photograph. Drop a large landscape JPG (ideally 3840x2160) at this
 /// path; until it exists the hero falls back to a forest-green gradient.
@@ -125,20 +126,17 @@ class _HomePageState extends State<HomePage> {
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleetWithLiveRates(context, models)),
-            SliverToBoxAdapter(
-              child: StatsBand(
-                vehicles: 9,
-                models: models.length,
-                fromPrice: 200,
-                labels: [
-                  _t('véhicules dans notre parc', 'vehicles in our fleet', 'سيارة في أسطولنا'),
-                  _t('modèles au choix', 'models to choose from', 'طرازات للاختيار'),
-                  _t('à partir de, par jour', 'from, per day', 'ابتداءً من، لليوم'),
-                  _t('prise en charge jusqu’à', 'pick-up until', 'الاستلام حتى'),
-                ],
-              ),
-            ),
             if (_siteContent['showServices'] != false) SliverToBoxAdapter(child: Reveal(child: _buildServices(context))),
+            if (_siteContent['showGallery'] != false)
+              SliverToBoxAdapter(
+                child: Reveal(
+                  child: GallerySection(
+                    eyebrow: _t('GALERIE', 'GALLERY', 'المعرض'),
+                    title: _t('Prenez la route avec style', 'Hit the road in style', 'انطلق بأناقة'),
+                    subtitle: _t('Des routes du Maroc à notre flotte : un aperçu de ce qui vous attend.', 'From the roads of Morocco to our fleet: a glimpse of what awaits you.', 'من طرق المغرب إلى أسطولنا: لمحة عمّا ينتظرك.'),
+                  ),
+                ),
+              ),
             if (_siteContent['showHowItWorks'] != false) SliverToBoxAdapter(child: Reveal(child: _buildHowItWorks(context))),
             if (_siteContent['showShowcase'] != false) SliverToBoxAdapter(child: Reveal(child: _buildMoroccoShowcase(context))),
             if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: Reveal(child: _buildDeliveryCoverage(context))),
@@ -632,7 +630,7 @@ class _HomePageState extends State<HomePage> {
                   mainAxisSpacing: 16,
                   childAspectRatio: columns == 1 ? 1.25 : 1.22,
                   children: [
-                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia et villes voisines', 'Mohammedia and nearby towns', 'المحمدية والمدن المجاورة'), body: _t('Livraison gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Free delivery in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'توصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.'), accent: true),
+                    _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia', 'Mohammedia', 'المحمدية'), body: _t('Livraison gratuite à Mohammedia.', 'Free delivery in Mohammedia.', 'توصيل مجاني في المحمدية.'), accent: true),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=88', icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=88', icon: Icons.location_on_outlined, tag: _t('HORS ZONE GRATUITE', 'OUTSIDE FREE ZONE', 'خارج نطاق التوصيل المجاني'), title: _t('Autres lieux sur demande', 'Other locations on request', 'مناطق أخرى عند الطلب'), body: _t('Pour les villes hors de notre zone de livraison gratuite, contactez-nous. Des frais peuvent s’appliquer selon la distance.', 'For locations outside our free delivery area, contact us. Additional fees may apply depending on distance.', 'للمناطق خارج نطاق التوصيل المجاني، يرجى التواصل معنا. قد تُطبق رسوم حسب المسافة.'), accent: false),
                   ],
@@ -716,12 +714,12 @@ class _HomePageState extends State<HomePage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Icon(Icons.location_on_outlined, color: Color(0xFFB58A4A), size: 27),
         const SizedBox(height: 16),
-        Text(_t('Livraison gratuite dans notre zone locale', 'Free delivery in our local area', 'توصيل مجاني في منطقتنا'), style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
+        Text(_t('Livraison gratuite à Mohammedia', 'Free delivery in Mohammedia', 'توصيل مجاني في المحمدية'), style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 10),
         Text(_t('Profitez de la livraison gratuite à', 'Enjoy free delivery in', 'استفد من التوصيل المجاني في'), style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 13)),
         const SizedBox(height: 18),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final city in ['Mohammedia', 'Aïn Harrouda', 'Zenata', 'Mansouria'])
+          for (final city in ['Mohammedia'])
             Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .09), borderRadius: BorderRadius.circular(30), border: Border.all(color: Colors.white24)), child: Text(city, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
         ]),
         const SizedBox(height: 22),
@@ -873,10 +871,13 @@ class _HomePageState extends State<HomePage> {
                         Text(period, style: const TextStyle(color: AppColors.brassDeep, fontSize: 12, fontWeight: FontWeight.w800)),
                       ]),
                     ),
-                  Text(_stockFailed ? _t('Disponibilités non vérifiées (service indisponible). Réessayez ou contactez l’agence.', 'Availability could not be checked. Try again or contact the agency.', 'تعذر التحقق من التوفر. أعد المحاولة أو اتصل بالوكالة.') : _checkingStock ? _t('Vérification des disponibilités…', 'Checking availability…', 'جارٍ التحقق من التوفر…') : freeCount == 0 && _stock.isNotEmpty ? _t('Aucune voiture libre sur ces dates. Essayez d’autres dates.', 'No car is free on these dates. Try other dates.', 'لا توجد سيارة متوفرة في هذه التواريخ. جرّب تواريخ أخرى.') : _t('$freeCount modèle${freeCount > 1 ? 's' : ''} disponible${freeCount > 1 ? 's' : ''} sur ces dates. Touchez une voiture pour voir ses détails.', '$freeCount model${freeCount > 1 ? 's' : ''} available on these dates. Tap a car to see its details.', '$freeCount طرازات متوفرة في هذه التواريخ. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
+                  if (!_checkingStock) Text(_stockFailed ? _t('Disponibilités non vérifiées (service indisponible). Réessayez ou contactez l’agence.', 'Availability could not be checked. Try again or contact the agency.', 'تعذر التحقق من التوفر. أعد المحاولة أو اتصل بالوكالة.') : _checkingStock ? _t('Vérification des disponibilités…', 'Checking availability…', 'جارٍ التحقق من التوفر…') : freeCount == 0 && _stock.isNotEmpty ? _t('Aucune voiture libre sur ces dates. Essayez d’autres dates.', 'No car is free on these dates. Try other dates.', 'لا توجد سيارة متوفرة في هذه التواريخ. جرّب تواريخ أخرى.') : _t('$freeCount modèle${freeCount > 1 ? 's' : ''} disponible${freeCount > 1 ? 's' : ''} sur ces dates. Touchez une voiture pour voir ses détails.', '$freeCount model${freeCount > 1 ? 's' : ''} available on these dates. Tap a car to see its details.', '$freeCount طرازات متوفرة في هذه التواريخ. اضغط على سيارة لعرض تفاصيلها.'), style: const TextStyle(color: AppColors.muted, fontSize: 14)),
                 ],
               ),
               const SizedBox(height: 32),
+              if (_checkingStock)
+                Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: const CarShuttle(asset: 'assets/images/cars/dacia_sandero/sandero-stepway-black.png')))
+              else
               LayoutBuilder(
                 builder: (context, constraints) {
                   final columns = constraints.maxWidth >= 1000 ? 3 : constraints.maxWidth >= 620 ? 2 : 1;
@@ -937,7 +938,7 @@ class _HomePageState extends State<HomePage> {
     final questions = [
       (_t('Comment réserver une voiture ?', 'How do I book a car?', 'كيف أحجز سيارة؟'), _t('Choisissez vos dates, consultez les modèles proposés puis envoyez votre demande de réservation. Notre équipe vous confirme la disponibilité et les détails.', 'Choose your dates, review the models shown, then send a booking request. Our team will confirm availability and the details.', 'اختر التواريخ، ثم تصفح السيارات وأرسل طلب الحجز. سيؤكد فريقنا التوفر والتفاصيل.')),
       (_t('Ma réservation est-elle confirmée immédiatement ?', 'Is my booking confirmed immediately?', 'هل يتم تأكيد الحجز فوراً؟'), _t('Non. Votre demande doit être vérifiée par notre équipe. La réservation est confirmée uniquement après validation.', 'No. Your request must be reviewed by our team. The booking is confirmed only after approval.', 'لا. يجب مراجعة طلبك من فريقنا، ولا يتم تأكيد الحجز إلا بعد الموافقة.')),
-      (_t('Où la livraison est-elle gratuite ?', 'Where is delivery free?', 'أين يتوفر التوصيل المجاني؟'), _t('La livraison est gratuite à Mohammedia, Aïn Harrouda, Zenata et Mansouria.', 'Delivery is free in Mohammedia, Aïn Harrouda, Zenata and Mansouria.', 'التوصيل مجاني في المحمدية وعين حرودة وزناتة والمنصورية.')),
+      (_t('Où la livraison est-elle gratuite ?', 'Where is delivery free?', 'أين يتوفر التوصيل المجاني؟'), _t('La livraison est gratuite à Mohammedia uniquement. Pour les autres lieux, contactez-nous : des frais peuvent s’appliquer selon la distance.', 'Delivery is free in Mohammedia only. For other places, contact us: fees may apply depending on distance.', 'التوصيل مجاني في المحمدية فقط. للأماكن الأخرى تواصل معنا: قد تُطبق رسوم حسب المسافة.')),
       (_t('Proposez-vous une livraison à l’aéroport ?', 'Do you offer airport delivery?', 'هل توفرون التوصيل إلى المطار؟'), _t('Oui. La prise en charge ou le retour à l’aéroport Mohammed V est proposé comme service payant, sur demande.', 'Yes. Pick-up or drop-off at Mohammed V Airport is available as a paid service on request.', 'نعم، تتوفر خدمة الاستلام أو الإرجاع في مطار محمد الخامس مقابل رسوم وعند الطلب.')),
     ];
     return Container(
@@ -1068,7 +1069,7 @@ class _HomePageState extends State<HomePage> {
               const Divider(color: Color(0x33FFFFFF)),
               const SizedBox(height: 16),
               Wrap(spacing: 18, children: [
-                TextButton(onPressed: () => context.push('/conditions'), child: Text(_t('Conditions de location', 'Rental conditions', 'شروط الإيجار'), style: const TextStyle(color: Color(0xFFE0C58F), fontWeight: FontWeight.w700))),
+                TextButton(onPressed: () => context.push('/conditions?lang=${_language.toLowerCase()}'), child: Text(_t('Conditions de location', 'Rental conditions', 'شروط الإيجار'), style: const TextStyle(color: Color(0xFFE0C58F), fontWeight: FontWeight.w700))),
                 TextButton(onPressed: () => context.push('/my-bookings'), child: Text(_t('Suivre ma demande', 'Track my request', 'تتبع طلبي'), style: const TextStyle(color: Color(0xFFE0C58F), fontWeight: FontWeight.w700))),
               ]),
               Text(_t('© AUTO LOCATION ANDALOUSS — Tous droits réservés.', '© AUTO LOCATION ANDALOUSS — All rights reserved.', '© AUTO LOCATION ANDALOUSS — جميع الحقوق محفوظة.'), style: TextStyle(color: Colors.white54, fontSize: 11)),
