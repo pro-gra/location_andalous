@@ -72,7 +72,6 @@ class _HomePageState extends State<HomePage> {
       final next = <String, int>{};
       raw.forEach((key, value) {
         final m = value as Map;
-        final total = (m['total'] as num?)?.toInt() ?? 0;
         next[key.toString()] = (m['free'] as num?)?.toInt() ?? 0;
       });
       if (!mounted || s != _rangeStart || e != _rangeEnd) return;
