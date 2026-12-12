@@ -428,6 +428,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _createMaintenance() async {
     final messenger = ScaffoldMessenger.of(context);
     final data = await _loadReservations();
+    if (!mounted) return;
     final vehicles = data['vehicles'] as List<Map<String, dynamic>>;
     if (vehicles.isEmpty) {
       if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Initialisez d’abord le parc automobile.')));
