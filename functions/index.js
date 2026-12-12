@@ -21,6 +21,32 @@ const PUBLIC_MODELS = [
   { id: "renault-clio-5", name: "Renault Clio 5", seats: 5, bodyType: "Citadine" },
   { id: "mg-zs", name: "MG ZS", seats: 5, bodyType: "SUV compact" },
 ];
+const WHATSAPP_ACCESS_TOKEN = defineSecret("WHATSAPP_ACCESS_TOKEN");
+const WHATSAPP_PHONE_NUMBER_ID = defineSecret("WHATSAPP_PHONE_NUMBER_ID");
+const WHATSAPP_OWNER_NUMBER = defineSecret("WHATSAPP_OWNER_NUMBER");
+const WHATSAPP_TEMPLATE_NAME = defineSecret("WHATSAPP_TEMPLATE_NAME");
+
+const DEFAULT_RENTAL_DISCOUNTS = [
+  { minDays: 7, percent: 5, enabled: true },
+  { minDays: 14, percent: 10, enabled: true },
+  { minDays: 30, percent: 15, enabled: true },
+];
+
+async function readRentalDiscounts() {
+  const snap = await db.collection("settings").doc("rentalPricing").get();
+  const raw = snap.exists && Array.isArray(snap.data().discountTiers) ? snap.data().discountTiers : DEFAULT_RENTAL_DISCOUNTS;
+  return raw.map((tier) => ({ minDays: Number(tier.minDays), percent: Number(tier.percent), enabled: tier.enabled !== false }))
+    .filter((tier) => Number.isInteger(tier.minDays) && tier.minDays >= 2 && Number.isFinite(tier.percent) && tier.percent >= 0 && tier.percent <= 70 && tier.enabled)
+    .sort((a, b) => b.minDays - a.minDays);
+}
+
+function quoteRental(dailyRateMad, days, tiers) {
+  const subtotalMad = Math.round(dailyRateMad * days);
+  const tier = tiers.find((item) => days >= item.minDays);
+  const discountPercent = tier?.percent ?? 0;
+  const discountMad = Math.round(subtotalMad * discountPercent / 100);
+  return { rentalDays: days, dailyRateMad, subtotalMad, discountPercent, discountMad, estimatedTotalMad: Math.max(0, subtotalMad - discountMad), currency: "MAD" };
+}
 const INITIAL_VEHICLES = [
   ["65703-A-14", "dacia-logan"], ["67205-A-14", "dacia-logan"],
   ["65704-A-14", "dacia-sandero"], ["65705-A-14", "dacia-sandero"],
@@ -294,6 +320,8 @@ exports.initializeAgencyData = onCall(async (request) => {
   return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
 });
 
+exports.getPublicRentalPricing = onCall(async () => ({ discountTiers: await readRentalDiscounts() }));
+
 exports.submitBookingRequest = onCall(async (request) => {
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
@@ -385,8 +413,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
-      estimatedTotalMad: dailyRateMad * days,
-      currency: "MAD",
+      ...quoteRental(dailyRateMad, days, await readRentalDiscounts()),
       status: "pending_review",
       vehicleId: null,
       createdAt: Timestamp.now(),
@@ -404,9 +431,7 @@ exports.submitBookingRequest = onCall(async (request) => {
     endDate: data.endDate,
     startTime: startT.text,
     endTime: endT.text,
-    rentalDays: days,
-    estimatedTotalMad: dailyRateMad * days,
-    currency: "MAD",
+    ...quoteRental(dailyRateMad, days, await readRentalDiscounts()),
   };
 });
 
