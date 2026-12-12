@@ -826,6 +826,110 @@ exports.syncOfficialFleet = onCall(async (request) => {
   return { success: true, removed, kept, total: INITIAL_VEHICLES.length };
 });
 
+exports.updateRentalDiscounts = onCall(async (request) => {
+  await requireAdmin(request);
+  const input = request.data?.discountTiers;
+  if (!Array.isArray(input) || input.length > 12) fail("invalid-argument", "Configurez au maximum 12 paliers.");
+  const tiers = input.map((tier) => ({ minDays: Number(tier.minDays), percent: Number(tier.percent), enabled: tier.enabled !== false }));
+  const seen = new Set();
+  for (const tier of tiers) {
+    if (!Number.isInteger(tier.minDays) || tier.minDays < 2 || tier.minDays > 90 || !Number.isFinite(tier.percent) || tier.percent < 0 || tier.percent > 70 || seen.has(tier.minDays)) fail("invalid-argument", "Durée unique de 2 à 90 jours et remise entre 0 et 70 % requises.");
+    seen.add(tier.minDays);
+  }
+  tiers.sort((a, b) => a.minDays - b.minDays);
+  await db.collection("settings").doc("rentalPricing").set({ discountTiers: tiers, updatedAt: Timestamp.now(), updatedBy: request.auth.uid }, { merge: true });
+  return { success: true, discountTiers: tiers };
+});
+
+exports.listAdminRentalPricing = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("settings").doc("rentalPricing").get();
+  return { discountTiers: await readRentalDiscounts(), configured: snap.exists };
+});
+
+exports.listPublicReviews = onCall(async () => {
+  const snap = await db.collection("reviews").orderBy("createdAt", "desc").limit(50).get();
+  const reviews = snap.docs.filter((doc) => doc.data().status === "published").slice(0, 12).map((doc) => {
+    const item = doc.data();
+    return { id: doc.id, customerName: item.customerName, rating: item.rating, comment: item.comment, createdAt: serializeCallable(item.createdAt) };
+  });
+  return { reviews };
+});
+
+exports.submitCustomerReview = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const rating = Number(request.data?.rating);
+  const comment = cleanText(request.data?.comment, 800);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\\+?[0-9]{8,15}$/.test(phone) || !Number.isInteger(rating) || rating < 1 || rating > 5) fail("invalid-argument", "Informations d’avis invalides.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const bookingDoc = found.docs[0];
+  const booking = bookingDoc.data();
+  if (booking.status !== "completed") fail("failed-precondition", "Vous pourrez noter votre expérience après la fin de la location.");
+  const ref = db.collection("reviews").doc(bookingDoc.id);
+  if ((await ref.get()).exists) fail("already-exists", "Un avis a déjà été envoyé pour cette réservation.");
+  await ref.create({ bookingId: bookingDoc.id, trackingCode: code, customerName: cleanText(booking.customerName, 100), modelName: cleanText(booking.modelName, 100), rating, comment, status: "pending", createdAt: Timestamp.now() });
+  return { success: true, status: "pending" };
+});
+
+exports.listAdminReviews = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("reviews").orderBy("createdAt", "desc").limit(150).get();
+  return { reviews: snap.docs.map((doc) => serializeCallable({ id: doc.id, ...doc.data() })) };
+});
+
+exports.moderateCustomerReview = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const reviewId = cleanText(request.data?.reviewId, 128);
+  const status = cleanText(request.data?.status, 24);
+  if (!reviewId || !["published", "rejected"].includes(status)) fail("invalid-argument", "Action d’avis invalide.");
+  const ref = db.collection("reviews").doc(reviewId);
+  if (!(await ref.get()).exists) fail("not-found", "Avis introuvable.");
+  await ref.update({ status, moderatedBy: admin.uid, moderatedAt: Timestamp.now() });
+  return { success: true, status };
+});
+
+exports.saveBookingSignature = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const signature = cleanText(request.data?.signatureBase64, 650000);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\\+?[0-9]{8,15}$/.test(phone) || !/^data:image\\/png;base64,[A-Za-z0-9+/=]+$/.test(signature)) fail("invalid-argument", "Signature numérique invalide.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const doc = found.docs[0];
+  const booking = doc.data();
+  if (!["confirmed", "active"].includes(booking.status)) fail("failed-precondition", "Le contrat peut être signé après confirmation.");
+  if (booking.customerSignatureAt) fail("already-exists", "Le contrat est déjà signé.");
+  await doc.ref.update({ customerSignatureBase64: signature, customerSignatureAt: Timestamp.now(), customerSignatureMethod: "drawn-on-screen", updatedAt: Timestamp.now() });
+  return { success: true, signedAt: new Date().toISOString() };
+});
+
+exports.notifyOwnerOfNewBooking = onDocumentCreated({
+  document: "bookings/{bookingId}",
+  secrets: [WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_OWNER_NUMBER, WHATSAPP_TEMPLATE_NAME],
+}, async (event) => {
+  const booking = event.data?.data();
+  if (!booking) return;
+  const token = WHATSAPP_ACCESS_TOKEN.value();
+  const phoneNumberId = WHATSAPP_PHONE_NUMBER_ID.value();
+  const owner = WHATSAPP_OWNER_NUMBER.value().replace(/\\D/g, "");
+  const templateName = WHATSAPP_TEMPLATE_NAME.value() || "new_booking_request";
+  if (!token || !phoneNumberId || !owner) { console.error("WhatsApp notification skipped: missing secrets."); return; }
+  const dates = [booking.startDate?.toDate?.().toISOString().slice(0, 10) || "", booking.endDate?.toDate?.().toISOString().slice(0, 10) || ""].join(" → ");
+  const response = await fetch("https://graph.facebook.com/v22.0/" + phoneNumberId + "/messages", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to: owner, type: "template", template: {
+      name: templateName, language: { code: "fr" }, components: [{ type: "body", parameters: [
+        { type: "text", text: cleanText(booking.customerName, 100) },
+        { type: "text", text: cleanText(booking.modelName, 100) },
+        { type: "text", text: dates },
+        { type: "text", text: cleanText(booking.trackingCode, 24) },
+      ] }] } }),
+  });
+  if (!response.ok) { const body = await response.text(); console.error("WhatsApp notification failed:", response.status, body); throw new Error("WhatsApp notification failed: " + response.status); }
+});
 exports.deleteVehicle = onCall(async (request) => {
   await requireAdmin(request);
   const vehicleId = cleanText(request.data?.vehicleId, 128);
