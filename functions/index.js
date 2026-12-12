@@ -757,6 +757,46 @@ exports.upsertVehicle = onCall(async (request) => {
   return { success: true, vehicleId: id };
 });
 
+// Makes the fleet exactly the agency's nine official vehicles: adds the missing
+// ones, corrects their model, and deletes every other vehicle. A vehicle that
+// is on a confirmed/active booking is kept and reported instead of deleted.
+exports.syncOfficialFleet = onCall(async (request) => {
+  await requireAdmin(request);
+  const norm = (v) => String(v || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  const official = new Map(INITIAL_VEHICLES.map(([plate, modelId]) => [norm(plate), { plate, modelId }]));
+  const snap = await db.collection("vehicles").get();
+  const now = Timestamp.now();
+  const removed = [];
+  const kept = [];
+  const seen = new Set();
+
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    const key = norm(data.registrationNumber || doc.id);
+    const wanted = official.get(key);
+    if (wanted && !seen.has(key) && doc.id === wanted.plate.replace(/[^a-zA-Z0-9]/g, "")) {
+      seen.add(key);
+      if (data.modelId !== wanted.modelId) {
+        await doc.ref.set({ modelId: wanted.modelId, updatedAt: now }, { merge: true });
+      }
+      continue;
+    }
+    // Not official (or a duplicate record): delete unless a live booking uses it.
+    const bookings = await db.collection("bookings").where("vehicleId", "==", doc.id).get();
+    const inUse = bookings.docs.some((b) => ACTIVE_STATUSES.includes(b.data().status));
+    if (inUse) {
+      kept.push(data.registrationNumber || doc.id);
+      continue;
+    }
+    await doc.ref.delete();
+    removed.push(data.registrationNumber || doc.id);
+  }
+
+  await seedAgencyData();
+  await db.collection("settings").doc("fleetSeed").set({ done: true, at: now }, { merge: true });
+  return { success: true, removed, kept, total: INITIAL_VEHICLES.length };
+});
+
 exports.deleteVehicle = onCall(async (request) => {
   await requireAdmin(request);
   const vehicleId = cleanText(request.data?.vehicleId, 128);

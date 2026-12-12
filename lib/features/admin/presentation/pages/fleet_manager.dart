@@ -432,6 +432,37 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     return initialVehicles.where((v) => !have.contains(norm(v.registrationNumber))).length;
   }
 
+  /// Plates in the database that are not in the agency's official list of 9.
+  List<String> _extraVehicles() {
+    String norm(Object? v) => v.toString().replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    final official = {for (final v in initialVehicles) norm(v.registrationNumber)};
+    return [
+      for (final v in _vehicles)
+        if (!official.contains(norm(v['registrationNumber']))) '${v['registrationNumber']}',
+    ];
+  }
+
+  Future<void> _syncFleet() async {
+    final ok = await _confirm(
+      'Garder uniquement les 9 véhicules ?',
+      'Les véhicules qui ne sont pas dans votre liste seront supprimés (sauf s’ils ont une réservation confirmée ou en cours). Les 9 voitures de votre tableau seront ajoutées si elles manquent.',
+    );
+    if (!ok) return;
+    setState(() => _busy.add('init'));
+    try {
+      final res = await _functions.httpsCallable('syncOfficialFleet').call();
+      final data = Map<String, dynamic>.from(res.data as Map);
+      final removed = (data['removed'] as List? ?? const []).length;
+      final kept = (data['kept'] as List? ?? const []);
+      await _load(silent: true);
+      _toast('Parc mis à jour : 9 véhicules, $removed supprimé(s).${kept.isEmpty ? '' : ' Gardés car réservés : ${kept.join(', ')}.'}');
+    } catch (e) {
+      _toast(explainAdminError(e));
+    } finally {
+      if (mounted) setState(() => _busy.remove('init'));
+    }
+  }
+
   Future<void> _initialize() async {
     await _run('init', () async {
       await _functions.httpsCallable('initializeAgencyData').call();
@@ -462,16 +493,21 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         const Text('Photos, prix et fiches des modèles, puis les véhicules physiques de l’agence. Tout ce que vous changez ici apparaît sur le site.',
             style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
         const SizedBox(height: 18),
-        if (_missingOfficial() > 0 || _models.isEmpty)
+        if (_missingOfficial() > 0 || _extraVehicles().isNotEmpty || _models.isEmpty)
           _card(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Il manque ${_missingOfficial()} véhicule(s) de votre liste officielle (9 voitures). Un clic les ajoute avec leurs immatriculations ; rien d’existant n’est modifié.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
+              Text(
+                'Votre parc officiel compte 9 voitures. '
+                '${_missingOfficial() > 0 ? 'Il en manque ${_missingOfficial()}. ' : ''}'
+                '${_extraVehicles().isNotEmpty ? '${_extraVehicles().length} véhicule(s) ne sont pas dans votre liste (${_extraVehicles().join(', ')}). ' : ''}'
+                'Un clic supprime les anciens et ajoute les 9 avec leurs immatriculations.',
+                style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6),
+              ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: _busy.contains('init') ? null : _initialize,
-                icon: const Icon(Icons.directions_car_outlined),
-                label: const Text('Ajouter mes 9 véhicules'),
+                onPressed: _busy.contains('init') ? null : _syncFleet,
+                icon: const Icon(Icons.sync_rounded),
+                label: const Text('Garder uniquement mes 9 véhicules'),
               ),
             ]),
           ),
