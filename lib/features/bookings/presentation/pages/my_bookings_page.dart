@@ -138,6 +138,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
   Future<void> _saveSignature() async {
     final bytes = await _signaturePadKey.currentState?.exportPng();
+    if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez dessiner votre signature avant de continuer.')));
       return;
