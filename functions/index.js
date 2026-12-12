@@ -603,22 +603,36 @@ exports.updateBookingStatus = onCall(async (request) => {
     }
 
     let assignedVehicle = null;
+    let chosenVehicleId = vehicleId;
     if (nextStatus === "confirmed") {
-      if (!vehicleId) fail("invalid-argument", "Choisissez un véhicule physique.");
-      const vehicleRef = db.collection("vehicles").doc(vehicleId);
+      const start = booking.startDate.toDate();
+      const end = booking.endDate.toDate();
+      if (!chosenVehicleId) {
+        // One-click accept: pick the first free vehicle of the requested model.
+        const modelVehicles = await transaction.get(
+          db.collection("vehicles").where("modelId", "==", booking.modelId)
+        );
+        for (const doc of modelVehicles.docs) {
+          if (doc.data().status !== "available") continue;
+          if (!(await findConflicts(transaction, doc.id, start, end))) {
+            chosenVehicleId = doc.id;
+            break;
+          }
+        }
+        if (!chosenVehicleId) {
+          fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
+        }
+      }
+      const vehicleRef = db.collection("vehicles").doc(chosenVehicleId);
       const vehicleSnap = await transaction.get(vehicleRef);
       if (!vehicleSnap.exists) fail("not-found", "Véhicule physique introuvable.");
       const vehicle = vehicleSnap.data();
       if (vehicle.modelId !== booking.modelId || vehicle.status === "maintenance" || vehicle.status === "unavailable") {
         fail("failed-precondition", "Ce véhicule ne peut pas être attribué à cette demande.");
       }
-      const conflict = await findConflicts(
-        transaction,
-        vehicleId,
-        booking.startDate.toDate(),
-        booking.endDate.toDate()
-      );
-      if (conflict) fail("already-exists", "Ce véhicule est déjà réservé sur cette période.");
+      if (await findConflicts(transaction, chosenVehicleId, start, end)) {
+        fail("already-exists", "Ce véhicule est déjà réservé sur cette période.");
+      }
       assignedVehicle = vehicle.registrationNumber;
       transaction.update(vehicleRef, { updatedAt: Timestamp.now() });
     }
@@ -626,7 +640,7 @@ exports.updateBookingStatus = onCall(async (request) => {
     transaction.update(bookingRef, {
       status: nextStatus,
       // Keep the assigned vehicle when a confirmed rental starts or finishes.
-      vehicleId: nextStatus === "confirmed" ? vehicleId : (booking.vehicleId ?? null),
+      vehicleId: nextStatus === "confirmed" ? chosenVehicleId : (booking.vehicleId ?? null),
       vehicleRegistration: nextStatus === "confirmed"
         ? assignedVehicle
         : (booking.vehicleRegistration ?? null),

@@ -110,6 +110,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     };
   }
 
+  String _resFilter = 'todo';
+
   Widget _reservationsSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -129,9 +131,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           if (bookings.isEmpty) {
             return _panel('AUCUNE DEMANDE', const Text('Les nouvelles demandes envoyées depuis le site apparaîtront ici.', style: TextStyle(color: AppColors.muted, fontSize: 12)));
           }
+          bool inFilter(Map<String, dynamic> b) {
+            final st = b['status']?.toString();
+            if (_resFilter == 'todo') return st == 'pending_review';
+            if (_resFilter == 'live') return st == 'confirmed' || st == 'active';
+            return st == 'completed' || st == 'rejected' || st == 'cancelled';
+          }
+          int count(String f) { final keep = _resFilter; _resFilter = f; final n = bookings.where(inFilter).length; _resFilter = keep; return n; }
+          final shown = bookings.where(inFilter).toList();
           return Column(
             children: [
-              for (final booking in bookings)
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final f in const [('todo', 'À traiter'), ('live', 'Confirmées / en cours'), ('done', 'Historique')])
+                  ChoiceChip(
+                    label: Text('${f.$2} (${count(f.$1)})'),
+                    selected: _resFilter == f.$1,
+                    onSelected: (_) => setState(() => _resFilter = f.$1),
+                  ),
+              ]),
+              const SizedBox(height: 14),
+              if (shown.isEmpty)
+                _panel('RIEN ICI', Text(_resFilter == 'todo' ? 'Aucune demande à traiter. Tout est à jour.' : 'Aucune réservation dans cette liste.', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+              for (final booking in shown)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _bookingCard(booking, vehicles),
@@ -207,10 +228,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   icon: const Icon(Icons.close_rounded, size: 16),
                   label: const Text('Refuser'),
                 ),
-                FilledButton.icon(
+                TextButton(
                   onPressed: () => _confirmBooking(booking, vehicles),
+                  child: const Text('Choisir la voiture'),
+                ),
+                FilledButton.icon(
+                  onPressed: () => _processBooking(booking, 'confirmed'),
                   icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Confirmer et attribuer'),
+                  label: const Text('Accepter'),
                 ),
               ],
             ),
