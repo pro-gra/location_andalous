@@ -25,6 +25,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('COMMENT ÇA MARCHE'), findsOneWidget);
-    expect(find.text('Mohammedia'), findsWidgets);
+    expect(find.text('DÉPART'), findsOneWidget);
+    expect(find.text('RETOUR'), findsOneWidget);
   });
 }
