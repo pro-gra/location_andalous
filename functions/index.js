@@ -445,7 +445,9 @@ exports.lookupBooking = onCall(async (request) => {
   if (snap.empty || snap.docs[0].data().phoneLookup !== phone) {
     fail("not-found", "Aucune réservation trouvée avec ces informations.");
   }
-  const b = snap.docs[0].data();
+  const bookingDoc = snap.docs[0];
+  const b = bookingDoc.data();
+  const reviewSnap = await db.collection("reviews").doc(bookingDoc.id).get();
   return {
     trackingCode: b.trackingCode,
     modelName: b.modelName,
@@ -453,6 +455,12 @@ exports.lookupBooking = onCall(async (request) => {
     endDate: b.endDate.toDate().toISOString().slice(0, 10),
     status: b.status,
     estimatedTotalMad: b.estimatedTotalMad,
+    subtotalMad: b.subtotalMad,
+    discountPercent: b.discountPercent ?? 0,
+    discountMad: b.discountMad ?? 0,
+    customerSignatureBase64: b.customerSignatureBase64 ?? null,
+    customerSignatureAt: b.customerSignatureAt != null,
+    reviewStatus: reviewSnap.exists ? reviewSnap.data().status : null,
     currency: b.currency,
     deliveryLocation: b.deliveryLocation,
   };
