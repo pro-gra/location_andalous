@@ -149,7 +149,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildNavigation(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 760;
+        final compact = constraints.maxWidth < 1500;
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.cream,
@@ -158,7 +158,7 @@ class _HomePageState extends State<HomePage> {
           padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 10),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1220),
+              constraints: const BoxConstraints(maxWidth: 1500),
               child: Row(
                 children: [
                   const _BrandMark(),
