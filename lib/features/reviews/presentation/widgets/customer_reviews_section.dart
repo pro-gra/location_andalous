@@ -44,7 +44,7 @@ class CustomerReviewsSection extends StatelessWidget {
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE7E2D8))),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('★' * ((review['rating'] as num?)?.toInt() ?? 0), style: const TextStyle(color: Color(0xFFB58A4A), fontSize: 19, letterSpacing: 2)),
+                          Text(List.filled((review['rating'] as num?)?.toInt() ?? 0, '★').join(), style: const TextStyle(color: Color(0xFFB58A4A), fontSize: 19, letterSpacing: 2)),
                           const SizedBox(height: 10),
                           Text('${review['comment'] ?? ''}', style: const TextStyle(color: Color(0xFF35443D), height: 1.6, fontSize: 13)),
                           const SizedBox(height: 14),
