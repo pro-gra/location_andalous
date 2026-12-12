@@ -132,7 +132,7 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('${review['customerName'] ?? 'Client'} · ${review['modelName'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800))),
-          Text('★' * rating, style: const TextStyle(color: Color(0xFFB58A4A), fontSize: 17)),
+          Text(List.filled(rating, '★').join(), style: const TextStyle(color: Color(0xFFB58A4A), fontSize: 17)),
         ]),
         if ('${review['comment'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 7), child: Text('${review['comment']}', style: const TextStyle(fontSize: 12, height: 1.5))),
         const SizedBox(height: 8),
