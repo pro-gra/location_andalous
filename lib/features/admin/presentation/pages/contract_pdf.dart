@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -75,6 +76,10 @@ Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
   final rate = _s(booking['dailyRateMad']);
   final days = _s(booking['rentalDays']);
   final total = _s(booking['estimatedTotalMad']);
+  final signatureData = _s(booking['customerSignatureBase64']);
+  final signatureImage = signatureData.startsWith('data:image/png;base64,')
+      ? pw.MemoryImage(base64Decode(signatureData.substring('data:image/png;base64,'.length)))
+      : null;
 
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,
@@ -198,6 +203,12 @@ Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
           child: box(
             pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Text('Signature du Client', style: bold),
+              if (signatureImage != null) ...[
+                pw.SizedBox(height: 5),
+                pw.Image(signatureImage, height: 48, fit: pw.BoxFit.contain),
+                pw.Text('Signé numériquement le : ${_s(booking['customerSignatureAt'])}', style: const pw.TextStyle(fontSize: 6)),
+              ] else
+                pw.Text('Signature à recueillir', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
             ]),
             height: 92,
           ),
