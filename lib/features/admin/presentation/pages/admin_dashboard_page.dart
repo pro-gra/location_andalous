@@ -247,11 +247,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   onPressed: () => _confirmBooking(booking),
                   child: const Text('Confirmer automatiquement'),
                 ),
-                FilledButton.icon(
-                  onPressed: () => _processBooking(booking, 'confirmed'),
-                  icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Accepter'),
-                ),
               ],
             ),
           ] else if (status == 'confirmed') ...[
