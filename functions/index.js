@@ -932,6 +932,7 @@ exports.saveBookingSignature = onCall(async (request) => {
 
 exports.notifyOwnerOfNewBooking = onDocumentCreated({
   document: "bookings/{bookingId}",
+  retry: true,
   secrets: [WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_OWNER_NUMBER, WHATSAPP_TEMPLATE_NAME],
 }, async (event) => {
   const booking = event.data?.data();
