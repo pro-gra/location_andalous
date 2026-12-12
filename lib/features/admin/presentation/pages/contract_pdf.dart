@@ -158,7 +158,7 @@ Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
             field('Date de Retour', _fr(booking['endDate'])),
             field('Heure de Retour', _s(booking['endTime'])),
             field('Prolongation', ''),
-            field('Facturation', days.isEmpty ? '' : '$days Jrs X ${rate.isEmpty ? '' : '$rate'} Dhs = $total Dhs'),
+            field('Facturation', days.isEmpty ? '' : '$days Jrs X $rate Dhs = $total Dhs'),
             pw.SizedBox(height: 4),
             pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Expanded(child: pw.Text('ACCESSOIRES :', style: bold)),
