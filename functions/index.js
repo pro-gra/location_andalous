@@ -9,6 +9,9 @@ setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
 
 const db = getFirestore();
 const ACTIVE_STATUSES = ["confirmed", "active"];
+// A pending request keeps a car reserved only this long, so an unanswered
+// customer never blocks a car forever. After that the car is bookable again.
+const PENDING_HOLD_HOURS = 24;
 const PUBLIC_MODELS = [
   { id: "dacia-logan", name: "Dacia Logan", seats: 5, bodyType: "Berline" },
   { id: "dacia-sandero", name: "Dacia Sandero", seats: 5, bodyType: "Citadine surélevée" },
@@ -156,8 +159,11 @@ async function modelStock(reader, modelId, start, end) {
   const pendingSnap = await reader.get(
     db.collection("bookings").where("modelId", "==", modelId).where("status", "==", "pending_review")
   );
+  const holdSince = Date.now() - PENDING_HOLD_HOURS * 3600 * 1000;
   const pending = pendingSnap.docs.filter((doc) => {
     const b = doc.data();
+    const created = storedDateToDate(b.createdAt);
+    if (created && created.getTime() < holdSince) return false;
     const bs = storedDateToDate(b.startDate);
     const be = storedDateToDate(b.endDate);
     if (!bs || !be) return true;

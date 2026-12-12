@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'admin_error_box.dart';
+import 'contract_pdf.dart';
 import 'fleet_manager.dart';
 import 'website_content_section.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -216,6 +217,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           if (booking['vehicleRegistration'] != null) ...[
             const SizedBox(height: 9),
             Text('Véhicule attribué : ${booking['vehicleRegistration']}', style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w800)),
+          ],
+          if (status == 'confirmed' || status == 'active' || status == 'completed') ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => printRentalContract(booking),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+              label: const Text('Contrat PDF'),
+            ),
           ],
           if (pending) ...[
             const SizedBox(height: 15),
