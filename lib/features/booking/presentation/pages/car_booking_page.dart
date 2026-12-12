@@ -77,6 +77,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   int? _free;
   bool _checking = false;
   List<Map<String, dynamic>> _discountTiers = const [];
+  double? _dailyRateOverride;
 
   bool get _soldOut => _free != null && _free! < 1;
 
@@ -128,7 +129,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
     final end = _end;
     if (start == null || end == null || !end.isAfter(start)) return const SizedBox.shrink();
     final days = end.difference(start).inDays;
-    final subtotal = (model.dailyRateMad * days).round();
+    final dailyRate = _dailyRateOverride ?? model.dailyRateMad ?? 200;
+    final subtotal = (dailyRate * days).round();
     final tiers = _discountTiers.where((t) => t['enabled'] != false && days >= (t['minDays'] as num? ?? 999).toInt()).toList()
       ..sort((a, b) => (b['minDays'] as num).compareTo(a['minDays'] as num));
     final percent = tiers.isEmpty ? 0.0 : (tiers.first['percent'] as num).toDouble();
@@ -142,7 +144,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ESTIMATION EN LIGNE', style: TextStyle(color: AppColors.green, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
-        Row(children: [const Expanded(child: Text('Tarif journalier')), Text('${model.dailyRateMad.round()} MAD')]),
+        Row(children: [const Expanded(child: Text('Tarif journalier')), Text('${dailyRate.round()} MAD')]),
         Row(children: [const Expanded(child: Text('Durée')), Text('$days jour(s)')]),
         Row(children: [const Expanded(child: Text('Sous-total')), Text('$subtotal MAD')]),
         if (percent > 0) Row(children: [Expanded(child: Text('Remise longue durée ($percent %)')), Text('- $discount MAD', style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800))]),
@@ -157,9 +159,14 @@ class _CarBookingPageState extends State<CarBookingPage> {
   Future<void> _loadUploadedPhotos() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
-      final urls = doc.data()?['imageUrls'];
-      if (urls is List && mounted) {
-        setState(() => _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList());
+      final data = doc.data() ?? {};
+      final urls = data['imageUrls'];
+      final rate = data['dailyRateMad'];
+      if (mounted) {
+        setState(() {
+          if (urls is List) _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList();
+          if (rate is num && rate >= 200) _dailyRateOverride = rate.toDouble();
+        });
       }
     } catch (_) {
       // Not published yet or offline: the bundled photos are used.
