@@ -78,17 +78,19 @@ function dayCount(start, end) {
 // needs between one customer's return and the next customer's pick-up.
 const OPEN_HOUR = 8;
 const CLOSE_HOUR = 22;
+// Returns must be done by 19:00 (a late-return penalty applies after that).
+const RETURN_CLOSE_HOUR = 19;
 const TURNAROUND_HOURS = 2;
 const DEFAULT_START_TIME = "08:00";
 const DEFAULT_END_TIME = "19:00";
 
-function parseTime(value, field, fallback) {
+function parseTime(value, field, fallback, closeHour = CLOSE_HOUR) {
   const raw = value === undefined || value === null || value === "" ? fallback : value;
   const m = typeof raw === "string" ? /^(\d{2}):(\d{2})$/.exec(raw) : null;
   if (!m) fail("invalid-argument", `Heure invalide: ${field}.`);
   const minutes = Number(m[1]) * 60 + Number(m[2]);
-  if (Number(m[2]) > 59 || minutes < OPEN_HOUR * 60 || minutes > CLOSE_HOUR * 60) {
-    fail("invalid-argument", `L'heure de ${field} doit être entre ${OPEN_HOUR}h00 et ${CLOSE_HOUR}h00.`);
+  if (Number(m[2]) > 59 || minutes < OPEN_HOUR * 60 || minutes > closeHour * 60) {
+    fail("invalid-argument", `L'heure de ${field} doit être entre ${OPEN_HOUR}h00 et ${closeHour}h00.`);
   }
   return { text: raw, minutes };
 }
@@ -220,7 +222,7 @@ exports.getModelAvailability = onCall(async (request) => {
   const endDay = parseDate(request.data?.endDate, "retour");
   if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
   const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME).minutes);
-  const end = withTime(endDay, parseTime(request.data?.endTime, "retour", DEFAULT_END_TIME).minutes);
+  const end = withTime(endDay, parseTime(request.data?.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR).minutes);
   await ensureFleetSeeded();
   const snap = await db.collection("carModels").get();
   const ids = new Set(PUBLIC_MODELS.map((m) => m.id));
@@ -306,7 +308,7 @@ exports.submitBookingRequest = onCall(async (request) => {
   const startDay = parseDate(data.startDate, "départ");
   const endDay = parseDate(data.endDate, "retour");
   const startT = parseTime(data.startTime, "départ", DEFAULT_START_TIME);
-  const endT = parseTime(data.endTime, "retour", DEFAULT_END_TIME);
+  const endT = parseTime(data.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR);
   const start = withTime(startDay, startT.minutes);
   const end = withTime(endDay, endT.minutes);
   const cin = cleanText(data.cin, 20).toUpperCase().replace(/\s/g, "");

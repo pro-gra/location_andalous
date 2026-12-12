@@ -442,6 +442,38 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     ];
   }
 
+  Future<void> _editPrice(String id, Object? current) async {
+    final c = TextEditingController(text: '${current ?? 200}');
+    final key = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Prix · ${_modelName(id)}'),
+        content: Form(
+          key: key,
+          child: TextFormField(
+            controller: c,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Prix par jour (MAD)', suffixText: 'MAD'),
+            validator: (v) {
+              final n = int.tryParse((v ?? '').trim());
+              return (n == null || n < 200 || n > 20000) ? 'Entre 200 et 20000 MAD' : null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run('model-$id', () async {
+      await _functions.httpsCallable('updateModelDetails').call({'modelId': id, 'dailyRateMad': int.parse(c.text.trim())});
+    }, ok: 'Prix mis à jour. Il est visible tout de suite sur le site.');
+  }
+
   Future<void> _syncFleet() async {
     final ok = await _confirm(
       'Garder uniquement les 9 véhicules ?',
@@ -488,9 +520,9 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Parc automobile', style: TextStyle(color: AppColors.ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+        const Text('Voitures et tarifs', style: TextStyle(color: AppColors.ink, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.6)),
         const SizedBox(height: 7),
-        const Text('Photos, prix et fiches des modèles, puis les véhicules physiques de l’agence. Tout ce que vous changez ici apparaît sur le site.',
+        const Text('Tout ce qui concerne la location : prix par jour, photos et fiches de chaque modèle, véhicules, blocages de dates. Tout ce que vous changez ici apparaît sur le site.',
             style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
         const SizedBox(height: 18),
         if (_missingOfficial() > 0 || _extraVehicles().isNotEmpty || _models.isEmpty)
@@ -545,8 +577,23 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_modelName(id), style: const TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w900)),
             const SizedBox(height: 3),
-            Text('$rate MAD / jour · $count véhicule${count > 1 ? 's' : ''}${hidden ? ' · MASQUÉ DU SITE' : ''}',
-                style: TextStyle(color: hidden ? const Color(0xFF9F3028) : AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+            Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              InkWell(
+                onTap: busy ? null : () => _editPrice(id, rate),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$rate MAD / jour', style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w900)),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.edit_outlined, size: 13, color: AppColors.green),
+                  ]),
+                ),
+              ),
+              Text('$count véhicule${count > 1 ? 's' : ''}${hidden ? ' · MASQUÉ DU SITE' : ''}',
+                  style: TextStyle(color: hidden ? const Color(0xFF9F3028) : AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
           ]),
         ),
         OutlinedButton.icon(

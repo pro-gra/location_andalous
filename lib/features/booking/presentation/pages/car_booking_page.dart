@@ -68,7 +68,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _address = TextEditingController();
   final _passport = TextEditingController();
   late String _startTime = kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00';
-  late String _endTime = kTimeSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
+  late String _endTime = kReturnSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
   String _delivery = 'Mohammedia';
   int _variantIndex = 0;
   bool _isSubmitting = false;
@@ -522,10 +522,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
         Row(children: [
           Expanded(child: TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); })),
           const SizedBox(width: 10),
-          Expanded(child: TimeSlotField(label: 'HEURE DE RETOUR', value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); })),
+          Expanded(child: TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); })),
         ]),
         const SizedBox(height: 6),
-        const Text('Ouvert de 8h à 22h. Une voiture est de nouveau disponible 2 heures après le retour de la location précédente.', style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
+        const Text('Départ de 8h à 22h, retour au plus tard à 19h. Une voiture est de nouveau disponible 2 heures après le retour de la location précédente.', style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
         const SizedBox(height: 12),
         const Text('LIEU DE LIVRAISON', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
         const SizedBox(height: 7),

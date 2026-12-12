@@ -353,7 +353,7 @@ class _HomePageState extends State<HomePage> {
                 _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
                 TimeSlotField(label: _t('HEURE DÉPART', 'PICK-UP TIME', 'ساعة الاستلام'), value: _startTime, onChanged: (v) => setState(() { _startTime = v; _hasSearched = false; })),
                 _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
-                TimeSlotField(label: _t('HEURE RETOUR', 'RETURN TIME', 'ساعة الإرجاع'), value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; })),
+                TimeSlotField(label: _t('HEURE RETOUR (max 19h)', 'RETURN TIME (by 7pm)', 'ساعة الإرجاع (حتى 7 مساءً)'), slots: kReturnSlots, value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; })),
               ];
               if (stacked) {
                 return Column(

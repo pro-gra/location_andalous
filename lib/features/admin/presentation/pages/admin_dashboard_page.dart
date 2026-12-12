@@ -15,8 +15,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Tarifs', 'Site internet'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.price_change_outlined, Icons.web_outlined];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -89,8 +89,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 4: return _customersSection();
       case 5: return _maintenanceSection();
       case 6: return _financeSection();
-      case 7: return _pricingSection();
-      case 8: return const WebsiteContentSection();
+      case 7: return const WebsiteContentSection();
       default: return _overview();
     }
   }
@@ -604,66 +603,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     amount.dispose();
     note.dispose();
     category.dispose();
-  }
-
-  Widget _pricingSection() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _pageIntro('Tarifs et catalogue', 'Gérez les tarifs journaliers en MAD. Le tarif minimum de lancement est de 200 MAD par jour.'),
-      const SizedBox(height: 20),
-      FutureBuilder<dynamic>(
-        future: FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('listAdminModels').call(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()));
-          if (snapshot.hasError) return AdminErrorBox(error: snapshot.error, onRetry: () => setState(() {}));
-          final models = List<Map<String, dynamic>>.from((snapshot.data.data as Map)['models'].map((e) => Map<String, dynamic>.from(e as Map)));
-          return _panel('TARIFS JOURNALIERS', Column(children: [
-            for (final model in models)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.directions_car_outlined, color: AppColors.green),
-                title: Text(model['name']?.toString() ?? model['id'].toString(), style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w800)),
-                subtitle: Text(model['isPublished'] == true ? 'Visible sur le site' : 'Masqué du site', style: const TextStyle(color: AppColors.muted, fontSize: 10)),
-                trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text('${model['dailyRateMad'] ?? '—'} MAD / jour', style: const TextStyle(color: AppColors.forestDeep, fontSize: 12, fontWeight: FontWeight.w900)),
-                  IconButton(onPressed: () => _editModelPrice(model), icon: const Icon(Icons.edit_outlined, color: AppColors.brass)),
-                ]),
-              ),
-          ]));
-        },
-      ),
-    ],
-  );
-
-  Future<void> _editModelPrice(Map<String, dynamic> model) async {
-    final controller = TextEditingController(text: model['dailyRateMad']?.toString() ?? '200');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Tarif · ${model['name']}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Prix par jour (MAD)', helperText: 'Minimum autorisé : 200 MAD'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
-        ],
-      ),
-    );
-    final price = double.tryParse(controller.text.replaceAll(',', '.'));
-    if (ok == true && price != null) {
-      try {
-        await FirebaseFunctions.instanceFor(region: 'europe-west1')
-            .httpsCallable('updateModelPricing')
-            .call({'modelId': model['id'], 'dailyRateMad': price});
-        if (mounted) setState(() {});
-      } on FirebaseFunctionsException catch (e) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Tarif invalide.')));
-      }
-    }
-    controller.dispose();
   }
 
   Widget _overview() => FutureBuilder<Map<String, dynamic>>(
