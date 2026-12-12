@@ -12,6 +12,7 @@ import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
 import '../../../chat/presentation/widgets/chat_widget.dart';
+import '../../../reviews/presentation/widgets/customer_reviews_section.dart';
 import '../../../../shared/widgets/reveal.dart';
 import '../../../../shared/widgets/car_shuttle.dart';
 
@@ -72,7 +73,7 @@ class _HomePageState extends State<HomePage> {
       raw.forEach((key, value) {
         final m = value as Map;
         final total = (m['total'] as num?)?.toInt() ?? 0;
-        if (total > 0) next[key.toString()] = (m['free'] as num?)?.toInt() ?? 0;
+        next[key.toString()] = (m['free'] as num?)?.toInt() ?? 0;
       });
       if (!mounted || s != _rangeStart || e != _rangeEnd) return;
       setState(() { _stock = next; _checkingStock = false; });
@@ -131,6 +132,7 @@ class _HomePageState extends State<HomePage> {
             if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: Reveal(child: _buildDeliveryCoverage(context))),
             if (_siteContent['showFaq'] != false) SliverToBoxAdapter(child: Reveal(child: _buildFaq(context))),
             if (_siteContent['showTrust'] != false) SliverToBoxAdapter(child: Reveal(child: _buildTrustSection(context))),
+            SliverToBoxAdapter(child: const CustomerReviewsSection()),
             SliverToBoxAdapter(child: _buildFooter(context)),
               ],
             ),
@@ -817,9 +819,9 @@ class _HomePageState extends State<HomePage> {
     // Show only the cars that are really free for these dates and hours.
     // If the check could not run, show everything (the server still refuses
     // a sold-out car when the request is sent).
-    final models = _checkingStock
+    final models = (_checkingStock || _stockFailed)
         ? <CarModel>[]
-        : allModels.where((m) => _stockFailed || (_stock[m.id] ?? 1) > 0).toList();
+        : allModels.where((m) => (_stock[m.id] ?? 0) > 0).toList();
     final freeCount = models.length;
     final compact = MediaQuery.sizeOf(context).width < 700;
     final start = _rangeStart;
