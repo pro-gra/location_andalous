@@ -598,7 +598,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
         TextField(
           controller: _phone,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(labelText: 'Téléphone / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
+          decoration: const InputDecoration(labelText: 'Téléphone', prefixIcon: Icon(Icons.phone_outlined)),
         ),
         const SizedBox(height: 10),
         const SizedBox(height: 4),
