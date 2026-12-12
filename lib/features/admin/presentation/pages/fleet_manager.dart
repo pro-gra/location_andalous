@@ -425,6 +425,13 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     }, ok: 'Véhicule supprimé.');
   }
 
+  /// How many of the agency's 9 official plates are not in the database yet.
+  int _missingOfficial() {
+    String norm(Object? v) => v.toString().replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    final have = {for (final v in _vehicles) norm(v['registrationNumber'])};
+    return initialVehicles.where((v) => !have.contains(norm(v.registrationNumber))).length;
+  }
+
   Future<void> _initialize() async {
     await _run('init', () async {
       await _functions.httpsCallable('initializeAgencyData').call();
@@ -455,16 +462,16 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         const Text('Photos, prix et fiches des modèles, puis les véhicules physiques de l’agence. Tout ce que vous changez ici apparaît sur le site.',
             style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
         const SizedBox(height: 18),
-        if (_vehicles.isEmpty || _models.isEmpty)
+        if (_missingOfficial() > 0 || _models.isEmpty)
           _card(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Ajoutez automatiquement les modèles et véhicules de départ. Vous pourrez ensuite tout modifier.',
+              Text('Il manque ${_missingOfficial()} véhicule(s) de votre liste officielle (9 voitures). Un clic les ajoute avec leurs immatriculations ; rien d’existant n’est modifié.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.6)),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: _busy.contains('init') ? null : _initialize,
                 icon: const Icon(Icons.directions_car_outlined),
-                label: const Text('Ajouter les véhicules de l’agence'),
+                label: const Text('Ajouter mes 9 véhicules'),
               ),
             ]),
           ),
