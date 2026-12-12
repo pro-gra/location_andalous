@@ -76,6 +76,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   // Free units for the chosen dates: null = not checked / unknown.
   int? _free;
   bool _checking = false;
+  List<Map<String, dynamic>> _discountTiers = const [];
 
   bool get _soldOut => _free != null && _free! < 1;
 
@@ -111,6 +112,48 @@ class _CarBookingPageState extends State<CarBookingPage> {
   /// Photos published from the admin (empty until the agency uploads some).
   List<String> _uploaded = const [];
 
+  Future<void> _loadDiscountTiers() async {
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getPublicRentalPricing').call();
+      final rows = (result.data as Map)['discountTiers'] as List? ?? const [];
+      if (mounted) setState(() => _discountTiers = rows.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+    } catch (_) {
+      // The final price is recalculated and validated by the server on submission.
+    }
+  }
+
+  Widget _priceEstimate(CarModel model) {
+    final start = _start;
+    final end = _end;
+    if (start == null || end == null || !end.isAfter(start)) return const SizedBox.shrink();
+    final days = end.difference(start).inDays;
+    final subtotal = (model.dailyRateMad * days).round();
+    final tiers = _discountTiers.where((t) => t['enabled'] != false && days >= (t['minDays'] as num? ?? 999).toInt()).toList()
+      ..sort((a, b) => (b['minDays'] as num).compareTo(a['minDays'] as num));
+    final percent = tiers.isEmpty ? 0.0 : (tiers.first['percent'] as num).toDouble();
+    final discount = (subtotal * percent / 100).round();
+    final total = subtotal - discount;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.hairline)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ESTIMATION EN LIGNE', style: TextStyle(color: AppColors.green, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Row(children: [const Expanded(child: Text('Tarif journalier')), Text('${model.dailyRateMad.round()} MAD')]),
+        Row(children: [const Expanded(child: Text('Durée')), Text('$days jour(s)')]),
+        Row(children: [const Expanded(child: Text('Sous-total')), Text('$subtotal MAD')]),
+        if (percent > 0) Row(children: [Expanded(child: Text('Remise longue durée ($percent %)')), Text('- $discount MAD', style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800))]),
+        const Divider(height: 18),
+        Row(children: [const Expanded(child: Text('TOTAL ESTIMÉ', style: TextStyle(fontWeight: FontWeight.w900))), Text('$total MAD', style: const TextStyle(fontSize: 20, color: AppColors.forestDeep, fontWeight: FontWeight.w900))]),
+        const SizedBox(height: 5),
+        const Text('Le montant final est recalculé par le serveur lors de l’envoi de la demande.', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+      ]),
+    );
+  }
+
   Future<void> _loadUploadedPhotos() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
@@ -127,6 +170,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   void initState() {
     super.initState();
     _loadUploadedPhotos();
+    _loadDiscountTiers();
     if (_start != null && _end != null) _checkStock();
     // Never let a stale link push the calendar before today.
     if (_focused.isBefore(_firstDay)) _focused = _firstDay;
@@ -526,6 +570,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
           Expanded(child: TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); })),
         ]),
         const SizedBox(height: 6),
+        _priceEstimate(model),
+        const SizedBox(height: 8),
         const Text('Départ de 8h à 22h, retour au plus tard à 19h. Une voiture est de nouveau disponible 2 heures après le retour de la location précédente.', style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
         const SizedBox(height: 12),
         const Text('LIEU DE LIVRAISON', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
