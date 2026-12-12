@@ -18,6 +18,12 @@ void main() {
     expect(find.text('MG ZS'), findsNothing);
     expect(find.text('Economy'), findsNothing);
     expect(find.text('SUV'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('COMMENT ÇA MARCHE'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('COMMENT ÇA MARCHE'), findsOneWidget);
     expect(find.text('Mohammedia'), findsWidgets);
   });
