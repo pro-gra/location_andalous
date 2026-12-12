@@ -143,7 +143,7 @@ class _ReviewSubmissionDialogState extends State<_ReviewSubmissionDialog> {
     setState(() { _sending = true; _error = null; });
     try {
       final code = _code.text.trim().toUpperCase().replaceAll(' ', '');
-      final phone = _phone.text.trim().replaceAll(RegExp(r'[\\s().-]'), '');
+      final phone = _phone.text.trim().replaceAll(RegExp(r'[\s().-]'), '');
       await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('submitCustomerReview')
           .call({
