@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+
+/// Opening hours for pick-up and return: 08:00 to 22:00, every 30 minutes.
+final List<String> kTimeSlots = [
+  for (var m = 8 * 60; m <= 22 * 60; m += 30)
+    '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}',
+];
+
+/// A compact "label + hour" selector styled like the homepage search fields.
+class TimeSlotField extends StatelessWidget {
+  const TimeSlotField({super.key, required this.label, required this.value, required this.onChanged});
+
+  final String label;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(color: const Color(0xFFF6F4EF), borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          const Icon(Icons.schedule_rounded, color: Color(0xFF245B4B), size: 19),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(color: Color(0xFF718079), fontSize: 9, letterSpacing: 1.1, fontWeight: FontWeight.w900)),
+              DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: kTimeSlots.contains(value) ? value : kTimeSlots.first,
+                  isDense: true,
+                  isExpanded: true,
+                  menuMaxHeight: 320,
+                  style: const TextStyle(color: Color(0xFF172521), fontSize: 12, fontWeight: FontWeight.w800),
+                  items: [for (final t in kTimeSlots) DropdownMenuItem(value: t, child: Text(t))],
+                  onChanged: (v) {
+                    if (v != null) onChanged(v);
+                  },
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      );
+}

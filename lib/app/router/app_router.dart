@@ -20,6 +20,8 @@ final appRouter = GoRouter(
         modelId: state.pathParameters['modelId']!,
         initialStart: CarBookingPage.parseDate(state.uri.queryParameters['start']),
         initialEnd: CarBookingPage.parseDate(state.uri.queryParameters['end']),
+        initialStartTime: state.uri.queryParameters['st'],
+        initialEndTime: state.uri.queryParameters['et'],
       ),
     ),
     GoRoute(

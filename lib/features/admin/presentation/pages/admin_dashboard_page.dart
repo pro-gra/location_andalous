@@ -204,7 +204,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             children: [
               _bookingInfo(Icons.person_outline, booking['customerName']?.toString() ?? '—'),
               _bookingInfo(Icons.phone_outlined, booking['phone']?.toString() ?? '—'),
-              _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} → ${booking['endDate']}'),
+              _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} ${booking['startTime'] ?? ''} → ${booking['endDate']} ${booking['endTime'] ?? ''}'),
+              if ((booking['cin']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.badge_outlined, 'CIN ${booking['cin']}'),
               _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
               _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD'),
               _bookingInfo(Icons.confirmation_number_outlined, booking['trackingCode']?.toString() ?? '—'),

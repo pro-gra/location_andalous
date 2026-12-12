@@ -74,6 +74,46 @@ function dayCount(start, end) {
   return Math.ceil((end.getTime() - start.getTime()) / 86400000);
 }
 
+// Opening hours for pick-up and return, and the cleaning/handover gap a car
+// needs between one customer's return and the next customer's pick-up.
+const OPEN_HOUR = 8;
+const CLOSE_HOUR = 22;
+const TURNAROUND_HOURS = 2;
+const DEFAULT_START_TIME = "08:00";
+const DEFAULT_END_TIME = "19:00";
+
+function parseTime(value, field, fallback) {
+  const raw = value === undefined || value === null || value === "" ? fallback : value;
+  const m = typeof raw === "string" ? /^(\d{2}):(\d{2})$/.exec(raw) : null;
+  if (!m) fail("invalid-argument", `Heure invalide: ${field}.`);
+  const minutes = Number(m[1]) * 60 + Number(m[2]);
+  if (Number(m[2]) > 59 || minutes < OPEN_HOUR * 60 || minutes > CLOSE_HOUR * 60) {
+    fail("invalid-argument", `L'heure de ${field} doit être entre ${OPEN_HOUR}h00 et ${CLOSE_HOUR}h00.`);
+  }
+  return { text: raw, minutes };
+}
+
+// Agency wall-clock time stored as a plain Date (all comparisons use the same
+// convention, so no timezone conversion is needed).
+function withTime(dateOnly, minutes) {
+  return new Date(dateOnly.getTime() + minutes * 60000);
+}
+
+// Real start / end of a stored booking, including pick-up and return hours.
+function bookingWindow(booking) {
+  const sd = storedDateToDate(booking.startDate);
+  const ed = storedDateToDate(booking.endDate);
+  if (!sd || !ed) return null;
+  const toMin = (t, fb) => {
+    const m = typeof t === "string" ? /^(\d{2}):(\d{2})$/.exec(t) : null;
+    return m ? Number(m[1]) * 60 + Number(m[2]) : fb;
+  };
+  return {
+    start: withTime(sd, toMin(booking.startTime, 8 * 60)),
+    end: withTime(ed, toMin(booking.endTime, 19 * 60)),
+  };
+}
+
 async function requireAdmin(request) {
   if (!request.auth) fail("unauthenticated", "Connexion administrateur requise.");
   const snap = await db.collection("admins").doc(request.auth.uid).get();
@@ -107,15 +147,17 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
     transaction.get(db.collection("availabilityBlocks").where("vehicleId", "==", vehicleId)),
   ]);
 
+  const gap = TURNAROUND_HOURS * 3600 * 1000;
   const bookingConflict = candidates.docs.some((doc) => {
     const booking = doc.data();
     if (!ACTIVE_STATUSES.includes(booking.status)) return false;
-    const bookingStart = storedDateToDate(booking.startDate);
-    const bookingEnd = storedDateToDate(booking.endDate);
+    const win = bookingWindow(booking);
     // An active booking with malformed dates must block assignment rather
     // than risk double-booking the vehicle.
-    if (!bookingStart || !bookingEnd) return true;
-    return bookingStart < endDate && bookingEnd > startDate;
+    if (!win) return true;
+    // The car is only free again TURNAROUND_HOURS after the previous return,
+    // and must be back TURNAROUND_HOURS before the next pick-up.
+    return win.start.getTime() < endDate.getTime() + gap && win.end.getTime() + gap > startDate.getTime();
   });
 
   const maintenanceConflict = maintenance.docs.some((doc) => {
@@ -164,19 +206,22 @@ async function modelStock(reader, modelId, start, end) {
     const b = doc.data();
     const created = storedDateToDate(b.createdAt);
     if (created && created.getTime() < holdSince) return false;
-    const bs = storedDateToDate(b.startDate);
-    const be = storedDateToDate(b.endDate);
-    if (!bs || !be) return true;
-    return bs < end && be > start;
+    const win = bookingWindow(b);
+    if (!win) return true;
+    const gap = TURNAROUND_HOURS * 3600 * 1000;
+    return win.start.getTime() < end.getTime() + gap && win.end.getTime() + gap > start.getTime();
   }).length;
   return { total, free: Math.max(0, freeVehicles - pending) };
 }
 
 // Public: which models can be booked for the chosen dates.
 exports.getModelAvailability = onCall(async (request) => {
-  const start = parseDate(request.data?.startDate, "départ");
-  const end = parseDate(request.data?.endDate, "retour");
-  if (dayCount(start, end) < 1) fail("invalid-argument", "Période invalide.");
+  const startDay = parseDate(request.data?.startDate, "départ");
+  const endDay = parseDate(request.data?.endDate, "retour");
+  if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
+  const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME).minutes);
+  const end = withTime(endDay, parseTime(request.data?.endTime, "retour", DEFAULT_END_TIME).minutes);
+  await ensureFleetSeeded();
   const snap = await db.collection("carModels").get();
   const ids = new Set(PUBLIC_MODELS.map((m) => m.id));
   snap.docs.forEach((d) => ids.add(d.id));
@@ -188,19 +233,14 @@ exports.getModelAvailability = onCall(async (request) => {
   return { availability };
 });
 
-// One-time initialization of the five public models and nine physical vehicles.
-// An enabled admin must sign in first; create admins/{uid} manually in Firebase
-// Console for the first administrator, with { enabled: true, name: "..." }.
-exports.initializeAgencyData = onCall(async (request) => {
-  await requireAdmin(request);
+// Creates the five models and the nine vehicles that are missing. Existing
+// documents are completed, never overwritten.
+async function seedAgencyData() {
   const batch = db.batch();
   const now = Timestamp.now();
-
   for (const model of PUBLIC_MODELS) {
     const ref = db.collection("carModels").doc(model.id);
     const existing = await ref.get();
-    // Fill only the fields that are missing, so a document that already holds
-    // photos (or a price the agency set) is completed, never overwritten.
     const current = existing.exists ? existing.data() : {};
     const patch = {};
     for (const [key, value] of Object.entries({ ...model, dailyRateMad: 200, isPublished: true })) {
@@ -212,28 +252,41 @@ exports.initializeAgencyData = onCall(async (request) => {
       batch.set(ref, patch, { merge: true });
     }
   }
-
   for (const [registrationNumber, modelId] of INITIAL_VEHICLES) {
     const id = registrationNumber.replace(/[^a-zA-Z0-9]/g, "");
     const ref = db.collection("vehicles").doc(id);
     const existing = await ref.get();
     if (!existing.exists) {
-      batch.set(ref, {
-        registrationNumber,
-        modelId,
-        status: "available",
-        currentMileage: null,
-        createdAt: now,
-        updatedAt: now,
-      });
+      batch.set(ref, { registrationNumber, modelId, status: "available", currentMileage: null, createdAt: now, updatedAt: now });
     } else if (existing.data().status == null) {
-      // Complete partially-created fleet records without overriding an
-      // intentional maintenance or unavailable status.
       batch.set(ref, { status: "available", updatedAt: now }, { merge: true });
     }
   }
-
   await batch.commit();
+}
+
+// The agency's nine cars are added automatically the first time the site is
+// used, so nobody has to add them by hand. It runs once (a flag document), so
+// a car the agency later deletes is never recreated.
+let fleetChecked = false;
+async function ensureFleetSeeded() {
+  if (fleetChecked) return;
+  const flag = db.collection("settings").doc("fleetSeed");
+  const snap = await flag.get();
+  if (!snap.exists) {
+    await seedAgencyData();
+    await flag.set({ done: true, at: Timestamp.now() });
+  }
+  fleetChecked = true;
+}
+
+// One-time initialization of the five public models and nine physical vehicles.
+// An enabled admin must sign in first; create admins/{uid} manually in Firebase
+// Console for the first administrator, with { enabled: true, name: "..." }.
+exports.initializeAgencyData = onCall(async (request) => {
+  await requireAdmin(request);
+  await seedAgencyData();
+  await db.collection("settings").doc("fleetSeed").set({ done: true, at: Timestamp.now() }, { merge: true });
   return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
 });
 
@@ -250,12 +303,30 @@ exports.submitBookingRequest = onCall(async (request) => {
   if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
   if (!deliveryLocation) fail("invalid-argument", "Lieu de livraison requis.");
 
-  const start = parseDate(data.startDate, "départ");
-  const end = parseDate(data.endDate, "retour");
+  const startDay = parseDate(data.startDate, "départ");
+  const endDay = parseDate(data.endDate, "retour");
+  const startT = parseTime(data.startTime, "départ", DEFAULT_START_TIME);
+  const endT = parseTime(data.endTime, "retour", DEFAULT_END_TIME);
+  const start = withTime(startDay, startT.minutes);
+  const end = withTime(endDay, endT.minutes);
+  const cin = cleanText(data.cin, 20).toUpperCase().replace(/\s/g, "");
+  const licenseNumber = cleanText(data.licenseNumber, 30);
+  if (!/^[A-Z0-9]{4,14}$/.test(cin)) fail("invalid-argument", "Numéro de CIN invalide (lettres et chiffres, sans espaces).");
+  if (licenseNumber.length < 4) fail("invalid-argument", "Numéro de permis de conduire requis.");
+  const identity = {
+    cin,
+    licenseNumber,
+    licenseIssuedOn: cleanText(data.licenseIssuedOn, 20),
+    licenseIssuedAt: cleanText(data.licenseIssuedAt, 60),
+    birthDate: cleanText(data.birthDate, 20),
+    address: cleanText(data.address, 160),
+    passport: cleanText(data.passport, 20),
+  };
+  await ensureFleetSeeded();
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
-  const days = dayCount(start, end);
-  if (start < today || days < 1 || days > 90) fail("invalid-argument", "Période de location invalide (1 à 90 jours).");
+  const days = dayCount(startDay, endDay);
+  if (startDay < today || days < 1 || days > 90) fail("invalid-argument", "Période de location invalide (1 à 90 jours).");
 
   const modelRef = db.collection("carModels").doc(modelId);
   let modelSnap = await modelRef.get();
@@ -303,8 +374,11 @@ exports.submitBookingRequest = onCall(async (request) => {
       deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
         ? "local_free"
         : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
-      startDate: Timestamp.fromDate(start),
-      endDate: Timestamp.fromDate(end),
+      ...identity,
+      startDate: Timestamp.fromDate(startDay),
+      endDate: Timestamp.fromDate(endDay),
+      startTime: startT.text,
+      endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
       estimatedTotalMad: dailyRateMad * days,
@@ -324,6 +398,8 @@ exports.submitBookingRequest = onCall(async (request) => {
     modelName: model.name,
     startDate: data.startDate,
     endDate: data.endDate,
+    startTime: startT.text,
+    endTime: endT.text,
     rentalDays: days,
     estimatedTotalMad: dailyRateMad * days,
     currency: "MAD",
@@ -611,8 +687,10 @@ exports.updateBookingStatus = onCall(async (request) => {
     let assignedVehicle = null;
     let chosenVehicleId = vehicleId;
     if (nextStatus === "confirmed") {
-      const start = booking.startDate.toDate();
-      const end = booking.endDate.toDate();
+      const win = bookingWindow(booking);
+      if (!win) fail("failed-precondition", "Dates de la demande invalides.");
+      const start = win.start;
+      const end = win.end;
       if (!chosenVehicleId) {
         // One-click accept: pick the first free vehicle of the requested model.
         const modelVehicles = await transaction.get(

@@ -6,6 +6,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../booking/presentation/pages/car_booking_page.dart';
+import '../../../booking/presentation/widgets/time_slot_field.dart';
 import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
@@ -33,6 +34,8 @@ class _HomePageState extends State<HomePage> {
   Map<String, int> _stock = {};
   bool _checkingStock = false;
   bool _stockFailed = false;
+  String _startTime = '10:00';
+  String _endTime = '10:00';
   String _language = 'FR';
   String _currency = 'MAD';
   bool _calendarExpanded = false;
@@ -60,7 +63,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getModelAvailability')
-          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e)});
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime});
       final raw = (res.data as Map)['availability'] as Map;
       final next = <String, int>{};
       raw.forEach((key, value) {
@@ -348,7 +351,9 @@ class _HomePageState extends State<HomePage> {
               final fields = [
                 _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', onTap: () {}),
                 _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
+                TimeSlotField(label: _t('HEURE DÉPART', 'PICK-UP TIME', 'ساعة الاستلام'), value: _startTime, onChanged: (v) => setState(() { _startTime = v; _hasSearched = false; })),
                 _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
+                TimeSlotField(label: _t('HEURE RETOUR', 'RETURN TIME', 'ساعة الإرجاع'), value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; })),
               ];
               if (stacked) {
                 return Column(
@@ -363,8 +368,12 @@ class _HomePageState extends State<HomePage> {
                   Expanded(flex: 13, child: fields[0]),
                   const SizedBox(width: 10),
                   Expanded(flex: 12, child: fields[1]),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 8, child: fields[2]),
                   const SizedBox(width: 10),
-                  Expanded(flex: 12, child: fields[2]),
+                  Expanded(flex: 12, child: fields[3]),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 8, child: fields[4]),
                   const SizedBox(width: 12),
                   _searchButton(),
                 ],
@@ -799,12 +808,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildFleet(BuildContext context, List<CarModel> allModels) {
-    final models = [...allModels]..sort((a, b) {
-        final fa = (_stock[a.id] ?? 1) > 0 ? 0 : 1;
-        final fb = (_stock[b.id] ?? 1) > 0 ? 0 : 1;
-        return fa.compareTo(fb);
-      });
-    final freeCount = models.where((m) => (_stock[m.id] ?? 1) > 0).length;
+    // Show only the cars that are really free for these dates and hours.
+    // If the check could not run, show everything (the server still refuses
+    // a sold-out car when the request is sent).
+    final models = _checkingStock
+        ? <CarModel>[]
+        : allModels.where((m) => _stockFailed || (_stock[m.id] ?? 1) > 0).toList();
+    final freeCount = models.length;
     final compact = MediaQuery.sizeOf(context).width < 700;
     final start = _rangeStart;
     final end = _rangeEnd;
@@ -898,7 +908,7 @@ class _HomePageState extends State<HomePage> {
     final start = _rangeStart;
     final end = _rangeEnd;
     final query = (start != null && end != null)
-        ? '?start=${CarBookingPage.formatDate(start)}&end=${CarBookingPage.formatDate(end)}'
+        ? '?start=${CarBookingPage.formatDate(start)}&end=${CarBookingPage.formatDate(end)}&st=$_startTime&et=$_endTime'
         : '';
     context.push('/car/$modelId$query');
   }

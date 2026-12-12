@@ -7,6 +7,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../fleet/data/fleet_images.dart';
+import '../widgets/time_slot_field.dart';
 import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
@@ -20,11 +21,15 @@ class CarBookingPage extends StatefulWidget {
     required this.modelId,
     this.initialStart,
     this.initialEnd,
+    this.initialStartTime,
+    this.initialEndTime,
   });
 
   final String modelId;
   final DateTime? initialStart;
   final DateTime? initialEnd;
+  final String? initialStartTime;
+  final String? initialEndTime;
 
   /// Parses a `yyyy-MM-dd` query parameter into a UTC date (the same kind of
   /// value TableCalendar produces). Returns null for anything invalid.
@@ -55,6 +60,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _notes = TextEditingController();
+  final _cin = TextEditingController();
+  final _license = TextEditingController();
+  final _licenseOn = TextEditingController();
+  final _licenseAt = TextEditingController();
+  final _birth = TextEditingController();
+  final _address = TextEditingController();
+  final _passport = TextEditingController();
+  late String _startTime = kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00';
+  late String _endTime = kTimeSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
   String _delivery = 'Mohammedia';
   int _variantIndex = 0;
   bool _isSubmitting = false;
@@ -75,7 +89,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     try {
       final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getModelAvailability')
-          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e)});
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime});
       final entry = ((res.data as Map)['availability'] as Map)[widget.modelId];
       int? free;
       if (entry is Map && ((entry['total'] as num?)?.toInt() ?? 0) > 0) {
@@ -122,6 +136,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     _name.dispose();
     _phone.dispose();
     _notes.dispose();
+    for (final c in [_cin, _license, _licenseOn, _licenseAt, _birth, _address, _passport]) { c.dispose(); }
     super.dispose();
   }
 
@@ -504,6 +519,14 @@ class _CarBookingPageState extends State<CarBookingPage> {
           onPageChanged: (d) => _focused = d,
         ),
         const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); })),
+          const SizedBox(width: 10),
+          Expanded(child: TimeSlotField(label: 'HEURE DE RETOUR', value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); })),
+        ]),
+        const SizedBox(height: 6),
+        const Text('Ouvert de 8h à 22h. Une voiture est de nouveau disponible 2 heures après le retour de la location précédente.', style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
+        const SizedBox(height: 12),
         const Text('LIEU DE LIVRAISON', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
         const SizedBox(height: 7),
         DropdownButtonFormField<String>(
@@ -526,6 +549,27 @@ class _CarBookingPageState extends State<CarBookingPage> {
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(labelText: 'Téléphone / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
         ),
+        const SizedBox(height: 10),
+        const SizedBox(height: 4),
+        const Text('VOS PAPIERS (pour préparer le contrat)', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        TextField(controller: _cin, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'N° de CIN (obligatoire)', prefixIcon: Icon(Icons.badge_outlined))),
+        const SizedBox(height: 10),
+        TextField(controller: _license, decoration: const InputDecoration(labelText: 'N° de permis de conduire (obligatoire)', prefixIcon: Icon(Icons.credit_card_outlined))),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)'))),
+          const SizedBox(width: 10),
+          Expanded(child: TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à'))),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance'))),
+          const SizedBox(width: 10),
+          Expanded(child: TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)'))),
+        ]),
+        const SizedBox(height: 10),
+        TextField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse au Maroc', prefixIcon: Icon(Icons.home_outlined))),
         const SizedBox(height: 10),
         TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Message (facultatif)', prefixIcon: Icon(Icons.notes))),
         const SizedBox(height: 16),
@@ -557,6 +601,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
       return;
     }
+    if (_cin.text.trim().length < 4 || _license.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre numéro de CIN et de permis de conduire.')));
+      return;
+    }
     if (Firebase.apps.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le service de réservation sera disponible après la configuration Firebase de l’agence.')));
       return;
@@ -572,6 +620,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
         'phone': _phone.text.trim(),
         'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
+        'startTime': _startTime,
+        'endTime': _endTime,
+        'cin': _cin.text.trim(),
+        'licenseNumber': _license.text.trim(),
+        'licenseIssuedOn': _licenseOn.text.trim(),
+        'licenseIssuedAt': _licenseAt.text.trim(),
+        'birthDate': _birth.text.trim(),
+        'address': _address.text.trim(),
+        'passport': _passport.text.trim(),
         'startDate': CarBookingPage.formatDate(start),
         'endDate': CarBookingPage.formatDate(end),
       });
