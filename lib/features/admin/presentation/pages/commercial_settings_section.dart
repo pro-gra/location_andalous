@@ -80,11 +80,13 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator()));
-    if (_error != null) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    if (_error != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Tarifs, remises et avis clients', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
       const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Colors.red)),
       TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Réessayer')),
-    ]);
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Tarifs, remises et avis clients', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Color(0xFF173C35))),
       const SizedBox(height: 7),
