@@ -128,7 +128,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     final start = _start;
     final end = _end;
     if (start == null || end == null || !end.isAfter(start)) return const SizedBox.shrink();
-    final days = end.difference(start).inDays;
+    final days = DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
     final dailyRate = _dailyRateOverride ?? model.dailyRateMad ?? 200;
     final subtotal = (dailyRate * days).round();
     final tiers = _discountTiers.where((t) => t['enabled'] != false && days >= (t['minDays'] as num? ?? 999).toInt()).toList()
