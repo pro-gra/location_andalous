@@ -553,7 +553,6 @@ exports.listAdminAvailabilityBlocks = onCall(async (request) => {
 
 exports.createAvailabilityBlock = onCall(async (request) => {
   const admin = await requireAdmin(request);
-  const vehicleId = cleanText(request.data?.vehicleId, 128);
   const allVehicles = request.data?.allVehicles === true;
   const reason = cleanText(request.data?.reason, 240) || "Indisponibilité définie par l’agence";
   const start = parseDate(request.data?.startDate, "début de période");
@@ -739,27 +738,25 @@ exports.updateBookingStatus = onCall(async (request) => {
     }
 
     let assignedVehicle = null;
-    let chosenVehicleId = vehicleId;
+    let chosenVehicleId = null;
     if (nextStatus === "confirmed") {
       const win = bookingWindow(booking);
       if (!win) fail("failed-precondition", "Dates de la demande invalides.");
       const start = win.start;
       const end = win.end;
+      // Confirmation is always automatic: never accept a manually supplied vehicle ID.
+      const modelVehicles = await transaction.get(
+        db.collection("vehicles").where("modelId", "==", booking.modelId)
+      );
+      for (const doc of modelVehicles.docs) {
+        if (doc.data().status !== "available") continue;
+        if (!(await findConflicts(transaction, doc.id, start, end))) {
+          chosenVehicleId = doc.id;
+          break;
+        }
+      }
       if (!chosenVehicleId) {
-        // One-click accept: pick the first free vehicle of the requested model.
-        const modelVehicles = await transaction.get(
-          db.collection("vehicles").where("modelId", "==", booking.modelId)
-        );
-        for (const doc of modelVehicles.docs) {
-          if (doc.data().status !== "available") continue;
-          if (!(await findConflicts(transaction, doc.id, start, end))) {
-            chosenVehicleId = doc.id;
-            break;
-          }
-        }
-        if (!chosenVehicleId) {
-          fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
-        }
+        fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
       }
       const vehicleRef = db.collection("vehicles").doc(chosenVehicleId);
       const vehicleSnap = await transaction.get(vehicleRef);
