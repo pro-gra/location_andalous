@@ -2,8 +2,6 @@ const { randomBytes } = require("node:crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
-const { defineSecret } = require("firebase-functions/params");
 const { setGlobalOptions } = require("firebase-functions/v2");
 
 initializeApp();
@@ -21,10 +19,6 @@ const PUBLIC_MODELS = [
   { id: "renault-clio-5", name: "Renault Clio 5", seats: 5, bodyType: "Citadine" },
   { id: "mg-zs", name: "MG ZS", seats: 5, bodyType: "SUV compact" },
 ];
-const WHATSAPP_ACCESS_TOKEN = defineSecret("WHATSAPP_ACCESS_TOKEN");
-const WHATSAPP_PHONE_NUMBER_ID = defineSecret("WHATSAPP_PHONE_NUMBER_ID");
-const WHATSAPP_OWNER_NUMBER = defineSecret("WHATSAPP_OWNER_NUMBER");
-const WHATSAPP_TEMPLATE_NAME = defineSecret("WHATSAPP_TEMPLATE_NAME");
 
 const DEFAULT_RENTAL_DISCOUNTS = [
   { minDays: 7, percent: 5, enabled: true },
@@ -927,32 +921,6 @@ exports.saveBookingSignature = onCall(async (request) => {
   return { success: true, signedAt: new Date().toISOString() };
 });
 
-exports.notifyOwnerOfNewBooking = onDocumentCreated({
-  document: "bookings/{bookingId}",
-  retry: true,
-  secrets: [WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_OWNER_NUMBER, WHATSAPP_TEMPLATE_NAME],
-}, async (event) => {
-  const booking = event.data?.data();
-  if (!booking) return;
-  const token = WHATSAPP_ACCESS_TOKEN.value();
-  const phoneNumberId = WHATSAPP_PHONE_NUMBER_ID.value();
-  const owner = WHATSAPP_OWNER_NUMBER.value().replace(/\D/g, "");
-  const templateName = WHATSAPP_TEMPLATE_NAME.value() || "new_booking_request";
-  if (!token || !phoneNumberId || !owner) { console.error("WhatsApp notification skipped: missing secrets."); return; }
-  const dates = [booking.startDate?.toDate?.().toISOString().slice(0, 10) || "", booking.endDate?.toDate?.().toISOString().slice(0, 10) || ""].join(" → ");
-  const response = await fetch("https://graph.facebook.com/v22.0/" + phoneNumberId + "/messages", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to: owner, type: "template", template: {
-      name: templateName, language: { code: "fr" }, components: [{ type: "body", parameters: [
-        { type: "text", text: cleanText(booking.customerName, 100) },
-        { type: "text", text: cleanText(booking.modelName, 100) },
-        { type: "text", text: dates },
-        { type: "text", text: cleanText(booking.trackingCode, 24) },
-      ] }] } }),
-  });
-  if (!response.ok) { const body = await response.text(); console.error("WhatsApp notification failed:", response.status, body); throw new Error("WhatsApp notification failed: " + response.status); }
-});
 exports.deleteVehicle = onCall(async (request) => {
   await requireAdmin(request);
   const vehicleId = cleanText(request.data?.vehicleId, 128);
