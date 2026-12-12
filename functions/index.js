@@ -459,7 +459,6 @@ exports.lookupBooking = onCall(async (request) => {
     subtotalMad: b.subtotalMad,
     discountPercent: b.discountPercent ?? 0,
     discountMad: b.discountMad ?? 0,
-    customerSignatureBase64: b.customerSignatureBase64 ?? null,
     customerSignatureAt: b.customerSignatureAt != null,
     reviewStatus: reviewSnap.exists ? reviewSnap.data().status : null,
     currency: b.currency,
@@ -474,14 +473,31 @@ exports.listAdminBookings = onCall(async (request) => {
   return {
     bookings: snap.docs.map((doc) => {
       const b = doc.data();
+      const { customerSignatureBase64, ...safeBooking } = b;
       return serializeCallable({
         id: doc.id,
-        ...b,
+        ...safeBooking,
+        hasCustomerSignature: Boolean(customerSignatureBase64),
         startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
         endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
       });
     }),
   };
+});
+
+exports.getAdminBookingContract = onCall(async (request) => {
+  await requireAdmin(request);
+  const bookingId = cleanText(request.data?.bookingId, 128);
+  if (!bookingId) fail("invalid-argument", "Réservation invalide.");
+  const snap = await db.collection("bookings").doc(bookingId).get();
+  if (!snap.exists) fail("not-found", "Réservation introuvable.");
+  const b = snap.data();
+  return serializeCallable({
+    id: snap.id,
+    ...b,
+    startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
+    endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
+  });
 });
 
 exports.listAdminModels = onCall(async (request) => {
