@@ -51,6 +51,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Reviews are submitted and displayed through trusted callable functions.
+    // Direct client writes are disabled; admins moderate through the dashboard.
+    match /reviews/{reviewId} {
+      allow read, write: if isAdmin();
+    }
+
     match /admins/{adminId} {
       allow read: if signedIn() && request.auth.uid == adminId;
       allow write: if false;

@@ -19,6 +19,28 @@ const PUBLIC_MODELS = [
   { id: "renault-clio-5", name: "Renault Clio 5", seats: 5, bodyType: "Citadine" },
   { id: "mg-zs", name: "MG ZS", seats: 5, bodyType: "SUV compact" },
 ];
+
+const DEFAULT_RENTAL_DISCOUNTS = [
+  { minDays: 7, percent: 5, enabled: true },
+  { minDays: 14, percent: 10, enabled: true },
+  { minDays: 30, percent: 15, enabled: true },
+];
+
+async function readRentalDiscounts() {
+  const snap = await db.collection("settings").doc("rentalPricing").get();
+  const raw = snap.exists && Array.isArray(snap.data().discountTiers) ? snap.data().discountTiers : DEFAULT_RENTAL_DISCOUNTS;
+  return raw.map((tier) => ({ minDays: Number(tier.minDays), percent: Number(tier.percent), enabled: tier.enabled !== false }))
+    .filter((tier) => Number.isInteger(tier.minDays) && tier.minDays >= 2 && Number.isFinite(tier.percent) && tier.percent >= 0 && tier.percent <= 70 && tier.enabled)
+    .sort((a, b) => b.minDays - a.minDays);
+}
+
+function quoteRental(dailyRateMad, days, tiers) {
+  const subtotalMad = Math.round(dailyRateMad * days);
+  const tier = tiers.find((item) => days >= item.minDays);
+  const discountPercent = tier?.percent ?? 0;
+  const discountMad = Math.round(subtotalMad * discountPercent / 100);
+  return { rentalDays: days, dailyRateMad, subtotalMad, discountPercent, discountMad, estimatedTotalMad: Math.max(0, subtotalMad - discountMad), currency: "MAD" };
+}
 const INITIAL_VEHICLES = [
   ["65703-A-14", "dacia-logan"], ["67205-A-14", "dacia-logan"],
   ["65704-A-14", "dacia-sandero"], ["65705-A-14", "dacia-sandero"],
@@ -292,6 +314,8 @@ exports.initializeAgencyData = onCall(async (request) => {
   return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
 });
 
+exports.getPublicRentalPricing = onCall(async () => ({ discountTiers: await readRentalDiscounts() }));
+
 exports.submitBookingRequest = onCall(async (request) => {
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
@@ -352,6 +376,7 @@ exports.submitBookingRequest = onCall(async (request) => {
   const model = modelSnap.data();
   const dailyRateMad = Number(model.dailyRateMad ?? 200);
   if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
+  const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
 
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
@@ -383,8 +408,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
-      estimatedTotalMad: dailyRateMad * days,
-      currency: "MAD",
+      ...quote,
       status: "pending_review",
       vehicleId: null,
       createdAt: Timestamp.now(),
@@ -402,9 +426,7 @@ exports.submitBookingRequest = onCall(async (request) => {
     endDate: data.endDate,
     startTime: startT.text,
     endTime: endT.text,
-    rentalDays: days,
-    estimatedTotalMad: dailyRateMad * days,
-    currency: "MAD",
+    ...quote,
   };
 });
 
@@ -418,7 +440,9 @@ exports.lookupBooking = onCall(async (request) => {
   if (snap.empty || snap.docs[0].data().phoneLookup !== phone) {
     fail("not-found", "Aucune réservation trouvée avec ces informations.");
   }
-  const b = snap.docs[0].data();
+  const bookingDoc = snap.docs[0];
+  const b = bookingDoc.data();
+  const reviewSnap = await db.collection("reviews").doc(bookingDoc.id).get();
   return {
     trackingCode: b.trackingCode,
     modelName: b.modelName,
@@ -426,6 +450,11 @@ exports.lookupBooking = onCall(async (request) => {
     endDate: b.endDate.toDate().toISOString().slice(0, 10),
     status: b.status,
     estimatedTotalMad: b.estimatedTotalMad,
+    subtotalMad: b.subtotalMad,
+    discountPercent: b.discountPercent ?? 0,
+    discountMad: b.discountMad ?? 0,
+    customerSignatureAt: b.customerSignatureAt != null,
+    reviewStatus: reviewSnap.exists ? reviewSnap.data().status : null,
     currency: b.currency,
     deliveryLocation: b.deliveryLocation,
   };
@@ -438,14 +467,31 @@ exports.listAdminBookings = onCall(async (request) => {
   return {
     bookings: snap.docs.map((doc) => {
       const b = doc.data();
+      const { customerSignatureBase64, ...safeBooking } = b;
       return serializeCallable({
         id: doc.id,
-        ...b,
+        ...safeBooking,
+        hasCustomerSignature: Boolean(customerSignatureBase64),
         startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
         endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
       });
     }),
   };
+});
+
+exports.getAdminBookingContract = onCall(async (request) => {
+  await requireAdmin(request);
+  const bookingId = cleanText(request.data?.bookingId, 128);
+  if (!bookingId) fail("invalid-argument", "Réservation invalide.");
+  const snap = await db.collection("bookings").doc(bookingId).get();
+  if (!snap.exists) fail("not-found", "Réservation introuvable.");
+  const b = snap.data();
+  return serializeCallable({
+    id: snap.id,
+    ...b,
+    startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
+    endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
+  });
 });
 
 exports.listAdminModels = onCall(async (request) => {
@@ -501,7 +547,6 @@ exports.listAdminAvailabilityBlocks = onCall(async (request) => {
 
 exports.createAvailabilityBlock = onCall(async (request) => {
   const admin = await requireAdmin(request);
-  const vehicleId = cleanText(request.data?.vehicleId, 128);
   const allVehicles = request.data?.allVehicles === true;
   const reason = cleanText(request.data?.reason, 240) || "Indisponibilité définie par l’agence";
   const start = parseDate(request.data?.startDate, "début de période");
@@ -687,27 +732,25 @@ exports.updateBookingStatus = onCall(async (request) => {
     }
 
     let assignedVehicle = null;
-    let chosenVehicleId = vehicleId;
+    let chosenVehicleId = null;
     if (nextStatus === "confirmed") {
       const win = bookingWindow(booking);
       if (!win) fail("failed-precondition", "Dates de la demande invalides.");
       const start = win.start;
       const end = win.end;
+      // Confirmation is always automatic: never accept a manually supplied vehicle ID.
+      const modelVehicles = await transaction.get(
+        db.collection("vehicles").where("modelId", "==", booking.modelId)
+      );
+      for (const doc of modelVehicles.docs) {
+        if (doc.data().status !== "available") continue;
+        if (!(await findConflicts(transaction, doc.id, start, end))) {
+          chosenVehicleId = doc.id;
+          break;
+        }
+      }
       if (!chosenVehicleId) {
-        // One-click accept: pick the first free vehicle of the requested model.
-        const modelVehicles = await transaction.get(
-          db.collection("vehicles").where("modelId", "==", booking.modelId)
-        );
-        for (const doc of modelVehicles.docs) {
-          if (doc.data().status !== "available") continue;
-          if (!(await findConflicts(transaction, doc.id, start, end))) {
-            chosenVehicleId = doc.id;
-            break;
-          }
-        }
-        if (!chosenVehicleId) {
-          fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
-        }
+        fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
       }
       const vehicleRef = db.collection("vehicles").doc(chosenVehicleId);
       const vehicleSnap = await transaction.get(vehicleRef);
@@ -797,6 +840,85 @@ exports.syncOfficialFleet = onCall(async (request) => {
   await seedAgencyData();
   await db.collection("settings").doc("fleetSeed").set({ done: true, at: now }, { merge: true });
   return { success: true, removed, kept, total: INITIAL_VEHICLES.length };
+});
+
+exports.updateRentalDiscounts = onCall(async (request) => {
+  await requireAdmin(request);
+  const input = request.data?.discountTiers;
+  if (!Array.isArray(input) || input.length > 12) fail("invalid-argument", "Configurez au maximum 12 paliers.");
+  const tiers = input.map((tier) => ({ minDays: Number(tier.minDays), percent: Number(tier.percent), enabled: tier.enabled !== false }));
+  const seen = new Set();
+  for (const tier of tiers) {
+    if (!Number.isInteger(tier.minDays) || tier.minDays < 2 || tier.minDays > 90 || !Number.isFinite(tier.percent) || tier.percent < 0 || tier.percent > 70 || seen.has(tier.minDays)) fail("invalid-argument", "Durée unique de 2 à 90 jours et remise entre 0 et 70 % requises.");
+    seen.add(tier.minDays);
+  }
+  tiers.sort((a, b) => a.minDays - b.minDays);
+  await db.collection("settings").doc("rentalPricing").set({ discountTiers: tiers, updatedAt: Timestamp.now(), updatedBy: request.auth.uid }, { merge: true });
+  return { success: true, discountTiers: tiers };
+});
+
+exports.listAdminRentalPricing = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("settings").doc("rentalPricing").get();
+  return { discountTiers: await readRentalDiscounts(), configured: snap.exists };
+});
+
+exports.listPublicReviews = onCall(async () => {
+  const snap = await db.collection("reviews").orderBy("createdAt", "desc").limit(50).get();
+  const reviews = snap.docs.filter((doc) => doc.data().status === "published").slice(0, 12).map((doc) => {
+    const item = doc.data();
+    return { id: doc.id, customerName: item.customerName, rating: item.rating, comment: item.comment, createdAt: serializeCallable(item.createdAt) };
+  });
+  return { reviews };
+});
+
+exports.submitCustomerReview = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const rating = Number(request.data?.rating);
+  const comment = cleanText(request.data?.comment, 800);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone) || !Number.isInteger(rating) || rating < 1 || rating > 5) fail("invalid-argument", "Informations d’avis invalides.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const bookingDoc = found.docs[0];
+  const booking = bookingDoc.data();
+  if (booking.status !== "completed") fail("failed-precondition", "Vous pourrez noter votre expérience après la fin de la location.");
+  const ref = db.collection("reviews").doc(bookingDoc.id);
+  if ((await ref.get()).exists) fail("already-exists", "Un avis a déjà été envoyé pour cette réservation.");
+  await ref.create({ bookingId: bookingDoc.id, trackingCode: code, customerName: cleanText(booking.customerName, 100), modelName: cleanText(booking.modelName, 100), rating, comment, status: "pending", createdAt: Timestamp.now() });
+  return { success: true, status: "pending" };
+});
+
+exports.listAdminReviews = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("reviews").orderBy("createdAt", "desc").limit(150).get();
+  return { reviews: snap.docs.map((doc) => serializeCallable({ id: doc.id, ...doc.data() })) };
+});
+
+exports.moderateCustomerReview = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const reviewId = cleanText(request.data?.reviewId, 128);
+  const status = cleanText(request.data?.status, 24);
+  if (!reviewId || !["published", "rejected"].includes(status)) fail("invalid-argument", "Action d’avis invalide.");
+  const ref = db.collection("reviews").doc(reviewId);
+  if (!(await ref.get()).exists) fail("not-found", "Avis introuvable.");
+  await ref.update({ status, moderatedBy: admin.uid, moderatedAt: Timestamp.now() });
+  return { success: true, status };
+});
+
+exports.saveBookingSignature = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const signature = cleanText(request.data?.signatureBase64, 650000);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone) || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature)) fail("invalid-argument", "Signature numérique invalide.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const doc = found.docs[0];
+  const booking = doc.data();
+  if (!["confirmed", "active"].includes(booking.status)) fail("failed-precondition", "Le contrat peut être signé après confirmation.");
+  if (booking.customerSignatureAt) fail("already-exists", "Le contrat est déjà signé.");
+  await doc.ref.update({ customerSignatureBase64: signature, customerSignatureAt: Timestamp.now(), customerSignatureMethod: "drawn-on-screen", updatedAt: Timestamp.now() });
+  return { success: true, signedAt: new Date().toISOString() };
 });
 
 exports.deleteVehicle = onCall(async (request) => {

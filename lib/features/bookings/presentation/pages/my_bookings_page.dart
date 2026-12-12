@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -16,9 +20,14 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   bool _loading = false;
   Map<String, dynamic>? _bookingResult;
   String? _lookupError;
+  int _rating = 5;
+  final _reviewComment = TextEditingController();
+  bool _reviewSending = false;
+  bool _signatureSending = false;
+  final GlobalKey<_SignaturePadState> _signaturePadKey = GlobalKey<_SignaturePadState>();
 
   @override
-  void dispose() { _code.dispose(); _phone.dispose(); super.dispose(); }
+  void dispose() { _code.dispose(); _phone.dispose(); _reviewComment.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -64,6 +73,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     if (_bookingResult != null) ...[
       const SizedBox(height: 18),
       _bookingStatusCard(_bookingResult!),
+      if (['confirmed', 'active'].contains(_bookingResult!['status']) && _bookingResult!['customerSignatureAt'] != true) _signaturePanel(),
+      if (_bookingResult!['customerSignatureAt'] == true) const Padding(padding: EdgeInsets.only(top: 10), child: Text('✓ Contrat signé numériquement.', style: TextStyle(color: Color(0xFF276749), fontWeight: FontWeight.w800))),
+      if (_bookingResult!['status'] == 'completed') _reviewPanel(),
     ],
     if (_attempted) ...[
       const SizedBox(height: 15),
@@ -99,6 +111,103 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
       setState(() => _lookupError = 'Impossible de retrouver le dossier. Vérifiez votre connexion.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _signaturePanel() => Container(
+    margin: const EdgeInsets.only(top: 14),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('SIGNATURE NUMÉRIQUE DU CONTRAT', style: TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 7),
+      const Text('Après confirmation de votre réservation, signez dans la zone ci-dessous pour enregistrer votre accord.', style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5)),
+      const SizedBox(height: 12),
+      _SignaturePad(key: _signaturePadKey),
+      Align(alignment: Alignment.centerRight, child: Wrap(spacing: 8, children: [
+        TextButton(onPressed: () => _signaturePadKey.currentState?.clear(), child: const Text('Effacer')),
+        FilledButton.icon(
+          onPressed: _signatureSending ? null : _saveSignature,
+          icon: _signatureSending ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.draw_outlined),
+          label: const Text('Signer le contrat'),
+        ),
+      ])),
+      const Text('Votre signature est associée à votre code de réservation et à votre numéro de téléphone.', style: TextStyle(color: AppColors.muted, fontSize: 10)),
+    ]),
+  );
+
+  Future<void> _saveSignature() async {
+    final bytes = await _signaturePadKey.currentState?.exportPng();
+    if (!mounted) return;
+    if (bytes == null || bytes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez dessiner votre signature avant de continuer.')));
+      return;
+    }
+    setState(() => _signatureSending = true);
+    try {
+      await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('saveBookingSignature').call({
+        'trackingCode': _code.text.trim(),
+        'phone': _phone.text.trim(),
+        'signatureBase64': 'data:image/png;base64,${base64Encode(bytes)}',
+      });
+      if (!mounted) return;
+      setState(() => _bookingResult = {...?_bookingResult, 'customerSignatureAt': true});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Votre signature a été enregistrée.')));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Signature impossible.')));
+    } finally {
+      if (mounted) setState(() => _signatureSending = false);
+    }
+  }
+
+  Widget _reviewPanel() {
+    final reviewStatus = _bookingResult?['reviewStatus'];
+    if (reviewStatus != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Text(reviewStatus == 'published' ? 'Merci ! Votre avis est publié.' : reviewStatus == 'rejected' ? 'Votre avis n’a pas été retenu.' : 'Merci ! Votre avis est en attente de validation.',
+          style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('NOTEZ VOTRE EXPÉRIENCE', style: TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Row(children: [for (var i = 1; i <= 5; i++) IconButton(
+          visualDensity: VisualDensity.compact,
+          onPressed: () => setState(() => _rating = i),
+          icon: Icon(i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFB58A4A), size: 30),
+        )]),
+        TextField(controller: _reviewComment, maxLines: 3, decoration: const InputDecoration(labelText: 'Votre commentaire (facultatif)')),
+        const SizedBox(height: 10),
+        Align(alignment: Alignment.centerRight, child: FilledButton(
+          onPressed: _reviewSending ? null : _sendReview,
+          child: Text(_reviewSending ? 'Envoi…' : 'Envoyer mon avis'),
+        )),
+        const Text('Seuls les clients ayant terminé une location peuvent publier un avis. Il sera visible après validation par l’agence.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4)),
+      ]),
+    );
+  }
+
+  Future<void> _sendReview() async {
+    setState(() => _reviewSending = true);
+    try {
+      await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('submitCustomerReview').call({
+        'trackingCode': _code.text.trim(),
+        'phone': _phone.text.trim(),
+        'rating': _rating,
+        'comment': _reviewComment.text.trim(),
+      });
+      if (!mounted) return;
+      setState(() => _bookingResult = {...?_bookingResult, 'reviewStatus': 'pending'});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Merci ! Votre avis attend la validation de l’agence.')));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Envoi impossible.')));
+    } finally {
+      if (mounted) setState(() => _reviewSending = false);
     }
   }
 
@@ -149,4 +258,66 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     SizedBox(height: 8),
     Row(children: [Icon(Icons.assignment_turned_in_outlined, color: Color(0xFFE0C58F), size: 18), SizedBox(width: 9), Expanded(child: Text('Le contrat PDF sera disponible après validation.', style: TextStyle(color: Colors.white, fontSize: 11, height: 1.5)))]),
   ]));
+}
+
+class _SignaturePad extends StatefulWidget {
+  const _SignaturePad({super.key});
+  @override
+  State<_SignaturePad> createState() => _SignaturePadState();
+}
+
+class _SignaturePadState extends State<_SignaturePad> {
+  final GlobalKey _boundaryKey = GlobalKey();
+  final List<Offset?> _points = [];
+
+  void clear() => setState(_points.clear);
+
+  Future<Uint8List?> exportPng() async {
+    if (_points.whereType<Offset>().length < 2) return null;
+    final object = _boundaryKey.currentContext?.findRenderObject();
+    if (object is! RenderRepaintBoundary) return null;
+    final image = await object.toImage(pixelRatio: 2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return data?.buffer.asUint8List();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    key: _boundaryKey,
+    child: Container(
+      height: 150,
+      width: double.infinity,
+      decoration: BoxDecoration(color: const Color(0xFFFCFCFA), border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(10)),
+      child: GestureDetector(
+        onPanStart: (d) => setState(() => _points.add(d.localPosition)),
+        onPanUpdate: (d) => setState(() => _points.add(d.localPosition)),
+        onPanEnd: (_) => setState(() => _points.add(null)),
+        child: CustomPaint(painter: _SignaturePainter(_points), child: const SizedBox.expand()),
+      ),
+    ),
+  );
+}
+
+class _SignaturePainter extends CustomPainter {
+  const _SignaturePainter(this.points);
+  final List<Offset?> points;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF173C35)..strokeWidth = 2.4..strokeCap = StrokeCap.round..style = PaintingStyle.stroke;
+    final path = Path();
+    var drawing = false;
+    for (final point in points) {
+      if (point == null) { drawing = false; continue; }
+      if (!drawing) { path.moveTo(point.dx, point.dy); drawing = true; } else { path.lineTo(point.dx, point.dy); }
+    }
+    canvas.drawPath(path, paint);
+    if (points.isEmpty) {
+      const style = TextStyle(color: Color(0xFFB0B8B2), fontSize: 12);
+      final painter = TextPainter(text: const TextSpan(text: 'Signez ici avec votre doigt ou votre souris', style: style), textDirection: TextDirection.ltr)..layout(maxWidth: size.width - 20);
+      painter.paint(canvas, Offset(10, size.height / 2 - painter.height / 2));
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _SignaturePainter oldDelegate) => true;
 }

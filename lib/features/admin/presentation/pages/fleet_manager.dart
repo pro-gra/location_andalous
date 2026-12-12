@@ -495,12 +495,6 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     }
   }
 
-  Future<void> _initialize() async {
-    await _run('init', () async {
-      await _functions.httpsCallable('initializeAgencyData').call();
-    }, ok: 'Les modèles et véhicules de l’agence ont été initialisés.');
-  }
-
   // ---------------------------------------------------------------- build
 
   @override

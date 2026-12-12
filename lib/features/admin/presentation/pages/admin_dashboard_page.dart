@@ -5,6 +5,7 @@ import 'messages_section.dart';
 import 'contract_pdf.dart';
 import 'fleet_manager.dart';
 import 'website_content_section.dart';
+import 'commercial_settings_section.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -17,8 +18,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages', 'Tarifs & avis'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.price_change_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +95,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 7: return const WebsiteContentSection();
       case 8: return const AnalyticsSection();
       case 9: return const MessagesSection();
+      case 10: return const CommercialSettingsSection();
       default: return _overview();
     }
   }
@@ -119,7 +121,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget _reservationsSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _pageIntro('Demandes et réservations', 'Examinez les demandes clients, attribuez une immatriculation et suivez chaque dossier.'),
+      _pageIntro('Demandes et réservations', 'Examinez les demandes clients, confirmez les demandes en un clic : le véhicule est attribué automatiquement.'),
       const SizedBox(height: 20),
       FutureBuilder<Map<String, dynamic>>(
         future: _loadReservations(),
@@ -225,7 +227,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           if (status == 'confirmed' || status == 'active' || status == 'completed') ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () => printRentalContract(booking),
+              onPressed: () => _printContract(booking),
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
               label: const Text('Contrat PDF'),
             ),
@@ -242,13 +244,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   label: const Text('Refuser'),
                 ),
                 TextButton(
-                  onPressed: () => _confirmBooking(booking, vehicles),
-                  child: const Text('Choisir la voiture'),
-                ),
-                FilledButton.icon(
-                  onPressed: () => _processBooking(booking, 'confirmed'),
-                  icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Accepter'),
+                  onPressed: () => _confirmBooking(booking),
+                  child: const Text('Confirmer automatiquement'),
                 ),
               ],
             ),
@@ -279,51 +276,43 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ],
   );
 
-  Future<void> _confirmBooking(Map<String, dynamic> booking, List<Map<String, dynamic>> vehicles) async {
-    final candidates = vehicles.where((v) =>
-      v['modelId'] == booking['modelId'] &&
-      v['status'] != 'maintenance' &&
-      v['status'] != 'unavailable'
-    ).toList();
-    if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aucun véhicule attribuable pour ce modèle.')));
-      return;
+  Future<void> _printContract(Map<String, dynamic> booking) async {
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getAdminBookingContract')
+          .call({'bookingId': booking['id']});
+      await printRentalContract(Map<String, dynamic>.from(result.data as Map));
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Contrat indisponible.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible de générer le contrat.')));
     }
-    String selectedId = candidates.first['id'].toString();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Attribuer un véhicule'),
-          content: DropdownButtonFormField<String>(
-            initialValue: selectedId,
-            isExpanded: true,
-            items: candidates.map((v) => DropdownMenuItem(
-              value: v['id'].toString(),
-              child: Text(v['registrationNumber'].toString()),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) setDialogState(() => selectedId = value);
-            },
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
-          ],
-        ),
-      ),
-    );
-    if (confirmed == true) await _processBooking(booking, 'confirmed', vehicleId: selectedId);
   }
 
-  Future<void> _processBooking(Map<String, dynamic> booking, String status, {String? vehicleId}) async {
+  Future<void> _confirmBooking(Map<String, dynamic> booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirmer la réservation ?'),
+        content: const Text('Le système attribuera automatiquement le premier véhicule de ce modèle disponible sur toute la période. Aucune immatriculation ne doit être choisie manuellement.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer automatiquement')),
+        ],
+      ),
+    );
+    if (confirmed == true) await _processBooking(booking, 'confirmed');
+  }
+
+  Future<void> _processBooking(Map<String, dynamic> booking, String status) async {
     try {
       await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('updateBookingStatus')
           .call({
             'bookingId': booking['id'],
             'status': status,
-            if (vehicleId != null) 'vehicleId': vehicleId,
           });
       if (!mounted) return;
       setState(() {});
@@ -439,6 +428,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _createMaintenance() async {
     final messenger = ScaffoldMessenger.of(context);
     final data = await _loadReservations();
+    if (!mounted) return;
     final vehicles = data['vehicles'] as List<Map<String, dynamic>>;
     if (vehicles.isEmpty) {
       if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Initialisez d’abord le parc automobile.')));
