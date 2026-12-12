@@ -227,7 +227,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           if (status == 'confirmed' || status == 'active' || status == 'completed') ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () => printRentalContract(booking),
+              onPressed: () => _printContract(booking),
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
               label: const Text('Contrat PDF'),
             ),
@@ -244,8 +244,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   label: const Text('Refuser'),
                 ),
                 TextButton(
-                  onPressed: () => _confirmBooking(booking, vehicles),
-                  child: const Text('Choisir la voiture'),
+                  onPressed: () => _confirmBooking(booking),
+                  child: const Text('Confirmer automatiquement'),
                 ),
                 FilledButton.icon(
                   onPressed: () => _processBooking(booking, 'confirmed'),
@@ -281,7 +281,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ],
   );
 
-  Future<void> _confirmBooking(Map<String, dynamic> booking, List<Map<String, dynamic>> vehicles) async {
+  Future<void> _printContract(Map<String, dynamic> booking) async {
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getAdminBookingContract')
+          .call({'bookingId': booking['id']});
+      await printRentalContract(Map<String, dynamic>.from(result.data as Map));
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Contrat indisponible.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible de générer le contrat.')));
+    }
+  }
+
+  Future<void> _confirmBooking(Map<String, dynamic> booking) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
