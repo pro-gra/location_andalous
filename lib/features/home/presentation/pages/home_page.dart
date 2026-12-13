@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../../app/theme/app_theme.dart';
-import '../../../booking/presentation/pages/car_booking_page.dart';
+import '../../../booking/presentation/pages/car_booking_page.dart' show CarBookingPage;
 import '../../../booking/presentation/widgets/time_slot_field.dart';
 import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/presentation/widgets/car_photo.dart';
