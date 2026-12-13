@@ -781,19 +781,31 @@ class _CarBookingPageState extends State<CarBookingPage> {
     if (_start == null) return;
     setState(() => _flightLookupLoading = true);
     try {
-      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('lookupAirportFlight').call({'flightNumber': _flightNumber.text.trim().toUpperCase(), 'flightDate': CarBookingPage.formatDate(_start!)});
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('lookupAirportFlight')
+          .call({'flightNumber': _flightNumber.text.trim().toUpperCase(), 'flightDate': CarBookingPage.formatDate(_start!)});
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
       if (data['found'] == true) {
         final arrivalTime = data['arrivalLocalTime']?.toString();
-        if (arrivalTime == null || !RegExp(r'^\d{2}:\d{2}
+        if (arrivalTime == null || !RegExp(r'^\d{2}:\d{2}$').hasMatch(arrivalTime)) {
+          throw StateError('L’heure d’arrivée locale du vol est indisponible.');
+        }
+        setState(() {
+          _airportArrivalTime.text = arrivalTime;
+          _startTime = arrivalTime;
+          _flightInfo = data;
+        });
+        _checkStock();
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations du vol récupérées.')));
       } else {
         setState(() => _flightInfo = null);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable. Saisissez l’heure manuellement.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable.')));
       }
     } on FirebaseFunctionsException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Recherche du vol impossible.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))));
     } finally {
       if (mounted) setState(() => _flightLookupLoading = false);
     }
