@@ -74,25 +74,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _lookupFlightForSearch() async {
-    final start = _rangeStart;
-    final number = _flightNumberController.text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
-    if (start == null || number.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Choisissez la date de départ et saisissez le numéro de vol.', 'Choose the pick-up date and enter your flight number.', 'اختر تاريخ الاستلام وأدخل رقم الرحلة.'))));
-      return;
-    }
-    setState(() { _flightLookupLoading = true; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false; });
+    final number = _flightNumberController.text.trim().toUpperCase().replaceAll(RegExp(r'\\s+'), '');
+    if (number.isEmpty) return;
+    setState(() { _flightLookupLoading = true; _flightInfo = null; _airportArrivalTime = null; _rangeStart = null; _rangeEnd = null; _hasSearched = false; });
     try {
       final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('lookupAirportFlight')
-          .call({'flightNumber': number, 'flightDate': CarBookingPage.formatDate(start)});
+          .call({'flightNumber': number});
       final data = Map<String, dynamic>.from(result.data as Map);
       final arrivalTime = data['arrivalLocalTime']?.toString();
-      if (data['found'] != true || arrivalTime == null || !RegExp(r'^\d{2}:\d{2}$').hasMatch(arrivalTime)) {
+      final arrivalDate = CarBookingPage.parseDate(data['arrivalDate']?.toString());
+      if (data['found'] != true || arrivalDate == null || arrivalTime == null || !RegExp(r'^\\d{2}:\\d{2}$').hasMatch(arrivalTime)) {
         throw StateError(data['message']?.toString() ?? 'Flight arrival time unavailable.');
       }
-      if (!mounted || start != _rangeStart) return;
-      setState(() { _flightInfo = data; _airportArrivalTime = arrivalTime; _startTime = arrivalTime; });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Vol vérifié. Arrivée prévue à ', 'Flight verified. Arrival at ', 'تم التحقق من الرحلة. الوصول في ') + arrivalTime)));
+      if (!mounted) return;
+      setState(() {
+        _flightInfo = data;
+        _airportArrivalTime = arrivalTime;
+        _startTime = arrivalTime;
+        _rangeStart = arrivalDate;
+        _rangeEnd = null;
+        _focusedDay = arrivalDate;
+        _calendarExpanded = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Vol vérifié. Arrivée le ', 'Flight verified. Arrival on ', 'تم التحقق من الرحلة. الوصول في ') + CarBookingPage.formatDate(arrivalDate) + ' · ' + arrivalTime)));
     } on FirebaseFunctionsException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Flight lookup failed.')));
     } catch (e) {
@@ -126,6 +131,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _findCar() {
+    if (_airportPickup && (_flightInfo == null || _rangeStart == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Vérifiez votre numéro de vol pour déterminer la date d’arrivée.', 'Verify your flight number to determine the arrival date.', 'تحقق من رقم الرحلة لتحديد تاريخ الوصول.'))));
+      return;
+    }
     if (_rangeStart == null || _rangeEnd == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('Veuillez sélectionner vos dates de départ et de retour.', 'Please select your pick-up and return dates.', 'يرجى اختيار تاريخ الاستلام والإرجاع.'))),
@@ -431,7 +440,8 @@ class _HomePageState extends State<HomePage> {
           LayoutBuilder(builder: (context, constraints) {
             final stacked = constraints.maxWidth < 420;
             final pickup = _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
-            final dropoff = _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
+            final dropoff = _BookingField(icon: Icons.DATE_RANGE_OUTLINED, label: _t('DATE DE RETOUR', 'CAR RETURN DATE', 'تاريخ إرجاع السيارة'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = true));
+            if (_airportPickup) return dropoff;
             if (stacked) return Column(children: [pickup, const SizedBox(height: 10), dropoff]);
             return Row(children: [Expanded(child: pickup), const SizedBox(width: 10), Expanded(child: dropoff)]);
           }),
@@ -459,7 +469,7 @@ class _HomePageState extends State<HomePage> {
               decoration: InputDecoration(labelText: _t('Numéro de vol obligatoire', 'Flight number required', 'رقم الرحلة مطلوب'), hintText: 'Ex. AT 205', prefixIcon: const Icon(Icons.flight_outlined), filled: true, fillColor: Colors.white.withValues(alpha: .55))),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(
-              onPressed: _flightLookupLoading || _flightNumberController.text.trim().isEmpty || _rangeStart == null ? null : _lookupFlightForSearch,
+              onPressed: _flightLookupLoading || _flightNumberController.text.trim().isEmpty || false ? null : _lookupFlightForSearch,
               icon: _flightLookupLoading ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.travel_explore_rounded, size: 17),
               label: Text(_t('Vérifier le vol', 'Verify flight', 'تحقق من الرحلة')),
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.forestDeep, side: const BorderSide(color: AppColors.forest), minimumSize: const Size.fromHeight(43)))),
@@ -488,7 +498,7 @@ class _HomePageState extends State<HomePage> {
               padding: EdgeInsets.all(compact ? 7 : 12),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .28), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .42))),
               child: TableCalendar(
-                firstDay: DateTime.now(),
+                firstDay: _airportPickup && _rangeStart != null ? _rangeStart!.add(const Duration(days: 1)) : DateTime.now(),
                 lastDay: DateTime.now().add(const Duration(days: 730)),
                 focusedDay: _focusedDay,
                 calendarFormat: CalendarFormat.month,
@@ -496,9 +506,11 @@ class _HomePageState extends State<HomePage> {
                 daysOfWeekHeight: 25,
                 sixWeekMonthsEnforced: false,
                 startingDayOfWeek: StartingDayOfWeek.monday,
-                rangeSelectionMode: RangeSelectionMode.toggledOn,
-                rangeStartDay: _rangeStart,
-                rangeEndDay: _rangeEnd,
+                rangeSelectionMode: _airportPickup ? RangeSelectionMode.toggledOff : RangeSelectionMode.toggledOn,
+                rangeStartDay: _airportPickup ? null : _rangeStart,
+                rangeEndDay: _airportPickup ? null : _rangeEnd,
+                selectedDayPredicate: _airportPickup ? (day) => isSameDay(_rangeEnd, day) : null,
+                enabledDayPredicate: _airportPickup ? (day) => _rangeStart != null && day.isAfter(_rangeStart!) : null,
                 availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
                 headerStyle: HeaderStyle(
                   titleCentered: true,
@@ -528,11 +540,12 @@ class _HomePageState extends State<HomePage> {
                   rangeStartTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
                   rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
                 ),
-                onRangeSelected: (start, end, focusedDay) => setState(() {
-                  if (start != _rangeStart && _airportPickup) {
-                    _flightInfo = null;
-                    _airportArrivalTime = null;
-                  }
+                onDaySelected: _airportPickup ? (selectedDay, focusedDay) => setState(() {
+                  _rangeEnd = selectedDay;
+                  _focusedDay = focusedDay;
+                  _hasSearched = false;
+                }) : null,
+                onRangeSelected: _airportPickup ? null : (start, end, focusedDay) => setState(() {
                   _rangeStart = start;
                   _rangeEnd = end;
                   _focusedDay = focusedDay;
