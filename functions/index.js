@@ -173,7 +173,7 @@ function storedDateToDate(value) {
   return null;
 }
 
-async function findConflicts(transaction, vehicleId, startDate, endDate) {
+async function findConflicts(transaction, vehicleId, startDate, endDate, excludeBookingId = null) {
   // Read by vehicle first, then compare dates in JavaScript. Older records
   // may contain ISO strings while newer records use Firestore Timestamps;
   // filtering by Timestamp in the query silently misses those legacy records.
@@ -185,6 +185,7 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
 
   const gap = TURNAROUND_HOURS * 3600 * 1000;
   const bookingConflict = candidates.docs.some((doc) => {
+    if (excludeBookingId && doc.id === excludeBookingId) return false;
     const booking = doc.data();
     if (!ACTIVE_STATUSES.includes(booking.status)) return false;
     const win = bookingWindow(booking);
