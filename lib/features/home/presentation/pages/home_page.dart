@@ -96,7 +96,20 @@ class _HomePageState extends State<HomePage> {
           .call({'flightNumber': number});
       final data = Map<String, dynamic>.from(result.data as Map);
       final arrivalTime = data['arrivalLocalTime']?.toString();
-      final arrivalDate = CarBookingPage.parseDate(data['arrivalDate']?.toString());
+      final arrivalDateCandidates = <String?>[
+        data['arrivalDate']?.toString(),
+        data['scheduledArrival']?.toString().split('T').first,
+        (data['arrival'] is Map
+            ? ((data['arrival'] as Map)['date'] is Map
+                ? (((data['arrival'] as Map)['date'] as Map)['local']?.toString())
+                : ((data['arrival'] as Map)['date']?.toString()))
+            : null),
+      ];
+      DateTime? arrivalDate;
+      for (final candidate in arrivalDateCandidates) {
+        arrivalDate = CarBookingPage.parseDate(candidate);
+        if (arrivalDate != null) break;
+      }
       if (data['found'] != true ||
           arrivalDate == null ||
           arrivalTime == null ||
