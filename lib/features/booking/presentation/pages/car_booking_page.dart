@@ -23,6 +23,10 @@ class CarBookingPage extends StatefulWidget {
     this.initialEnd,
     this.initialStartTime,
     this.initialEndTime,
+    this.initialAirportPickup = false,
+    this.initialFlightNumber,
+    this.initialAirportArrivalTime,
+    this.initialFlightInfo,
   });
 
   final String modelId;
@@ -30,6 +34,10 @@ class CarBookingPage extends StatefulWidget {
   final DateTime? initialEnd;
   final String? initialStartTime;
   final String? initialEndTime;
+  final bool initialAirportPickup;
+  final String? initialFlightNumber;
+  final String? initialAirportArrivalTime;
+  final Map<String, dynamic>? initialFlightInfo;
 
   /// Parses a `yyyy-MM-dd` query parameter into a UTC date (the same kind of
   /// value TableCalendar produces). Returns null for anything invalid.
@@ -73,7 +81,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _birth = TextEditingController();
   final _address = TextEditingController();
   final _passport = TextEditingController();
-  late String _startTime = kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00';
+  late String _startTime = widget.initialAirportPickup
+      ? (widget.initialStartTime ?? '10:00')
+      : (kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00');
   late String _endTime = kReturnSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
   String _delivery = 'Mohammedia';
   int _variantIndex = 0;
@@ -97,7 +107,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     try {
       final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getModelAvailability')
-          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime});
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime, 'airportPickup': _delivery == 'Aéroport Mohammed V'});
       final entry = ((res.data as Map)['availability'] as Map)[widget.modelId];
       int? free;
       if (entry is Map && ((entry['total'] as num?)?.toInt() ?? 0) > 0) {
@@ -199,6 +209,12 @@ class _CarBookingPageState extends State<CarBookingPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialAirportPickup) {
+      _delivery = 'Aéroport Mohammed V';
+      _flightNumber.text = widget.initialFlightNumber ?? '';
+      _airportArrivalTime.text = widget.initialAirportArrivalTime ?? '';
+      _flightInfo = widget.initialFlightInfo;
+    }
     _loadUploadedPhotos();
     _loadDiscountTiers();
     if (_start != null && _end != null) _checkStock();
@@ -652,7 +668,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
         const SizedBox(height: 12),
         _responsivePair(
-          TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); }),
+          _delivery == 'Aéroport Mohammed V'
+              ? InputDecorator(decoration: const InputDecoration(labelText: 'ARRIVÉE DU VOL'), child: Text(_airportArrivalTime.text.isEmpty ? 'À vérifier' : _airportArrivalTime.text, style: const TextStyle(fontWeight: FontWeight.w800)))
+              : TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); }),
           TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); }),
         ),
         const SizedBox(height: 6),
@@ -669,13 +687,19 @@ class _CarBookingPageState extends State<CarBookingPage> {
             DropdownMenuItem(value: 'Aéroport Mohammed V', child: Text('Aéroport Mohammed V — payant')),
             DropdownMenuItem(value: 'Autre', child: Text('Autre lieu — sur demande')),
           ],
-          onChanged: (v) => setState(() => _delivery = v ?? _delivery),
+          onChanged: (v) {
+            setState(() {
+              _delivery = v ?? _delivery;
+              if (_delivery != 'Aéroport Mohammed V' && !kTimeSlots.contains(_startTime)) _startTime = '10:00';
+            });
+            _checkStock();
+          },
         ),
         if (_delivery == 'Aéroport Mohammed V') ...[
           const SizedBox(height: 14),
           const Text('INFORMATIONS DU VOL', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 7),
-          TextField(controller: _flightNumber, onChanged: (_) => setState(() {}), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (facultatif)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
+          TextField(controller: _flightNumber, onChanged: (_) => setState(() => _flightInfo = null), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (obligatoire)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
           const SizedBox(height: 9),
           Row(children: [
             Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, onTap: _chooseAirportArrivalTime, decoration: const InputDecoration(labelText: 'Heure d’arrivée à Casablanca', hintText: 'HH:MM', prefixIcon: Icon(Icons.schedule_outlined)))),
@@ -777,8 +801,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez des dates de location valides.')));
       return;
     }
-    if (_delivery == 'Aéroport Mohammed V' && _airportArrivalTime.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Indiquez l’heure d’arrivée à l’aéroport ou vérifiez votre vol.')));
+    if (_delivery == 'Aéroport Mohammed V' && (_airportArrivalTime.text.trim().isEmpty || _flightNumber.text.trim().isEmpty || _flightInfo == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vérifiez votre numéro de vol avant de continuer avec la prise en charge à l’aéroport.')));
       return;
     }
     if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
