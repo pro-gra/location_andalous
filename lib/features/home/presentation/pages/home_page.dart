@@ -2045,9 +2045,16 @@ class _FooterLine extends StatelessWidget {
               padding: EdgeInsets.all(compact ? 7 : 12),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .28), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .42))),
               child: TableCalendar(
-                firstDay: DateTime.now(),
-                lastDay: DateTime.now().add(const Duration(days: 730)),
-                focusedDay: _focusedDay,
+                firstDay: _calendarToday,
+                lastDay: _calendarToday.add(const Duration(days: 730)),
+                focusedDay: (() {
+                  final first = _calendarToday;
+                  final last = _calendarToday.add(const Duration(days: 730));
+                  final focused = DateUtils.dateOnly(_focusedDay);
+                  if (focused.isBefore(first)) return first;
+                  if (focused.isAfter(last)) return last;
+                  return focused;
+                })(),
                 calendarFormat: CalendarFormat.month,
                 rowHeight: compact ? 37 : 39,
                 daysOfWeekHeight: 25,
@@ -2085,11 +2092,18 @@ class _FooterLine extends StatelessWidget {
                   rangeStartTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
                   rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
                 ),
-                onRangeSelected: (start, end, focusedDay) => setState(() {
-                  if (start != _rangeStart && _airportPickup) {
-                    _flightInfo = null;
-                    _airportArrivalTime = null;
-                  }
+                selectedDayPredicate: _airportPickup ? (day) => isSameDay(_rangeEnd, day) : null,
+                enabledDayPredicate: _airportPickup
+                    ? (day) => _rangeStart != null && day.isAfter(_rangeStart!)
+                    : null,
+                onDaySelected: _airportPickup
+                    ? (selectedDay, focusedDay) => setState(() {
+                        _rangeEnd = selectedDay;
+                        _focusedDay = focusedDay;
+                        _hasSearched = false;
+                      })
+                    : null,
+                onRangeSelected: _airportPickup ? null : (start, end, focusedDay) => setState(() {
                   _rangeStart = start;
                   _rangeEnd = end;
                   _focusedDay = focusedDay;
