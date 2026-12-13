@@ -249,7 +249,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     // Photos published by the agency win; otherwise the bundled colour photos.
     final List<_Shot> variants = _uploaded.isNotEmpty
         ? [for (var i = 0; i < _uploaded.length; i++) _Shot('Photo ${i + 1}', url: _uploaded[i])]
-        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset)];
+        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset), ..._temporaryGalleryFor(model.id)];
     final _Shot? variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
 
     return Scaffold(
@@ -333,6 +333,37 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
       ),
     );
+  }
+
+  List<_Shot> _temporaryGalleryFor(String modelId) {
+    const galleries = <String, List<String>>{
+      'dacia-logan': [
+        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'dacia-sandero': [
+        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'peugeot-208': [
+        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'renault-clio-5': [
+        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'mg-zs': [
+        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
+      ],
+    };
+    return [for (var i = 0; i < (galleries[modelId] ?? const []).length; i++) _Shot('Galerie ${i + 1}', url: galleries[modelId]![i])];
   }
 
   // ---------------------------------------------------------------- photos
@@ -637,7 +668,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const SizedBox(height: 14),
           const Text('INFORMATIONS DU VOL', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 7),
-          TextField(controller: _flightNumber, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (facultatif)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
+          TextField(controller: _flightNumber, onChanged: (_) => setState(() {}), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (facultatif)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
           const SizedBox(height: 9),
           Row(children: [
             Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, onTap: _chooseAirportArrivalTime, decoration: const InputDecoration(labelText: 'Heure d’arrivée à Casablanca', hintText: 'HH:MM', prefixIcon: Icon(Icons.schedule_outlined)))),
