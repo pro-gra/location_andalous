@@ -342,15 +342,17 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   const key = AVIATIONSTACK_API_KEY.value();
   if (!key || key === "NOT_CONFIGURED") return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
   const todayInMorocco = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca" }).format(new Date());
+  const isToday = flightDate === todayInMorocco;
   const isFutureDate = flightDate > todayInMorocco;
-  const url = new URL(isFutureDate
-    ? "https://api.apilayer.net/aviationstack/v1/flightsFuture"
-    : "https://api.apilayer.net/aviationstack/v1/flights");
+  const endpoint = isFutureDate
+    ? "flightsFuture"
+    : isToday ? "timetable" : "flights";
+  const url = new URL(`https://api.apilayer.net/aviationstack/v1/${endpoint}`);
   url.searchParams.set("access_key", key);
   url.searchParams.set("limit", "100");
-  if (isFutureDate) {
-    // Future schedules are queried by airport + arrival type + date; then
-    // match the requested flight number in the returned arrivals.
+  if (isFutureDate || isToday) {
+    // Today's timetable and future schedules are queried by airport + arrival
+    // type + date, then matched against the requested flight number.
     url.searchParams.set("iataCode", "CMN");
     url.searchParams.set("type", "arrival");
     url.searchParams.set("date", flightDate);
