@@ -375,6 +375,9 @@ exports.submitBookingRequest = onCall(async (request) => {
   const phone = normalizePhone(data.phone);
   const notes = cleanText(data.notes, 1000);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
+  const flightNumber = cleanText(data.flightNumber, 16).toUpperCase();
+  const flightArrivalDateTime = cleanText(data.flightArrivalDateTime, 50);
+  const flightInfo = data.flightInfo && typeof data.flightInfo === "object" ? data.flightInfo : null;
 
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
@@ -429,6 +432,21 @@ exports.submitBookingRequest = onCall(async (request) => {
   const dailyRateMad = Number(model.dailyRateMad ?? 200);
   if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
   const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
+  const isAirportDelivery = deliveryLocation === "Aéroport Mohammed V";
+  let airportServicePriceMad = 0;
+  let airportArrivalPeriod = null;
+  if (isAirportDelivery) {
+    if (!flightArrivalDateTime || Number.isNaN(new Date(flightArrivalDateTime).getTime())) fail("invalid-argument", "Indiquez la date et l’heure d’arrivée à l’aéroport.");
+    const arrival = new Date(flightArrivalDateTime);
+    const localHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(arrival));
+    const pricing = await readAirportServicePricing();
+    const dayStartHour = Number(pricing.dayStartsAt.slice(0, 2));
+    const nightStartHour = Number(pricing.nightStartsAt.slice(0, 2));
+    const isDay = dayStartHour < nightStartHour ? localHour >= dayStartHour && localHour < nightStartHour : localHour >= dayStartHour || localHour < nightStartHour;
+    airportArrivalPeriod = isDay ? "day" : "night";
+    airportServicePriceMad = isDay ? pricing.dayPriceMad : pricing.nightPriceMad;
+  }
+  const finalQuote = { ...quote, rentalEstimatedTotalMad: quote.estimatedTotalMad, airportServicePriceMad, airportArrivalPeriod, estimatedTotalMad: quote.estimatedTotalMad + airportServicePriceMad };
 
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
@@ -453,6 +471,11 @@ exports.submitBookingRequest = onCall(async (request) => {
       deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
         ? "local_free"
         : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
+      flightNumber: isAirportDelivery ? flightNumber : null,
+      flightArrivalDateTime: isAirportDelivery ? flightArrivalDateTime : null,
+      flightInfo: isAirportDelivery ? serializeCallable(flightInfo) : null,
+      airportServicePriceMad,
+      airportArrivalPeriod,
       ...identity,
       startDate: Timestamp.fromDate(startDay),
       endDate: Timestamp.fromDate(endDay),
@@ -460,7 +483,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
-      ...quote,
+      ...finalQuote,
       status: "pending_review",
       vehicleId: null,
       createdAt: Timestamp.now(),
@@ -478,7 +501,7 @@ exports.submitBookingRequest = onCall(async (request) => {
     endDate: data.endDate,
     startTime: startT.text,
     endTime: endT.text,
-    ...quote,
+    ...finalQuote,
   };
 });
 
