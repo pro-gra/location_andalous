@@ -427,18 +427,20 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
     return null;
   };
 
+  // OAG v2 documents arrival.date.local (YYYY-MM-DD) next to arrival.time.local
+  // (HHMM). Date-only / ISO timestamp variants are accepted too.
+  const rowArrivalDate = (row) => normalizeOagDate(
+    row.arrival?.date?.local,
+    row.arrival?.date?.utc,
+    row.arrival?.date,
+    row.arrival?.dateUtc,
+    row.arrival?.scheduledTime?.local,
+    row.arrival?.scheduledTime,
+  );
+
   const candidates = rows.map((row) => ({
     row,
-    // OAG v2's documented schedule field is arrival.date.local. Keep
-    // compatible fallbacks for date-only / ISO timestamp variants.
-    arrivalDate: normalizeOagDate(
-      row.arrival?.date?.local,
-      row.arrival?.date?.utc,
-      row.arrival?.date,
-      row.arrival?.dateUtc,
-      row.arrival?.scheduledTime?.local,
-      row.arrival?.scheduledTime,
-    ),
+    arrivalDate: rowArrivalDate(row),
     arrivalLocalTime: normalizeOagTime(row.arrival?.time?.local),
   })).filter(({ row, arrivalDate, arrivalLocalTime }) => {
     const carrier = String(row.carrier?.iata || "").toUpperCase();
@@ -459,8 +461,25 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
 
   const candidate = candidates[0];
   if (!candidate) {
+    // Say WHICH stage dropped the flight, without logging customer data or the key.
+    const withoutDate = rows.filter((row) => rowArrivalDate(row) === null).length;
+    const withoutTime = rows.filter((row) => normalizeOagTime(row.arrival?.time?.local) === null).length;
+    logger.warn("OAG lookup produced no usable arrival", {
+      flightNumber,
+      rowCount: rows.length,
+      rowsWithoutArrivalDate: withoutDate,
+      rowsWithoutArrivalTime: withoutTime,
+      firstRowArrivalKeys: rows[0]?.arrival ? Object.keys(rows[0].arrival) : null,
+      firstRowArrivalDateType: rows[0]?.arrival?.date === undefined ? "missing" : typeof rows[0].arrival.date,
+    });
+    if (rows.length > 0 && withoutDate === rows.length) {
+      return {
+        configured: true, found: false, reason: "provider_missing_arrival_date",
+        message: "Le fournisseur de vols a trouvé ce vol mais n'a pas indiqué sa date d'arrivée. Contactez l'agence pour confirmer votre arrivée.",
+      };
+    }
     return {
-      configured: true, found: false,
+      configured: true, found: false, reason: rows.length === 0 ? "no_schedule" : "no_future_arrival",
       message: "Aucune arrivée future de ce vol vers Casablanca n'a été trouvée dans les 30 prochains jours. Vérifiez le numéro ou réessayez plus tard.",
     };
   }
