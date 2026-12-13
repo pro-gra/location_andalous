@@ -446,7 +446,7 @@ class _HomePageState extends State<HomePage> {
                 Text(_t('PRISE EN CHARGE À L’AÉROPORT', 'AIRPORT PICK-UP', 'الاستلام من المطار'), style: const TextStyle(color: AppColors.ink, fontSize: 10, fontWeight: FontWeight.w900)),
                 Text(_t('Vérifier un vol et son heure d’arrivée', 'Verify a flight and its arrival time', 'تحقق من الرحلة ووقت وصولها'), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
               ])),
-              Switch(value: _airportPickup, activeColor: AppColors.forest, onChanged: (v) => setState(() {
+              Switch(value: _airportPickup, activeThumbColor: AppColors.forest, onChanged: (v) => setState(() {
                 _airportPickup = v; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false;
                 if (!v) _startTime = '10:00';
               })),
