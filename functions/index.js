@@ -562,6 +562,9 @@ exports.requestBookingExtension = onCall(async (request) => {
   const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   const newEndDate = parseDate(request.data?.newEndDate, "nouvelle date de retour");
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  if (newEndDate < today) fail("invalid-argument", "La nouvelle date de retour ne peut pas être dans le passé.");
   if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Code de suivi ou téléphone invalide.");
   const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
   if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
