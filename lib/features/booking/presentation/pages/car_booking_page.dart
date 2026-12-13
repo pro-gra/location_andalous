@@ -728,13 +728,17 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const SizedBox(height: 7),
           TextField(controller: _flightNumber, onChanged: (_) => setState(() { _flightInfo = null; _start = null; _end = null; _free = null; }), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (obligatoire)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
           const SizedBox(height: 9),
-          Row(children: [
-            Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, decoration: const InputDecoration(labelText: 'Heure d’arrivée vérifiée à Casablanca', hintText: 'Vérifiez le numéro de vol', prefixIcon: Icon(Icons.schedule_outlined)))),
-            const SizedBox(width: 9),
-            OutlinedButton.icon(onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty ? null : _lookupFlight, icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17), label: const Text('Vérifier le vol')),
-          ]),
+          TextField(controller: _airportArrivalTime, readOnly: true, decoration: const InputDecoration(labelText: 'Heure d’arrivée vérifiée à Casablanca', hintText: 'Vérifiez le numéro de vol', prefixIcon: Icon(Icons.schedule_outlined))),
+          if (_flightInfo == null) ...[
+            const SizedBox(height: 9),
+            Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+              onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty ? null : _lookupFlight,
+              icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17),
+              label: const Text('Vérifier le vol'),
+            )),
+          ],
           if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Vol ${_flightInfo!['flightNumber'] ?? _flightNumber.text} · ${_flightInfo!['airline'] ?? ''} · ${_flightInfo!['flightStatus'] ?? ''}', style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w800))),
-          const Padding(padding: EdgeInsets.only(top: 6), child: Text('La disponibilité est calculée depuis l’heure d’arrivée vérifiée du vol. Si vous modifiez la date de départ, vérifiez à nouveau le vol.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
+          const Padding(padding: EdgeInsets.only(top: 6), child: Text('La date et l’heure de prise en charge proviennent automatiquement du vol vérifié. Choisissez uniquement la date et l’heure de retour.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
         ],
         const SizedBox(height: 14),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
