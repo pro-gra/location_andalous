@@ -416,7 +416,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(_uploaded.isNotEmpty ? 'PHOTOS' : 'COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+              const Text('GALERIE PHOTO', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
               for (var i = 0; i < variants.length; i++)
                 _VariantChip(
                   label: variants[i].label,
@@ -427,6 +427,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
                 ),
             ],
           ),
+        ],
+        if (_uploaded.isEmpty) ...[
+          const SizedBox(height: 8),
+          const Text('Photos illustratives temporaires — elles seront remplacées par vos photos officielles.', style: TextStyle(color: AppColors.muted, fontSize: 10)),
         ],
       ],
     );
