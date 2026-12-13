@@ -335,8 +335,8 @@ exports.getPublicRentalPricing = onCall(async () => ({
   airportServicePricing: await readAirportServicePricing(),
 }));
 
-exportexports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (request) => {
-  const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\\s+/g, "");
+exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (request) => {
+  const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) {
     fail("invalid-argument", "Numéro de vol invalide. Exemple : AT205.");
   }
@@ -366,7 +366,7 @@ exportexports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, as
   url.searchParams.set("ArrivalAirport", "CMN");
   url.searchParams.set("ArrivalDateTime", `${localToday}/${toDate}`);
   url.searchParams.set("CodeType", "IATA");
-  url.searchParams.set("Limit", "100");
+  url.searchParams.set("Limit", "10");
   url.searchParams.set("version", "v2");
 
   let response;
@@ -455,7 +455,9 @@ exportexports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, as
     dataSource: "OAG Flight Info API v2",
     checkedAt: new Date().toISOString(),
   };
-});rts.updateAirportServicePricing = onCall(async (request) => {
+});
+
+exports.updateAirportServicePricing = onCall(async (request) => {
   const admin = await requireAdmin(request);
   const dayPriceMad = Number(request.data?.dayPriceMad);
   const nightPriceMad = Number(request.data?.nightPriceMad);
