@@ -624,16 +624,19 @@ class _CarBookingPageState extends State<CarBookingPage> {
   Widget _request(CarModel model) => _panel('DEMANDE DE LOCATION', [
         const Text('Choisissez vos dates', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: _dateBox(_delivery == 'Aéroport Mohammed V' ? 'ARRIVÉE DU VOL' : 'DÉPART', _date(_start))),
-          const SizedBox(width: 10),
-          Expanded(child: _dateBox('RETOUR', _date(_end))),
-        ]),
+        LayoutBuilder(builder: (context, constraints) {
+          final startBox = _dateBox(_delivery == 'Aéroport Mohammed V' ? 'ARRIVÉE DU VOL' : 'DÉPART', _date(_start));
+          final endBox = _dateBox('RETOUR', _date(_end));
+          if (constraints.maxWidth < 430) {
+            return Column(children: [startBox, const SizedBox(height: 8), endBox]);
+          }
+          return Row(children: [Expanded(child: startBox), const SizedBox(width: 10), Expanded(child: endBox)]);
+        }),
         const SizedBox(height: 8),
         TableCalendar(
           firstDay: _delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay,
           lastDay: _firstDay.add(const Duration(days: 730)),
-          focusedDay: _focused,
+          focusedDay: _focused.isBefore(_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)\n              ? (_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)\n              : _focused,
           rangeSelectionMode: _delivery == 'Aéroport Mohammed V' ? RangeSelectionMode.toggledOff : RangeSelectionMode.toggledOn,
           rangeStartDay: _delivery == 'Aéroport Mohammed V' ? null : _start,
           rangeEndDay: _delivery == 'Aéroport Mohammed V' ? null : _end,
