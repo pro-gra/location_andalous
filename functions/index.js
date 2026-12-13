@@ -974,7 +974,7 @@ exports.updateRentalDiscounts = onCall(async (request) => {
 exports.listAdminRentalPricing = onCall(async (request) => {
   await requireAdmin(request);
   const snap = await db.collection("settings").doc("rentalPricing").get();
-  return { discountTiers: await readRentalDiscounts(), configured: snap.exists };
+  return { discountTiers: await readRentalDiscounts(), airportServicePricing: await readAirportServicePricing(), configured: snap.exists };
 });
 
 exports.listPublicReviews = onCall(async () => {
