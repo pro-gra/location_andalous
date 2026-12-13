@@ -345,12 +345,22 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   url.searchParams.set("flight_date", flightDate);
   url.searchParams.set("arr_iata", "CMN");
   url.searchParams.set("limit", "10");
-  const response = await fetch(url);
+  let payload = {};
+  let response = await fetch(url);
   if (!response.ok) fail("unavailable", "Le service de suivi des vols est momentanément indisponible.");
-  const payload = await response.json();
+  payload = await response.json();
   if (payload.error) fail("unavailable", "Le fournisseur de vols n’a pas pu vérifier ce vol.");
-  const rows = Array.isArray(payload.data) ? payload.data : [];
-  const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || "").toUpperCase() === "CMN") || rows[0];
+  let rows = Array.isArray(payload.data) ? payload.data : [];
+  if (rows.length === 0) {
+    const futureUrl = new URL("https://api.aviationstack.com/v1/flightsFuture");
+    for (const [keyName, value] of url.searchParams.entries()) futureUrl.searchParams.set(keyName, value);
+    response = await fetch(futureUrl);
+    if (response.ok) {
+      payload = await response.json();
+      rows = Array.isArray(payload.data) ? payload.data : [];
+    }
+  }
+  const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || "").toUpperCase() === "CMN");
   if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
   return { configured: true, found: true, flightNumber: match.flight?.iata || flightNumber, airline: match.airline?.name || null, flightStatus: match.flight_status || null, departureAirport: match.departure?.airport || null, departureIata: match.departure?.iata || null, arrivalAirport: match.arrival?.airport || "Aéroport Mohammed V", arrivalIata: match.arrival?.iata || "CMN", arrivalTerminal: match.arrival?.terminal || null, arrivalGate: match.arrival?.gate || null, scheduledArrival: match.arrival?.scheduled || null, estimatedArrival: match.arrival?.estimated || null, actualArrival: match.arrival?.actual || null, dataSource: "Aviationstack", checkedAt: new Date().toISOString() };
 });
