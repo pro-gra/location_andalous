@@ -5,7 +5,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
-const AVIATIONSTACK_API_KEY = defineSecret("AVIATIONSTACK_API_KEY");
+const OAG_FLIGHT_API_KEY = defineSecret("OAG_FLIGHT_API_KEY");
 
 initializeApp();
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
@@ -335,63 +335,127 @@ exports.getPublicRentalPricing = onCall(async () => ({
   airportServicePricing: await readAirportServicePricing(),
 }));
 
-exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async (request) => {
-  const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\s+/g, "");
-  const flightDate = cleanText(request.data?.flightDate, 10);
-  if (!/^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) fail("invalid-argument", "Numéro de vol invalide.");
-  parseDate(flightDate, "date d’arrivée");
-  const key = AVIATIONSTACK_API_KEY.value();
-  if (!key || key === "NOT_CONFIGURED") return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
-  const todayInMorocco = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca" }).format(new Date());
-  const isToday = flightDate === todayInMorocco;
-  const isFutureDate = flightDate > todayInMorocco;
-  const endpoint = isFutureDate
-    ? "flightsFuture"
-    : isToday ? "timetable" : "flights";
-  const url = new URL(`https://api.apilayer.net/aviationstack/v1/${endpoint}`);
-  url.searchParams.set("access_key", key);
-  url.searchParams.set("limit", "100");
-  if (isFutureDate || isToday) {
-    // The current-day timetable is implicitly today's board and does not accept
-    // a date filter. Future schedules require the requested date.
-    url.searchParams.set("iataCode", "CMN");
-    url.searchParams.set("type", "arrival");
-    if (isFutureDate) url.searchParams.set("date", flightDate);
-  } else {
-    url.searchParams.set("flight_number", flightNumber);
-    url.searchParams.set("flight_date", flightDate);
-    url.searchParams.set("arr_iata", "CMN");
+exportexports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (request) => {
+  const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\\s+/g, "");
+  if (!/^[A-Z]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) {
+    fail("invalid-argument", "Numéro de vol invalide. Exemple : AT205.");
   }
+
+  const key = OAG_FLIGHT_API_KEY.value();
+  if (!key) {
+    fail("failed-precondition", "La recherche des vols n'est pas encore configurée.");
+  }
+
+  const match = /^([A-Z]{2,3})([0-9]{1,4})([A-Z]?)$/.exec(flightNumber);
+  const carrierCode = match[1];
+  const numericFlight = match[2];
+  const suffix = match[3];
+
+  // OAG Flight Info v2 requires an arrival/departure date range. Query one
+  // bounded 31-day window and let OAG filter by carrier, flight and CMN.
+  const localToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const from = new Date(`${localToday}T00:00:00.000Z`);
+  const to = new Date(from.getTime() + 30 * 86400000);
+  const toDate = to.toISOString().slice(0, 10);
+
+  const url = new URL("https://api.oag.com/flight-instances/");
+  url.searchParams.set("CarrierCode", carrierCode);
+  url.searchParams.set("FlightNumber", numericFlight);
+  url.searchParams.set("ArrivalAirport", "CMN");
+  url.searchParams.set("ArrivalDateTime", `${localToday}/${toDate}`);
+  url.searchParams.set("CodeType", "IATA");
+  url.searchParams.set("Limit", "100");
+  url.searchParams.set("version", "v2");
+
   let response;
   let payload;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-    const responseBody = await response.text();
-    try { payload = JSON.parse(responseBody); } catch (_) { payload = { raw: responseBody.slice(0, 500) }; }
+    response = await fetch(url, {
+      headers: { "Subscription-Key": key, "Accept": "application/json" },
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = await response.text();
+    try { payload = JSON.parse(body); } catch (_) { payload = { raw: body.slice(0, 500) }; }
   } catch (error) {
-    logger.error("Aviationstack request failed before receiving a response", {
-      endpoint, flightNumber, flightDate, message: String(error?.message || error),
+    logger.error("OAG Flight Info request failed", {
+      flightNumber, message: String(error?.message || error),
     });
-    fail("unavailable", "Impossible de joindre le service de vols. Réessayez dans quelques instants.");
+    fail("unavailable", "Le service de vols est momentanément inaccessible. Réessayez.");
   }
-  if (!response.ok || payload.error) {
-    const providerError = payload.error || {};
-    logger.error("Aviationstack returned an error", {
-      endpoint, flightNumber, flightDate, httpStatus: response.status,
-      providerCode: providerError.code || null,
-      providerMessage: providerError.message || payload.message || null,
-    });
-    fail("unavailable", `Le fournisseur de vols a répondu avec une erreur (HTTP ${response.status}${providerError.code ? ", " + providerError.code : ""}). Vérifiez votre abonnement et réessayez.`);
-  }
-  const rows = Array.isArray(payload.data) ? payload.data : [];
-  const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || row.flight?.iataNumber || row.flight?.iataCode || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || row.arrival?.iataCode || "").toUpperCase() === "CMN");
-  if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
-  const arrivalRaw = match.arrival?.actual || match.arrival?.estimated || match.arrival?.scheduled || match.arrival?.actualTime || match.arrival?.estimatedTime || match.arrival?.scheduledTime || null;
-  const arrivalLocalTime = arrivalRaw ? new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(arrivalRaw)) : null;
-  return { configured: true, found: true, flightNumber: match.flight?.iata || match.flight?.number || match.flight?.iataNumber || match.flight?.iataCode || flightNumber, airline: match.airline?.name || match.airline?.airline_name || null, flightStatus: match.flight_status || match.status || null, departureAirport: match.departure?.airport || match.departure?.airportName || null, departureIata: match.departure?.iata || match.departure?.iataCode || null, arrivalAirport: match.arrival?.airport || match.arrival?.airportName || "Aéroport Mohammed V", arrivalIata: match.arrival?.iata || match.arrival?.iataCode || "CMN", arrivalTerminal: match.arrival?.terminal || null, arrivalGate: match.arrival?.gate || null, scheduledArrival: match.arrival?.scheduled || match.arrival?.scheduledTime || null, estimatedArrival: match.arrival?.estimated || match.arrival?.estimatedTime || null, actualArrival: match.arrival?.actual || match.arrival?.actualTime || null, arrivalLocalTime, dataSource: "Aviationstack", checkedAt: new Date().toISOString() };
-});
 
-exports.updateAirportServicePricing = onCall(async (request) => {
+  if (!response.ok) {
+    const providerMessage = payload?.detail || payload?.title || payload?.message || "Erreur du fournisseur";
+    logger.error("OAG Flight Info returned an error", {
+      flightNumber, httpStatus: response.status, providerMessage,
+    });
+    if (response.status === 401 || response.status === 403) {
+      fail("failed-precondition", "La clé OAG ou son abonnement Flight Info v2 n'est pas autorisé. Vérifiez votre abonnement OAG.");
+    }
+    if (response.status === 429) {
+      fail("resource-exhausted", "La limite de recherches OAG a été atteinte. Réessayez plus tard.");
+    }
+    fail("unavailable", `OAG ne peut pas rechercher ce vol pour le moment (HTTP ${response.status}).`);
+  }
+
+  const rows = Array.isArray(payload?.data) ? payload.data : [];
+  const nowParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const nowMap = Object.fromEntries(nowParts.map((part) => [part.type, part.value]));
+  const nowLocal = `${nowMap.year}-${nowMap.month}-${nowMap.day}T${nowMap.hour}:${nowMap.minute}`;
+
+  const candidates = rows.filter((row) => {
+    const carrier = String(row.carrier?.iata || "").toUpperCase();
+    const number = String(row.flightNumber ?? "").replace(/^0+/, "");
+    const requestedNumber = numericFlight.replace(/^0+/, "");
+    const arrivalAirport = String(row.arrival?.airport?.iata || "").toUpperCase();
+    const rowSuffix = String(row.serviceSuffix || "").toUpperCase();
+    const designatorMatch = carrier === carrierCode && number === requestedNumber &&
+      (!suffix || rowSuffix === suffix);
+    const arrivalDate = row.arrival?.date?.local;
+    const arrivalTime = row.arrival?.time?.local;
+    return designatorMatch && arrivalAirport === "CMN" &&
+      typeof arrivalDate === "string" && typeof arrivalTime === "string" &&
+      `${arrivalDate}T${arrivalTime}` >= nowLocal;
+  }).sort((a, b) => {
+    const aTime = `${a.arrival.date.local}T${a.arrival.time.local}`;
+    const bTime = `${b.arrival.date.local}T${b.arrival.time.local}`;
+    return aTime.localeCompare(bTime);
+  });
+
+  const flight = candidates[0];
+  if (!flight) {
+    return {
+      configured: true, found: false,
+      message: "Aucune arrivée future de ce vol vers Casablanca n'a été trouvée dans les 30 prochains jours. Vérifiez le numéro ou réessayez plus tard.",
+    };
+  }
+
+  const arrivalDate = flight.arrival.date.local;
+  const arrivalLocalTime = flight.arrival.time.local;
+  return {
+    configured: true,
+    found: true,
+    flightNumber: `${flight.carrier?.iata || carrierCode}${flight.flightNumber ?? numericFlight}${flight.serviceSuffix || ""}`,
+    airline: flight.carrier?.name || flight.carrier?.iata || carrierCode,
+    flightStatus: flight.statusDetails?.[0]?.state || "Scheduled",
+    departureIata: flight.departure?.airport?.iata || null,
+    departureAirport: flight.departure?.airport?.iata || null,
+    arrivalAirport: "Aéroport Mohammed V",
+    arrivalIata: "CMN",
+    arrivalDate,
+    arrivalLocalTime,
+    arrivalTerminal: flight.arrival?.terminal || null,
+    scheduledArrival: `${arrivalDate}T${arrivalLocalTime}`,
+    estimatedArrival: flight.statusDetails?.[0]?.arrival?.estimatedTime?.inGate?.local || null,
+    actualArrival: flight.statusDetails?.[0]?.arrival?.actualTime?.inGate?.local || null,
+    dataSource: "OAG Flight Info API v2",
+    checkedAt: new Date().toISOString(),
+  };
+});rts.updateAirportServicePricing = onCall(async (request) => {
   const admin = await requireAdmin(request);
   const dayPriceMad = Number(request.data?.dayPriceMad);
   const nightPriceMad = Number(request.data?.nightPriceMad);
