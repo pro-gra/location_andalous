@@ -421,7 +421,7 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
     for (const value of values) {
       if (typeof value !== "string") continue;
       const raw = value.trim();
-      const match = /^(\\d{4}-\\d{2}-\\d{2})/.exec(raw);
+      const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
       if (match) return match[1];
     }
     return null;
