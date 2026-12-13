@@ -625,7 +625,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
         const Text('Choisissez vos dates', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
         Row(children: [
-          Expanded(child: _dateBox('DÉPART', _date(_start))),
+          Expanded(child: _dateBox(_delivery == 'Aéroport Mohammed V' ? 'ARRIVÉE DU VOL' : 'DÉPART', _date(_start))),
           const SizedBox(width: 10),
           Expanded(child: _dateBox('RETOUR', _date(_end))),
         ]),
@@ -788,7 +788,242 @@ class _CarBookingPageState extends State<CarBookingPage> {
       if (data['found'] == true) {
         final arrivalTime = data['arrivalLocalTime']?.toString();
         final arrivalDate = CarBookingPage.parseDate(data['arrivalDate']?.toString());
-        if (arrivalDate == null || arrivalTime == null || !RegExp(r'^\\d{2}:\\d{2}$').hasMatch(arrivalTime)) {
+        if (arrivalDate == null || arrivalTime == null || !RegExp(r'^\d{2}:\d{2}.hasMatch(arrivalTime)) {
+          throw StateError('La date ou l’heure d’arrivée du vol est indisponible.');
+        }
+        setState(() {
+          _start = arrivalDate;
+          _end = null;
+          _focused = arrivalDate;
+          _airportArrivalTime.text = arrivalTime;
+          _startTime = arrivalTime;
+          _flightInfo = data;
+          _free = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vol vérifié. Choisissez uniquement la date de retour.')));
+      } else {
+        setState(() => _flightInfo = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable.')));
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Recherche du vol impossible.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))));
+    } finally {
+      if (mounted) setState(() => _flightLookupLoading = false);
+    }
+  }
+
+  Future<void> _submit(CarModel model) async {
+    final start = _start;
+    final end = _end;
+    if (start == null || end == null || !end.isAfter(start)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez des dates de location valides.')));
+      return;
+    }
+    if (_delivery == 'Aéroport Mohammed V' && (_airportArrivalTime.text.trim().isEmpty || _flightNumber.text.trim().isEmpty || _flightInfo == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vérifiez votre numéro de vol avant de continuer avec la prise en charge à l’aéroport.')));
+      return;
+    }
+    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
+      return;
+    }
+    if (!_acceptedConditions) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez accepter les conditions de location.')));
+      return;
+    }
+    if (_cin.text.trim().length < 4 || _license.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre numéro de CIN et de permis de conduire.')));
+      return;
+    }
+    if (Firebase.apps.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le service de réservation sera disponible après la configuration Firebase de l’agence.')));
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final callable = FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('submitBookingRequest');
+      final result = await callable.call({
+        'modelId': model.id,
+        'customerName': _name.text.trim(),
+        'phone': _phone.text.trim(),
+        'notes': _notes.text.trim(),
+        'deliveryLocation': _delivery,
+        'flightNumber': _flightNumber.text.trim(),
+        'flightArrivalDateTime': _delivery == 'Aéroport Mohammed V' && _start != null && _airportArrivalTime.text.trim().isNotEmpty ? '${CarBookingPage.formatDate(_start!)}T${_airportArrivalTime.text.trim()}' : null,
+        'flightInfo': _flightInfo,
+        'startTime': _startTime,
+        'endTime': _endTime,
+        'cin': _cin.text.trim(),
+        'licenseNumber': _license.text.trim(),
+        'licenseIssuedOn': _licenseOn.text.trim(),
+        'licenseIssuedAt': _licenseAt.text.trim(),
+        'birthDate': _birth.text.trim(),
+        'address': _address.text.trim(),
+        'passport': _passport.text.trim(),
+        'startDate': CarBookingPage.formatDate(start),
+        'endDate': CarBookingPage.formatDate(end),
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Demande envoyée'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Votre demande pour ${model.name} a bien été transmise à l’agence. Elle reste en attente de validation.'),
+              const SizedBox(height: 16),
+              const Text('VOTRE CODE DE SUIVI', style: TextStyle(color: AppColors.brassDeep, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 6),
+              SelectableText('${data['trackingCode'] ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 23, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s). Le montant définitif sera confirmé par l’agence.'),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.go('/my-bookings');
+              },
+              child: const Text('Suivre ma demande'),
+            ),
+          ],
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Impossible d’envoyer la demande. Réessayez.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Une erreur est survenue. Vérifiez votre connexion puis réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  // --------------------------------------------------------------- helpers
+
+  Widget _panel(String title, List<Widget> children) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(color: AppColors.brassDeep, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            ...children,
+          ],
+        ),
+      );
+
+  Widget _dateBox(String label, String value) => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(11), border: Border.all(color: AppColors.border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 9, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          Text(value, style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+        ]),
+      );
+
+  Widget _notice() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(16)),
+        child: const Row(children: [
+          Icon(Icons.info_outline, color: AppColors.green),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'La disponibilité, le tarif et le véhicule exact sont confirmés par l’agence avant toute réservation ferme.',
+              style: TextStyle(color: AppColors.ink, fontSize: 12, height: 1.6),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _VariantChip extends StatelessWidget {
+  const _VariantChip({required this.label, this.asset, this.url, required this.selected, required this.onTap});
+  final String label;
+  final String? asset;
+  final String? url;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.paleGreen : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? AppColors.green : AppColors.hairline, width: selected ? 1.6 : 1),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: SizedBox(
+                width: 54,
+                height: 40,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(color: AppColors.stone),
+                  child: CarPhoto(imageUrl: url, assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
+                ),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Text(label, style: TextStyle(color: selected ? AppColors.forest : AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.icon, this.label);
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(30)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: AppColors.green, size: 15),
+          const SizedBox(width: 7),
+          Text(label, style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+
+/// One picture of the car: an uploaded [url] or a bundled [asset].
+class _Shot {
+  const _Shot(this.label, {this.url, this.asset});
+  final String label;
+  final String? url;
+  final String? asset;
+}
+).hasMatch(arrivalTime)) {
           throw StateError('La date ou l’heure d’arrivée du vol est indisponible.');
         }
         setState(() {
