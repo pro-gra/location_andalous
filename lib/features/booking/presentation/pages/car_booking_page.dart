@@ -639,7 +639,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
         TableCalendar(
           firstDay: _delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay,
           lastDay: _firstDay.add(const Duration(days: 730)),
-          focusedDay: _focused.isBefore(_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)\n              ? (_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)\n              : _focused,
+          focusedDay: _focused.isBefore(_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)
+              ? (_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)
+              : _focused,
           rangeSelectionMode: _delivery == 'Aéroport Mohammed V' ? RangeSelectionMode.toggledOff : RangeSelectionMode.toggledOn,
           rangeStartDay: _delivery == 'Aéroport Mohammed V' ? null : _start,
           rangeEndDay: _delivery == 'Aéroport Mohammed V' ? null : _end,
