@@ -412,8 +412,8 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
   // returning the value to Flutter.
   const normalizeOagTime = (value) => {
     const raw = String(value ?? "").trim();
-    if (/^\\d{4}$/.test(raw)) return `${raw.slice(0, 2)}:${raw.slice(2, 4)}`;
-    if (/^\\d{2}:\\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}$/.test(raw)) return `${raw.slice(0, 2)}:${raw.slice(2, 4)}`;
+    if (/^\d{2}:\d{2}$/.test(raw)) return raw;
     return null;
   };
 
