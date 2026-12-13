@@ -21,7 +21,7 @@ class TimeSlotField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(color: const Color(0xFFF6F4EF), borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .30), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: .42))),
         child: Row(children: [
           const Icon(Icons.schedule_rounded, color: Color(0xFF245B4B), size: 19),
           const SizedBox(width: 10),

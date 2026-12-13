@@ -5,6 +5,7 @@ import 'messages_section.dart';
 import 'contract_pdf.dart';
 import 'fleet_manager.dart';
 import 'website_content_section.dart';
+import 'commercial_settings_section.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -17,8 +18,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages', 'Tarifs & avis'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.price_change_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -42,11 +43,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [Container(width: 42, height: 42, decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.directions_car_filled, color: Color(0xFFD4B77D))), const SizedBox(width: 11), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('ANDALOUSS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2)), Text('GESTION DE L’AGENCE', style: TextStyle(color: Color(0xFFB7C9C1), fontSize: 9, letterSpacing: 1.3))]))]),
-      const SizedBox(height: 34),
+      const SizedBox(height: 28),
       const Text('GESTION DE L’AGENCE', style: TextStyle(color: Color(0xFF9DB7AC), fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
       const SizedBox(height: 12),
-      for (var i = 0; i < _sections.length; i++) _navItem(i),
-      const Spacer(),
+      Expanded(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [for (var i = 0; i < _sections.length; i++) _navItem(i)],
+        ),
+      ),
+      const SizedBox(height: 12),
       Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(13)), child: const Row(children: [Icon(Icons.lock_outline, color: Color(0xFFD4B77D), size: 17), SizedBox(width: 9), Expanded(child: Text('Accès sécurisé · Administrateur', style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.5)))])),
     ]),
   );
@@ -70,7 +76,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         Text(_sections[_section], style: const TextStyle(color: AppColors.ink, fontSize: 18, fontWeight: FontWeight.w900)),
         const Text('STE : AUTO LOCATION ANDALOUSS', style: TextStyle(color: AppColors.muted, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
       ])),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: const Color(0xFFEAF5ED), borderRadius: BorderRadius.circular(30)), child: const Row(children: [Icon(Icons.check_circle_outline, color: Color(0xFF376B4E), size: 15), SizedBox(width: 6), Text('Gestion active', style: TextStyle(color: Color(0xFF376B4E), fontSize: 10, fontWeight: FontWeight.w800))])),
+      if (MediaQuery.sizeOf(context).width >= 520)
+        Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: const Color(0xFFEAF5ED), borderRadius: BorderRadius.circular(30)), child: const Row(children: [Icon(Icons.check_circle_outline, color: Color(0xFF376B4E), size: 15), SizedBox(width: 6), Text('Gestion active', style: TextStyle(color: Color(0xFF376B4E), fontSize: 10, fontWeight: FontWeight.w800))])),
       IconButton(
         tooltip: 'Se déconnecter',
         onPressed: () => FirebaseAuth.instance.signOut(),
@@ -94,6 +101,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 7: return const WebsiteContentSection();
       case 8: return const AnalyticsSection();
       case 9: return const MessagesSection();
+      case 10: return const CommercialSettingsSection();
       default: return _overview();
     }
   }
@@ -119,7 +127,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget _reservationsSection() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _pageIntro('Demandes et réservations', 'Examinez les demandes clients, attribuez une immatriculation et suivez chaque dossier.'),
+      _pageIntro('Demandes et réservations', 'Examinez les demandes clients, confirmez les demandes en un clic : le véhicule est attribué automatiquement.'),
       const SizedBox(height: 20),
       FutureBuilder<Map<String, dynamic>>(
         future: _loadReservations(),
@@ -210,6 +218,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} ${booking['startTime'] ?? ''} → ${booking['endDate']} ${booking['endTime'] ?? ''}'),
               if ((booking['cin']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.badge_outlined, 'CIN ${booking['cin']}'),
               _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
+              if ((booking['flightNumber']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.flight_outlined, 'Vol ${booking['flightNumber']}'),
+              if (((booking['flightInfo'] as Map?)?['airline']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.flight_takeoff_outlined, (booking['flightInfo'] as Map)['airline'].toString()),
+              if (((booking['flightInfo'] as Map?)?['flightStatus']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.info_outline, 'Statut : ${(booking['flightInfo'] as Map)['flightStatus']}'),
+              if (((booking['flightInfo'] as Map?)?['departureAirport']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.flight_land_outlined, 'Départ : ${(booking['flightInfo'] as Map)['departureAirport']}'),
+              if (((booking['flightInfo'] as Map?)?['arrivalAirport']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.place_outlined, 'Arrivée : ${(booking['flightInfo'] as Map)['arrivalAirport']}'),
+              if (((booking['flightInfo'] as Map?)?['estimatedArrival']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.schedule_outlined, 'Estimation vol : ${(booking['flightInfo'] as Map)['estimatedArrival']}'),
+              if (((booking['flightInfo'] as Map?)?['scheduledArrival']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.event_outlined, 'Horaire prévu : ${(booking['flightInfo'] as Map)['scheduledArrival']}'),
+              if (((booking['flightInfo'] as Map?)?['arrivalTerminal']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.meeting_room_outlined, 'Terminal ${(booking['flightInfo'] as Map)['arrivalTerminal']}'),
+              if (((booking['flightInfo'] as Map?)?['arrivalGate']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.door_front_door_outlined, 'Porte ${(booking['flightInfo'] as Map)['arrivalGate']}'),
+              if ((booking['flightArrivalDateTime']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.schedule_outlined, 'Arrivée ${booking['flightArrivalDateTime']}'),
+              if (((booking['airportServicePriceMad'] as num?)?.toDouble() ?? 0) > 0) _bookingInfo(Icons.local_airport_outlined, 'Service aéroport ${booking['airportServicePriceMad']} MAD · ${booking['airportArrivalPeriod'] == 'night' ? 'nuit' : 'jour'}'),
               _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD'),
               _bookingInfo(Icons.confirmation_number_outlined, booking['trackingCode']?.toString() ?? '—'),
             ],
@@ -225,7 +244,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           if (status == 'confirmed' || status == 'active' || status == 'completed') ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () => printRentalContract(booking),
+              onPressed: () => _printContract(booking),
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
               label: const Text('Contrat PDF'),
             ),
@@ -242,13 +261,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   label: const Text('Refuser'),
                 ),
                 TextButton(
-                  onPressed: () => _confirmBooking(booking, vehicles),
-                  child: const Text('Choisir la voiture'),
-                ),
-                FilledButton.icon(
-                  onPressed: () => _processBooking(booking, 'confirmed'),
-                  icon: const Icon(Icons.check_rounded, size: 16),
-                  label: const Text('Accepter'),
+                  onPressed: () => _confirmBooking(booking),
+                  child: const Text('Confirmer automatiquement'),
                 ),
               ],
             ),
@@ -279,51 +293,43 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     ],
   );
 
-  Future<void> _confirmBooking(Map<String, dynamic> booking, List<Map<String, dynamic>> vehicles) async {
-    final candidates = vehicles.where((v) =>
-      v['modelId'] == booking['modelId'] &&
-      v['status'] != 'maintenance' &&
-      v['status'] != 'unavailable'
-    ).toList();
-    if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aucun véhicule attribuable pour ce modèle.')));
-      return;
+  Future<void> _printContract(Map<String, dynamic> booking) async {
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getAdminBookingContract')
+          .call({'bookingId': booking['id']});
+      await printRentalContract(Map<String, dynamic>.from(result.data as Map));
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Contrat indisponible.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible de générer le contrat.')));
     }
-    String selectedId = candidates.first['id'].toString();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Attribuer un véhicule'),
-          content: DropdownButtonFormField<String>(
-            initialValue: selectedId,
-            isExpanded: true,
-            items: candidates.map((v) => DropdownMenuItem(
-              value: v['id'].toString(),
-              child: Text(v['registrationNumber'].toString()),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) setDialogState(() => selectedId = value);
-            },
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer')),
-          ],
-        ),
-      ),
-    );
-    if (confirmed == true) await _processBooking(booking, 'confirmed', vehicleId: selectedId);
   }
 
-  Future<void> _processBooking(Map<String, dynamic> booking, String status, {String? vehicleId}) async {
+  Future<void> _confirmBooking(Map<String, dynamic> booking) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirmer la réservation ?'),
+        content: const Text('Le système attribuera automatiquement le premier véhicule de ce modèle disponible sur toute la période. Aucune immatriculation ne doit être choisie manuellement.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmer automatiquement')),
+        ],
+      ),
+    );
+    if (confirmed == true) await _processBooking(booking, 'confirmed');
+  }
+
+  Future<void> _processBooking(Map<String, dynamic> booking, String status) async {
     try {
       await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('updateBookingStatus')
           .call({
             'bookingId': booking['id'],
             'status': status,
-            if (vehicleId != null) 'vehicleId': vehicleId,
           });
       if (!mounted) return;
       setState(() {});
@@ -439,6 +445,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Future<void> _createMaintenance() async {
     final messenger = ScaffoldMessenger.of(context);
     final data = await _loadReservations();
+    if (!mounted) return;
     final vehicles = data['vehicles'] as List<Map<String, dynamic>>;
     if (vehicles.isEmpty) {
       if (mounted) messenger.showSnackBar(const SnackBar(content: Text('Initialisez d’abord le parc automobile.')));

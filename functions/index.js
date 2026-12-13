@@ -3,6 +3,9 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
+const { defineSecret } = require("firebase-functions/params");
+const logger = require("firebase-functions/logger");
+const AVIATIONSTACK_API_KEY = defineSecret("AVIATIONSTACK_API_KEY");
 
 initializeApp();
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
@@ -19,6 +22,38 @@ const PUBLIC_MODELS = [
   { id: "renault-clio-5", name: "Renault Clio 5", seats: 5, bodyType: "Citadine" },
   { id: "mg-zs", name: "MG ZS", seats: 5, bodyType: "SUV compact" },
 ];
+
+const DEFAULT_RENTAL_DISCOUNTS = [
+  { minDays: 7, percent: 5, enabled: true },
+  { minDays: 14, percent: 10, enabled: true },
+  { minDays: 30, percent: 15, enabled: true },
+];
+
+async function readAirportServicePricing() {
+  const snap = await db.collection("settings").doc("airportServicePricing").get();
+  const data = snap.exists ? snap.data() : {};
+  return {
+    dayPriceMad: Math.max(0, Number(data.dayPriceMad ?? 250)),
+    nightPriceMad: Math.max(0, Number(data.nightPriceMad ?? 350)),
+    dayStartsAt: cleanText(data.dayStartsAt, 5) || "08:00",
+    nightStartsAt: cleanText(data.nightStartsAt, 5) || "22:00",
+  };
+}
+async function readRentalDiscounts() {
+  const snap = await db.collection("settings").doc("rentalPricing").get();
+  const raw = snap.exists && Array.isArray(snap.data().discountTiers) ? snap.data().discountTiers : DEFAULT_RENTAL_DISCOUNTS;
+  return raw.map((tier) => ({ minDays: Number(tier.minDays), percent: Number(tier.percent), enabled: tier.enabled !== false }))
+    .filter((tier) => Number.isInteger(tier.minDays) && tier.minDays >= 2 && Number.isFinite(tier.percent) && tier.percent >= 0 && tier.percent <= 70 && tier.enabled)
+    .sort((a, b) => b.minDays - a.minDays);
+}
+
+function quoteRental(dailyRateMad, days, tiers) {
+  const subtotalMad = Math.round(dailyRateMad * days);
+  const tier = tiers.find((item) => days >= item.minDays);
+  const discountPercent = tier?.percent ?? 0;
+  const discountMad = Math.round(subtotalMad * discountPercent / 100);
+  return { rentalDays: days, dailyRateMad, subtotalMad, discountPercent, discountMad, estimatedTotalMad: Math.max(0, subtotalMad - discountMad), currency: "MAD" };
+}
 const INITIAL_VEHICLES = [
   ["65703-A-14", "dacia-logan"], ["67205-A-14", "dacia-logan"],
   ["65704-A-14", "dacia-sandero"], ["65705-A-14", "dacia-sandero"],
@@ -84,13 +119,14 @@ const TURNAROUND_HOURS = 2;
 const DEFAULT_START_TIME = "08:00";
 const DEFAULT_END_TIME = "19:00";
 
-function parseTime(value, field, fallback, closeHour = CLOSE_HOUR) {
+function parseTime(value, field, fallback, closeHour = CLOSE_HOUR, openHour = OPEN_HOUR) {
   const raw = value === undefined || value === null || value === "" ? fallback : value;
   const m = typeof raw === "string" ? /^(\d{2}):(\d{2})$/.exec(raw) : null;
   if (!m) fail("invalid-argument", `Heure invalide: ${field}.`);
   const minutes = Number(m[1]) * 60 + Number(m[2]);
-  if (Number(m[2]) > 59 || minutes < OPEN_HOUR * 60 || minutes > closeHour * 60) {
-    fail("invalid-argument", `L'heure de ${field} doit être entre ${OPEN_HOUR}h00 et ${closeHour}h00.`);
+  const maxMinutes = openHour === 0 && closeHour === 23 ? 1439 : closeHour * 60;
+  if (Number(m[2]) > 59 || minutes < openHour * 60 || minutes > maxMinutes) {
+    fail("invalid-argument", `L'heure de ${field} doit être entre ${String(openHour).padStart(2,"0")}h00 et ${openHour === 0 && closeHour === 23 ? "23h59" : String(closeHour).padStart(2,"0") + "h00"}.`);
   }
   return { text: raw, minutes };
 }
@@ -139,7 +175,7 @@ function storedDateToDate(value) {
   return null;
 }
 
-async function findConflicts(transaction, vehicleId, startDate, endDate) {
+async function findConflicts(transaction, vehicleId, startDate, endDate, excludeBookingId = null) {
   // Read by vehicle first, then compare dates in JavaScript. Older records
   // may contain ISO strings while newer records use Firestore Timestamps;
   // filtering by Timestamp in the query silently misses those legacy records.
@@ -151,6 +187,7 @@ async function findConflicts(transaction, vehicleId, startDate, endDate) {
 
   const gap = TURNAROUND_HOURS * 3600 * 1000;
   const bookingConflict = candidates.docs.some((doc) => {
+    if (excludeBookingId && doc.id === excludeBookingId) return false;
     const booking = doc.data();
     if (!ACTIVE_STATUSES.includes(booking.status)) return false;
     const win = bookingWindow(booking);
@@ -221,7 +258,8 @@ exports.getModelAvailability = onCall(async (request) => {
   const startDay = parseDate(request.data?.startDate, "départ");
   const endDay = parseDate(request.data?.endDate, "retour");
   if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
-  const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME).minutes);
+  const airportPickup = request.data?.airportPickup === true;
+  const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME, airportPickup ? 23 : CLOSE_HOUR, airportPickup ? 0 : OPEN_HOUR).minutes);
   const end = withTime(endDay, parseTime(request.data?.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR).minutes);
   await ensureFleetSeeded();
   const snap = await db.collection("carModels").get();
@@ -292,6 +330,84 @@ exports.initializeAgencyData = onCall(async (request) => {
   return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
 });
 
+exports.getPublicRentalPricing = onCall(async () => ({
+  discountTiers: await readRentalDiscounts(),
+  airportServicePricing: await readAirportServicePricing(),
+}));
+
+exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async (request) => {
+  const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\s+/g, "");
+  const flightDate = cleanText(request.data?.flightDate, 10);
+  if (!/^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) fail("invalid-argument", "Numéro de vol invalide.");
+  parseDate(flightDate, "date d’arrivée");
+  const key = AVIATIONSTACK_API_KEY.value();
+  if (!key || key === "NOT_CONFIGURED") return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
+  const todayInMorocco = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca" }).format(new Date());
+  const isToday = flightDate === todayInMorocco;
+  const isFutureDate = flightDate > todayInMorocco;
+  const endpoint = isFutureDate
+    ? "flightsFuture"
+    : isToday ? "timetable" : "flights";
+  const url = new URL(`https://api.apilayer.net/aviationstack/v1/${endpoint}`);
+  url.searchParams.set("access_key", key);
+  url.searchParams.set("limit", "100");
+  if (isFutureDate || isToday) {
+    // The current-day timetable is implicitly today's board and does not accept
+    // a date filter. Future schedules require the requested date.
+    url.searchParams.set("iataCode", "CMN");
+    url.searchParams.set("type", "arrival");
+    if (isFutureDate) url.searchParams.set("date", flightDate);
+  } else {
+    url.searchParams.set("flight_number", flightNumber);
+    url.searchParams.set("flight_date", flightDate);
+    url.searchParams.set("arr_iata", "CMN");
+  }
+  let response;
+  let payload;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    const responseBody = await response.text();
+    try { payload = JSON.parse(responseBody); } catch (_) { payload = { raw: responseBody.slice(0, 500) }; }
+  } catch (error) {
+    logger.error("Aviationstack request failed before receiving a response", {
+      endpoint, flightNumber, flightDate, message: String(error?.message || error),
+    });
+    fail("unavailable", "Impossible de joindre le service de vols. Réessayez dans quelques instants.");
+  }
+  if (!response.ok || payload.error) {
+    const providerError = payload.error || {};
+    logger.error("Aviationstack returned an error", {
+      endpoint, flightNumber, flightDate, httpStatus: response.status,
+      providerCode: providerError.code || null,
+      providerMessage: providerError.message || payload.message || null,
+    });
+    fail("unavailable", `Le fournisseur de vols a répondu avec une erreur (HTTP ${response.status}${providerError.code ? ", " + providerError.code : ""}). Vérifiez votre abonnement et réessayez.`);
+  }
+  const rows = Array.isArray(payload.data) ? payload.data : [];
+  const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || row.flight?.iataNumber || row.flight?.iataCode || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || row.arrival?.iataCode || "").toUpperCase() === "CMN");
+  if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
+  const arrivalRaw = match.arrival?.actual || match.arrival?.estimated || match.arrival?.scheduled || match.arrival?.actualTime || match.arrival?.estimatedTime || match.arrival?.scheduledTime || null;
+  const arrivalLocalTime = arrivalRaw ? new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(arrivalRaw)) : null;
+  return { configured: true, found: true, flightNumber: match.flight?.iata || match.flight?.number || match.flight?.iataNumber || match.flight?.iataCode || flightNumber, airline: match.airline?.name || match.airline?.airline_name || null, flightStatus: match.flight_status || match.status || null, departureAirport: match.departure?.airport || match.departure?.airportName || null, departureIata: match.departure?.iata || match.departure?.iataCode || null, arrivalAirport: match.arrival?.airport || match.arrival?.airportName || "Aéroport Mohammed V", arrivalIata: match.arrival?.iata || match.arrival?.iataCode || "CMN", arrivalTerminal: match.arrival?.terminal || null, arrivalGate: match.arrival?.gate || null, scheduledArrival: match.arrival?.scheduled || match.arrival?.scheduledTime || null, estimatedArrival: match.arrival?.estimated || match.arrival?.estimatedTime || null, actualArrival: match.arrival?.actual || match.arrival?.actualTime || null, arrivalLocalTime, dataSource: "Aviationstack", checkedAt: new Date().toISOString() };
+});
+
+exports.updateAirportServicePricing = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const dayPriceMad = Number(request.data?.dayPriceMad);
+  const nightPriceMad = Number(request.data?.nightPriceMad);
+  const dayStartsAt = cleanText(request.data?.dayStartsAt, 5) || "08:00";
+  const nightStartsAt = cleanText(request.data?.nightStartsAt, 5) || "22:00";
+  const validTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  const dayStartMinutes = Number(dayStartsAt.slice(0, 2)) * 60 + Number(dayStartsAt.slice(3, 5));
+  const nightStartMinutes = Number(nightStartsAt.slice(0, 2)) * 60 + Number(nightStartsAt.slice(3, 5));
+  if (!Number.isFinite(dayPriceMad) || dayPriceMad < 0 || dayPriceMad > 20000 || !Number.isFinite(nightPriceMad) || nightPriceMad < 0 || nightPriceMad > 20000 || !validTime(dayStartsAt) || !validTime(nightStartsAt) || dayStartMinutes >= nightStartMinutes) {
+    fail("invalid-argument", "Le début du jour doit être avant le début de la nuit, avec deux tarifs valides.");
+  }
+  const pricing = { dayPriceMad, nightPriceMad, dayStartsAt, nightStartsAt, updatedAt: Timestamp.now(), updatedBy: admin.uid };
+  await db.collection("settings").doc("airportServicePricing").set(pricing, { merge: true });
+  return { success: true, airportServicePricing: pricing };
+});
+
 exports.submitBookingRequest = onCall(async (request) => {
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
@@ -299,6 +415,10 @@ exports.submitBookingRequest = onCall(async (request) => {
   const phone = normalizePhone(data.phone);
   const notes = cleanText(data.notes, 1000);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
+  const isAirportDelivery = deliveryLocation === "Aéroport Mohammed V";
+  const flightNumber = cleanText(data.flightNumber, 16).toUpperCase();
+  const flightArrivalDateTime = cleanText(data.flightArrivalDateTime, 50);
+  const flightInfo = data.flightInfo && typeof data.flightInfo === "object" ? data.flightInfo : null;
 
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
@@ -307,7 +427,14 @@ exports.submitBookingRequest = onCall(async (request) => {
 
   const startDay = parseDate(data.startDate, "départ");
   const endDay = parseDate(data.endDate, "retour");
-  const startT = parseTime(data.startTime, "départ", DEFAULT_START_TIME);
+  const arrivalClock = isAirportDelivery ? /T(\d{2}:\d{2})/.exec(flightArrivalDateTime)?.[1] : null;
+  if (isAirportDelivery && (!flightNumber || !flightArrivalDateTime || !arrivalClock || !flightInfo?.flightNumber)) {
+    fail("invalid-argument", "Vérifiez votre numéro de vol avant de demander une prise en charge à l’aéroport.");
+  }
+  if (isAirportDelivery && !flightArrivalDateTime.startsWith(data.startDate)) {
+    fail("invalid-argument", "La date d’arrivée du vol doit correspondre au jour de début de location.");
+  }
+  const startT = parseTime(isAirportDelivery ? arrivalClock : data.startTime, "départ", DEFAULT_START_TIME, isAirportDelivery ? 23 : CLOSE_HOUR, isAirportDelivery ? 0 : OPEN_HOUR);
   const endT = parseTime(data.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR);
   const start = withTime(startDay, startT.minutes);
   const end = withTime(endDay, endT.minutes);
@@ -352,6 +479,24 @@ exports.submitBookingRequest = onCall(async (request) => {
   const model = modelSnap.data();
   const dailyRateMad = Number(model.dailyRateMad ?? 200);
   if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
+  const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
+  let airportServicePriceMad = 0;
+  let airportArrivalPeriod = null;
+  if (isAirportDelivery) {
+    if (!flightArrivalDateTime || Number.isNaN(new Date(flightArrivalDateTime).getTime())) fail("invalid-argument", "Indiquez la date et l’heure d’arrivée à l’aéroport.");
+    const arrival = new Date(flightArrivalDateTime);
+    const localTimeMatch = /T(\d{2}):(\d{2})/.exec(flightArrivalDateTime);
+    const localClock = localTimeMatch
+      ? Number(localTimeMatch[1]) * 60 + Number(localTimeMatch[2])
+      : (() => { const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(arrival).split(":"); return Number(parts[0]) * 60 + Number(parts[1]); })();
+    const pricing = await readAirportServicePricing();
+    const dayStart = Number(pricing.dayStartsAt.slice(0, 2)) * 60 + Number(pricing.dayStartsAt.slice(3, 5));
+    const nightStart = Number(pricing.nightStartsAt.slice(0, 2)) * 60 + Number(pricing.nightStartsAt.slice(3, 5));
+    const isDay = dayStart < nightStart ? localClock >= dayStart && localClock < nightStart : localClock >= dayStart || localClock < nightStart;
+    airportArrivalPeriod = isDay ? "day" : "night";
+    airportServicePriceMad = isDay ? pricing.dayPriceMad : pricing.nightPriceMad;
+  }
+  const finalQuote = { ...quote, rentalEstimatedTotalMad: quote.estimatedTotalMad, airportServicePriceMad, airportArrivalPeriod, estimatedTotalMad: quote.estimatedTotalMad + airportServicePriceMad };
 
   const trackingCode = makeTrackingCode();
   const bookingRef = db.collection("bookings").doc();
@@ -376,6 +521,11 @@ exports.submitBookingRequest = onCall(async (request) => {
       deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
         ? "local_free"
         : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
+      flightNumber: isAirportDelivery ? flightNumber : null,
+      flightArrivalDateTime: isAirportDelivery ? flightArrivalDateTime : null,
+      flightInfo: isAirportDelivery ? serializeCallable(flightInfo) : null,
+      airportServicePriceMad,
+      airportArrivalPeriod,
       ...identity,
       startDate: Timestamp.fromDate(startDay),
       endDate: Timestamp.fromDate(endDay),
@@ -383,8 +533,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
-      estimatedTotalMad: dailyRateMad * days,
-      currency: "MAD",
+      ...finalQuote,
       status: "pending_review",
       vehicleId: null,
       createdAt: Timestamp.now(),
@@ -402,9 +551,7 @@ exports.submitBookingRequest = onCall(async (request) => {
     endDate: data.endDate,
     startTime: startT.text,
     endTime: endT.text,
-    rentalDays: days,
-    estimatedTotalMad: dailyRateMad * days,
-    currency: "MAD",
+    ...finalQuote,
   };
 });
 
@@ -418,7 +565,9 @@ exports.lookupBooking = onCall(async (request) => {
   if (snap.empty || snap.docs[0].data().phoneLookup !== phone) {
     fail("not-found", "Aucune réservation trouvée avec ces informations.");
   }
-  const b = snap.docs[0].data();
+  const bookingDoc = snap.docs[0];
+  const b = bookingDoc.data();
+  const reviewSnap = await db.collection("reviews").doc(bookingDoc.id).get();
   return {
     trackingCode: b.trackingCode,
     modelName: b.modelName,
@@ -426,9 +575,56 @@ exports.lookupBooking = onCall(async (request) => {
     endDate: b.endDate.toDate().toISOString().slice(0, 10),
     status: b.status,
     estimatedTotalMad: b.estimatedTotalMad,
+    subtotalMad: b.subtotalMad,
+    discountPercent: b.discountPercent ?? 0,
+    discountMad: b.discountMad ?? 0,
+    customerSignatureAt: b.customerSignatureAt != null,
+    reviewStatus: reviewSnap.exists ? reviewSnap.data().status : null,
     currency: b.currency,
     deliveryLocation: b.deliveryLocation,
+    flightNumber: b.flightNumber ?? null,
+    flightArrivalDateTime: b.flightArrivalDateTime ?? null,
+    flightInfo: b.flightInfo ?? null,
+    airportServicePriceMad: b.airportServicePriceMad ?? 0,
+    airportArrivalPeriod: b.airportArrivalPeriod ?? null,
+    canExtend: ["confirmed", "active"].includes(b.status) && Boolean(b.vehicleId),
   };
+});
+
+exports.requestBookingExtension = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const newEndDate = parseDate(request.data?.newEndDate, "nouvelle date de retour");
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  if (newEndDate < today) fail("invalid-argument", "La nouvelle date de retour ne peut pas être dans le passé.");
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Code de suivi ou téléphone invalide.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const bookingRef = found.docs[0].ref;
+  let updated;
+  await db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(bookingRef);
+    if (!snap.exists) fail("not-found", "Réservation introuvable.");
+    const booking = snap.data();
+    if (!["confirmed", "active"].includes(booking.status) || !booking.vehicleId) fail("failed-precondition", "Seules les locations confirmées ou en cours peuvent être prolongées.");
+    const currentEnd = storedDateToDate(booking.endDate);
+    if (!currentEnd || newEndDate <= new Date(Date.UTC(currentEnd.getUTCFullYear(), currentEnd.getUTCMonth(), currentEnd.getUTCDate()))) fail("invalid-argument", "La nouvelle date doit être après la date de retour actuelle.");
+    const startWindow = bookingWindow(booking);
+    const newEnd = withTime(newEndDate, parseTime(booking.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR).minutes);
+    if (!startWindow || newEnd <= startWindow.end) fail("invalid-argument", "Nouvelle période invalide.");
+    if (await findConflicts(transaction, booking.vehicleId, startWindow.start, newEnd, snap.id)) fail("failed-precondition", "Cette voiture n’est pas libre pour toute la prolongation. Choisissez une autre date ou contactez l’agence.");
+    const startDay = storedDateToDate(booking.startDate);
+    const days = dayCount(startDay, newEndDate);
+    if (days > 90) fail("invalid-argument", "La durée maximale est de 90 jours.");
+    const modelSnap = await transaction.get(db.collection("carModels").doc(booking.modelId));
+    const dailyRateMad = Number(modelSnap.data()?.dailyRateMad ?? booking.dailyRateMad ?? 200);
+    const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
+    const total = quote.estimatedTotalMad + Number(booking.airportServicePriceMad ?? 0);
+    transaction.update(bookingRef, { endDate: Timestamp.fromDate(newEndDate), rentalDays: days, dailyRateMad, ...quote, rentalEstimatedTotalMad: quote.estimatedTotalMad, estimatedTotalMad: total, extensionUpdatedAt: Timestamp.now(), updatedAt: Timestamp.now() });
+    updated = { endDate: newEndDate.toISOString().slice(0, 10), rentalDays: days, estimatedTotalMad: total };
+  });
+  return { success: true, ...updated };
 });
 
 exports.listAdminBookings = onCall(async (request) => {
@@ -438,14 +634,31 @@ exports.listAdminBookings = onCall(async (request) => {
   return {
     bookings: snap.docs.map((doc) => {
       const b = doc.data();
+      const { customerSignatureBase64, ...safeBooking } = b;
       return serializeCallable({
         id: doc.id,
-        ...b,
+        ...safeBooking,
+        hasCustomerSignature: Boolean(customerSignatureBase64),
         startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
         endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
       });
     }),
   };
+});
+
+exports.getAdminBookingContract = onCall(async (request) => {
+  await requireAdmin(request);
+  const bookingId = cleanText(request.data?.bookingId, 128);
+  if (!bookingId) fail("invalid-argument", "Réservation invalide.");
+  const snap = await db.collection("bookings").doc(bookingId).get();
+  if (!snap.exists) fail("not-found", "Réservation introuvable.");
+  const b = snap.data();
+  return serializeCallable({
+    id: snap.id,
+    ...b,
+    startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
+    endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
+  });
 });
 
 exports.listAdminModels = onCall(async (request) => {
@@ -501,7 +714,6 @@ exports.listAdminAvailabilityBlocks = onCall(async (request) => {
 
 exports.createAvailabilityBlock = onCall(async (request) => {
   const admin = await requireAdmin(request);
-  const vehicleId = cleanText(request.data?.vehicleId, 128);
   const allVehicles = request.data?.allVehicles === true;
   const reason = cleanText(request.data?.reason, 240) || "Indisponibilité définie par l’agence";
   const start = parseDate(request.data?.startDate, "début de période");
@@ -687,27 +899,25 @@ exports.updateBookingStatus = onCall(async (request) => {
     }
 
     let assignedVehicle = null;
-    let chosenVehicleId = vehicleId;
+    let chosenVehicleId = null;
     if (nextStatus === "confirmed") {
       const win = bookingWindow(booking);
       if (!win) fail("failed-precondition", "Dates de la demande invalides.");
       const start = win.start;
       const end = win.end;
+      // Confirmation is always automatic: never accept a manually supplied vehicle ID.
+      const modelVehicles = await transaction.get(
+        db.collection("vehicles").where("modelId", "==", booking.modelId)
+      );
+      for (const doc of modelVehicles.docs) {
+        if (doc.data().status !== "available") continue;
+        if (!(await findConflicts(transaction, doc.id, start, end))) {
+          chosenVehicleId = doc.id;
+          break;
+        }
+      }
       if (!chosenVehicleId) {
-        // One-click accept: pick the first free vehicle of the requested model.
-        const modelVehicles = await transaction.get(
-          db.collection("vehicles").where("modelId", "==", booking.modelId)
-        );
-        for (const doc of modelVehicles.docs) {
-          if (doc.data().status !== "available") continue;
-          if (!(await findConflicts(transaction, doc.id, start, end))) {
-            chosenVehicleId = doc.id;
-            break;
-          }
-        }
-        if (!chosenVehicleId) {
-          fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
-        }
+        fail("failed-precondition", "Aucune voiture de ce modèle n’est libre sur ces dates. Refusez la demande ou libérez une voiture.");
       }
       const vehicleRef = db.collection("vehicles").doc(chosenVehicleId);
       const vehicleSnap = await transaction.get(vehicleRef);
@@ -797,6 +1007,85 @@ exports.syncOfficialFleet = onCall(async (request) => {
   await seedAgencyData();
   await db.collection("settings").doc("fleetSeed").set({ done: true, at: now }, { merge: true });
   return { success: true, removed, kept, total: INITIAL_VEHICLES.length };
+});
+
+exports.updateRentalDiscounts = onCall(async (request) => {
+  await requireAdmin(request);
+  const input = request.data?.discountTiers;
+  if (!Array.isArray(input) || input.length > 12) fail("invalid-argument", "Configurez au maximum 12 paliers.");
+  const tiers = input.map((tier) => ({ minDays: Number(tier.minDays), percent: Number(tier.percent), enabled: tier.enabled !== false }));
+  const seen = new Set();
+  for (const tier of tiers) {
+    if (!Number.isInteger(tier.minDays) || tier.minDays < 2 || tier.minDays > 90 || !Number.isFinite(tier.percent) || tier.percent < 0 || tier.percent > 70 || seen.has(tier.minDays)) fail("invalid-argument", "Durée unique de 2 à 90 jours et remise entre 0 et 70 % requises.");
+    seen.add(tier.minDays);
+  }
+  tiers.sort((a, b) => a.minDays - b.minDays);
+  await db.collection("settings").doc("rentalPricing").set({ discountTiers: tiers, updatedAt: Timestamp.now(), updatedBy: request.auth.uid }, { merge: true });
+  return { success: true, discountTiers: tiers };
+});
+
+exports.listAdminRentalPricing = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("settings").doc("rentalPricing").get();
+  return { discountTiers: await readRentalDiscounts(), airportServicePricing: await readAirportServicePricing(), configured: snap.exists };
+});
+
+exports.listPublicReviews = onCall(async () => {
+  const snap = await db.collection("reviews").orderBy("createdAt", "desc").limit(50).get();
+  const reviews = snap.docs.filter((doc) => doc.data().status === "published").slice(0, 12).map((doc) => {
+    const item = doc.data();
+    return { id: doc.id, customerName: item.customerName, rating: item.rating, comment: item.comment, createdAt: serializeCallable(item.createdAt) };
+  });
+  return { reviews };
+});
+
+exports.submitCustomerReview = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const rating = Number(request.data?.rating);
+  const comment = cleanText(request.data?.comment, 800);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone) || !Number.isInteger(rating) || rating < 1 || rating > 5) fail("invalid-argument", "Informations d’avis invalides.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const bookingDoc = found.docs[0];
+  const booking = bookingDoc.data();
+  if (booking.status !== "completed") fail("failed-precondition", "Vous pourrez noter votre expérience après la fin de la location.");
+  const ref = db.collection("reviews").doc(bookingDoc.id);
+  if ((await ref.get()).exists) fail("already-exists", "Un avis a déjà été envoyé pour cette réservation.");
+  await ref.create({ bookingId: bookingDoc.id, trackingCode: code, customerName: cleanText(booking.customerName, 100), modelName: cleanText(booking.modelName, 100), rating, comment, status: "pending", createdAt: Timestamp.now() });
+  return { success: true, status: "pending" };
+});
+
+exports.listAdminReviews = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("reviews").orderBy("createdAt", "desc").limit(150).get();
+  return { reviews: snap.docs.map((doc) => serializeCallable({ id: doc.id, ...doc.data() })) };
+});
+
+exports.moderateCustomerReview = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const reviewId = cleanText(request.data?.reviewId, 128);
+  const status = cleanText(request.data?.status, 24);
+  if (!reviewId || !["published", "rejected"].includes(status)) fail("invalid-argument", "Action d’avis invalide.");
+  const ref = db.collection("reviews").doc(reviewId);
+  if (!(await ref.get()).exists) fail("not-found", "Avis introuvable.");
+  await ref.update({ status, moderatedBy: admin.uid, moderatedAt: Timestamp.now() });
+  return { success: true, status };
+});
+
+exports.saveBookingSignature = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const signature = cleanText(request.data?.signatureBase64, 650000);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone) || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature)) fail("invalid-argument", "Signature numérique invalide.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const doc = found.docs[0];
+  const booking = doc.data();
+  if (!["confirmed", "active"].includes(booking.status)) fail("failed-precondition", "Le contrat peut être signé après confirmation.");
+  if (booking.customerSignatureAt) fail("already-exists", "Le contrat est déjà signé.");
+  await doc.ref.update({ customerSignatureBase64: signature, customerSignatureAt: Timestamp.now(), customerSignatureMethod: "drawn-on-screen", updatedAt: Timestamp.now() });
+  return { success: true, signedAt: new Date().toISOString() };
 });
 
 exports.deleteVehicle = onCall(async (request) => {

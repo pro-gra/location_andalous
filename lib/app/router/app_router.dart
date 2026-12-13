@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/presentation/pages/admin_access_gate.dart';
@@ -23,6 +25,12 @@ final appRouter = GoRouter(
         initialEnd: CarBookingPage.parseDate(state.uri.queryParameters['end']),
         initialStartTime: state.uri.queryParameters['st'],
         initialEndTime: state.uri.queryParameters['et'],
+        initialAirportPickup: state.uri.queryParameters['airport'] == '1',
+        initialFlightNumber: state.uri.queryParameters['flight'],
+        initialAirportArrivalTime: state.uri.queryParameters['arrival'],
+        initialFlightInfo: state.uri.queryParameters['flightInfo'] == null
+            ? null
+            : Map<String, dynamic>.from(jsonDecode(state.uri.queryParameters['flightInfo']!) as Map),
       ),
     ),
     GoRoute(

@@ -23,6 +23,10 @@ class CarBookingPage extends StatefulWidget {
     this.initialEnd,
     this.initialStartTime,
     this.initialEndTime,
+    this.initialAirportPickup = false,
+    this.initialFlightNumber,
+    this.initialAirportArrivalTime,
+    this.initialFlightInfo,
   });
 
   final String modelId;
@@ -30,6 +34,10 @@ class CarBookingPage extends StatefulWidget {
   final DateTime? initialEnd;
   final String? initialStartTime;
   final String? initialEndTime;
+  final bool initialAirportPickup;
+  final String? initialFlightNumber;
+  final String? initialAirportArrivalTime;
+  final Map<String, dynamic>? initialFlightInfo;
 
   /// Parses a `yyyy-MM-dd` query parameter into a UTC date (the same kind of
   /// value TableCalendar produces). Returns null for anything invalid.
@@ -60,6 +68,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _notes = TextEditingController();
+  final _flightNumber = TextEditingController();
+  final _airportArrivalTime = TextEditingController();
+  Map<String, dynamic>? _flightInfo;
+  Map<String, dynamic> _airportPricing = const {};
+  bool _flightLookupLoading = false;
   bool _acceptedConditions = false;
   final _cin = TextEditingController();
   final _license = TextEditingController();
@@ -68,7 +81,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _birth = TextEditingController();
   final _address = TextEditingController();
   final _passport = TextEditingController();
-  late String _startTime = kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00';
+  late String _startTime = widget.initialAirportPickup
+      ? (widget.initialStartTime ?? '10:00')
+      : (kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00');
   late String _endTime = kReturnSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
   String _delivery = 'Mohammedia';
   int _variantIndex = 0;
@@ -76,13 +91,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
   // Free units for the chosen dates: null = not checked / unknown.
   int? _free;
   bool _checking = false;
+  List<Map<String, dynamic>> _discountTiers = const [];
+  double? _dailyRateOverride;
 
   bool get _soldOut => _free != null && _free! < 1;
 
   Future<void> _checkStock() async {
     final s = _start;
     final e = _end;
-    if (s == null || e == null || !e.isAfter(s) || Firebase.apps.isEmpty) {
+    if (s == null || e == null || !e.isAfter(s) || Firebase.apps.isEmpty || (_delivery == 'Aéroport Mohammed V' && _flightInfo == null)) {
       setState(() { _free = null; _checking = false; });
       return;
     }
@@ -90,7 +107,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     try {
       final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getModelAvailability')
-          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime});
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime, 'airportPickup': _delivery == 'Aéroport Mohammed V'});
       final entry = ((res.data as Map)['availability'] as Map)[widget.modelId];
       int? free;
       if (entry is Map && ((entry['total'] as num?)?.toInt() ?? 0) > 0) {
@@ -111,12 +128,78 @@ class _CarBookingPageState extends State<CarBookingPage> {
   /// Photos published from the admin (empty until the agency uploads some).
   List<String> _uploaded = const [];
 
+  Future<void> _loadDiscountTiers() async {
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('getPublicRentalPricing').call();
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final rows = data['discountTiers'] as List? ?? const [];
+      if (mounted) {
+        setState(() {
+          _discountTiers = rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          _airportPricing = Map<String, dynamic>.from(data['airportServicePricing'] as Map? ?? const {});
+        });
+      }
+    } catch (_) {
+      // The final price is recalculated and validated by the server on submission.
+    }
+  }
+
+  Widget _priceEstimate(CarModel model) {
+    final start = _start;
+    final end = _end;
+    if (start == null || end == null || !end.isAfter(start)) return const SizedBox.shrink();
+    final days = DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    final dailyRate = _dailyRateOverride ?? model.dailyRateMad ?? 200;
+    final subtotal = (dailyRate * days).round();
+    final tiers = _discountTiers.where((t) => t['enabled'] != false && days >= (t['minDays'] as num? ?? 999).toInt()).toList()
+      ..sort((a, b) => (b['minDays'] as num).compareTo(a['minDays'] as num));
+    final percent = tiers.isEmpty ? 0.0 : (tiers.first['percent'] as num).toDouble();
+    final discount = (subtotal * percent / 100).round();
+    var airportFee = 0;
+    String? airportPeriod;
+    if (_delivery == 'Aéroport Mohammed V' && _airportArrivalTime.text.contains(':')) {
+      int minutes(String value) { final parts = value.split(':'); return (int.tryParse(parts[0]) ?? 0) * 60 + (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0); }
+      final arrivalMinutes = minutes(_airportArrivalTime.text);
+      final dayStart = minutes((_airportPricing['dayStartsAt'] ?? '08:00').toString());
+      final nightStart = minutes((_airportPricing['nightStartsAt'] ?? '22:00').toString());
+      final isDay = dayStart < nightStart ? arrivalMinutes >= dayStart && arrivalMinutes < nightStart : arrivalMinutes >= dayStart || arrivalMinutes < nightStart;
+      airportPeriod = isDay ? 'jour' : 'nuit';
+      airportFee = ((isDay ? _airportPricing['dayPriceMad'] : _airportPricing['nightPriceMad']) as num?)?.round() ?? (isDay ? 250 : 350);
+    }
+    final total = subtotal - discount + airportFee;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.hairline)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ESTIMATION EN LIGNE', style: TextStyle(color: AppColors.green, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Row(children: [const Expanded(child: Text('Tarif journalier')), Text('${dailyRate.round()} MAD')]),
+        Row(children: [const Expanded(child: Text('Durée')), Text('$days jour(s)')]),
+        Row(children: [const Expanded(child: Text('Sous-total')), Text('$subtotal MAD')]),
+        if (percent > 0) Row(children: [Expanded(child: Text('Remise longue durée ($percent %)')), Text('- $discount MAD', style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800))]),
+        if (airportFee > 0) Row(children: [Expanded(child: Text('Livraison aéroport · $airportPeriod')), Text('$airportFee MAD')]),
+        const Divider(height: 18),
+        Row(children: [const Expanded(child: Text('TOTAL ESTIMÉ', style: TextStyle(fontWeight: FontWeight.w900))), Text('$total MAD', style: const TextStyle(fontSize: 20, color: AppColors.forestDeep, fontWeight: FontWeight.w900))]),
+        const SizedBox(height: 5),
+        const Text('Le montant final est recalculé par le serveur lors de l’envoi de la demande.', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+      ]),
+    );
+  }
+
   Future<void> _loadUploadedPhotos() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
-      final urls = doc.data()?['imageUrls'];
-      if (urls is List && mounted) {
-        setState(() => _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList());
+      final data = doc.data() ?? {};
+      final urls = data['imageUrls'];
+      final rate = data['dailyRateMad'];
+      if (mounted) {
+        setState(() {
+          if (urls is List) _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList();
+          if (rate is num && rate >= 200) _dailyRateOverride = rate.toDouble();
+        });
       }
     } catch (_) {
       // Not published yet or offline: the bundled photos are used.
@@ -126,7 +209,14 @@ class _CarBookingPageState extends State<CarBookingPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialAirportPickup) {
+      _delivery = 'Aéroport Mohammed V';
+      _flightNumber.text = widget.initialFlightNumber ?? '';
+      _airportArrivalTime.text = widget.initialAirportArrivalTime ?? '';
+      _flightInfo = widget.initialFlightInfo;
+    }
     _loadUploadedPhotos();
+    _loadDiscountTiers();
     if (_start != null && _end != null) _checkStock();
     // Never let a stale link push the calendar before today.
     if (_focused.isBefore(_firstDay)) _focused = _firstDay;
@@ -137,6 +227,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
     _name.dispose();
     _phone.dispose();
     _notes.dispose();
+    _flightNumber.dispose();
+    _airportArrivalTime.dispose();
     for (final c in [_cin, _license, _licenseOn, _licenseAt, _birth, _address, _passport]) { c.dispose(); }
     super.dispose();
   }
@@ -176,7 +268,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     // Photos published by the agency win; otherwise the bundled colour photos.
     final List<_Shot> variants = _uploaded.isNotEmpty
         ? [for (var i = 0; i < _uploaded.length; i++) _Shot('Photo ${i + 1}', url: _uploaded[i])]
-        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset)];
+        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset), ..._temporaryGalleryFor(model.id)];
     final _Shot? variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
 
     return Scaffold(
@@ -262,6 +354,37 @@ class _CarBookingPageState extends State<CarBookingPage> {
     );
   }
 
+  List<_Shot> _temporaryGalleryFor(String modelId) {
+    const galleries = <String, List<String>>{
+      'dacia-logan': [
+        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'dacia-sandero': [
+        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'peugeot-208': [
+        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'renault-clio-5': [
+        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
+      ],
+      'mg-zs': [
+        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
+        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
+      ],
+    };
+    return [for (var i = 0; i < (galleries[modelId] ?? const []).length; i++) _Shot('Galerie ${i + 1}', url: galleries[modelId]![i])];
+  }
+
   // ---------------------------------------------------------------- photos
 
   Widget _media(CarModel model, List<_Shot> variants, _Shot? variant) {
@@ -306,23 +429,26 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
         if (variants.length > 1) ...[
           const SizedBox(height: 14),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(_uploaded.isNotEmpty ? 'PHOTOS' : 'COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
-              const SizedBox(width: 14),
+              const Text('GALERIE PHOTO', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
               for (var i = 0; i < variants.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: _VariantChip(
-                    label: variants[i].label,
-                    asset: variants[i].asset,
-                    url: variants[i].url,
-                    selected: i == _variantIndex,
-                    onTap: () => setState(() => _variantIndex = i),
-                  ),
+                _VariantChip(
+                  label: variants[i].label,
+                  asset: variants[i].asset,
+                  url: variants[i].url,
+                  selected: i == _variantIndex,
+                  onTap: () => setState(() => _variantIndex = i),
                 ),
             ],
           ),
+        ],
+        if (_uploaded.isEmpty) ...[
+          const SizedBox(height: 8),
+          const Text('Photos illustratives temporaires — elles seront remplacées par vos photos officielles.', style: TextStyle(color: AppColors.muted, fontSize: 10)),
         ],
       ],
     );
@@ -474,6 +600,27 @@ class _CarBookingPageState extends State<CarBookingPage> {
 
   // ----------------------------------------------------------- request form
 
+  Widget _responsivePair(Widget first, Widget second) => LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 520) {
+            return Column(
+              children: [
+                first,
+                const SizedBox(height: 10),
+                second,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 10),
+              Expanded(child: second),
+            ],
+          );
+        },
+      );
+
   Widget _request(CarModel model) => _panel('DEMANDE DE LOCATION', [
         const Text('Choisissez vos dates', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
@@ -509,23 +656,32 @@ class _CarBookingPageState extends State<CarBookingPage> {
             rangeEndTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
           ),
           onRangeSelected: (a, b, f) {
-          setState(() {
-            _start = a;
-            _end = b;
-            _focused = f;
-            _free = null;
-          });
-          if (a != null && b != null) _checkStock();
-        },
+            setState(() {
+              final startChanged = a != _start;
+              _start = a;
+              _end = b;
+              _focused = f;
+              _free = null;
+              if (startChanged && _delivery == 'Aéroport Mohammed V') {
+                _flightInfo = null;
+                _airportArrivalTime.clear();
+                _startTime = '10:00';
+              }
+            });
+            if (a != null && b != null && (_delivery != 'Aéroport Mohammed V' || _flightInfo != null)) _checkStock();
+          },
           onPageChanged: (d) => _focused = d,
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); })),
-          const SizedBox(width: 10),
-          Expanded(child: TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); })),
-        ]),
+        _responsivePair(
+          _delivery == 'Aéroport Mohammed V'
+              ? InputDecorator(decoration: const InputDecoration(labelText: 'ARRIVÉE DU VOL'), child: Text(_airportArrivalTime.text.isEmpty ? 'À vérifier' : _airportArrivalTime.text, style: const TextStyle(fontWeight: FontWeight.w800)))
+              : TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); }),
+          TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); }),
+        ),
         const SizedBox(height: 6),
+        _priceEstimate(model),
+        const SizedBox(height: 8),
         const Text('Départ de 8h à 22h, retour au plus tard à 19h. Une voiture est de nouveau disponible 2 heures après le retour de la location précédente.', style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
         const SizedBox(height: 12),
         const Text('LIEU DE LIVRAISON', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
@@ -537,15 +693,35 @@ class _CarBookingPageState extends State<CarBookingPage> {
             DropdownMenuItem(value: 'Aéroport Mohammed V', child: Text('Aéroport Mohammed V — payant')),
             DropdownMenuItem(value: 'Autre', child: Text('Autre lieu — sur demande')),
           ],
-          onChanged: (v) => setState(() => _delivery = v ?? _delivery),
+          onChanged: (v) {
+            setState(() {
+              _delivery = v ?? _delivery;
+              if (_delivery != 'Aéroport Mohammed V' && !kTimeSlots.contains(_startTime)) _startTime = '10:00';
+            });
+            _checkStock();
+          },
         ),
+        if (_delivery == 'Aéroport Mohammed V') ...[
+          const SizedBox(height: 14),
+          const Text('INFORMATIONS DU VOL', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 7),
+          TextField(controller: _flightNumber, onChanged: (_) => setState(() => _flightInfo = null), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (obligatoire)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, decoration: const InputDecoration(labelText: 'Heure d’arrivée vérifiée à Casablanca', hintText: 'Vérifiez le numéro de vol', prefixIcon: Icon(Icons.schedule_outlined)))),
+            const SizedBox(width: 9),
+            OutlinedButton.icon(onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty || _start == null ? null : _lookupFlight, icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17), label: const Text('Vérifier le vol')),
+          ]),
+          if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Vol ${_flightInfo!['flightNumber'] ?? _flightNumber.text} · ${_flightInfo!['airline'] ?? ''} · ${_flightInfo!['flightStatus'] ?? ''}', style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w800))),
+          const Padding(padding: EdgeInsets.only(top: 6), child: Text('La disponibilité est calculée depuis l’heure d’arrivée vérifiée du vol. Si vous modifiez la date de départ, vérifiez à nouveau le vol.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
+        ],
         const SizedBox(height: 14),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
         const SizedBox(height: 10),
         TextField(
           controller: _phone,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(labelText: 'Téléphone / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
+          decoration: const InputDecoration(labelText: 'Téléphone', prefixIcon: Icon(Icons.phone_outlined)),
         ),
         const SizedBox(height: 10),
         const SizedBox(height: 4),
@@ -555,17 +731,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
         const SizedBox(height: 10),
         TextField(controller: _license, decoration: const InputDecoration(labelText: 'N° de permis de conduire (obligatoire)', prefixIcon: Icon(Icons.credit_card_outlined))),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à'))),
-        ]),
+        _responsivePair(
+          TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)')),
+          TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à')),
+        ),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)'))),
-        ]),
+        _responsivePair(
+          TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance')),
+          TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)')),
+        ),
         const SizedBox(height: 10),
         TextField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse au Maroc', prefixIcon: Icon(Icons.home_outlined))),
         const SizedBox(height: 10),
@@ -598,11 +772,49 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
       ]);
 
+  Future<void> _lookupFlight() async {
+    if (_start == null) return;
+    setState(() => _flightLookupLoading = true);
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('lookupAirportFlight')
+          .call({'flightNumber': _flightNumber.text.trim().toUpperCase(), 'flightDate': CarBookingPage.formatDate(_start!)});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      if (data['found'] == true) {
+        final arrivalTime = data['arrivalLocalTime']?.toString();
+        if (arrivalTime == null || !RegExp(r'^\d{2}:\d{2}$').hasMatch(arrivalTime)) {
+          throw StateError('L’heure d’arrivée locale du vol est indisponible.');
+        }
+        setState(() {
+          _airportArrivalTime.text = arrivalTime;
+          _startTime = arrivalTime;
+          _flightInfo = data;
+        });
+        _checkStock();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations du vol récupérées.')));
+      } else {
+        setState(() => _flightInfo = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable.')));
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Recherche du vol impossible.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))));
+    } finally {
+      if (mounted) setState(() => _flightLookupLoading = false);
+    }
+  }
+
   Future<void> _submit(CarModel model) async {
     final start = _start;
     final end = _end;
     if (start == null || end == null || !end.isAfter(start)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez des dates de location valides.')));
+      return;
+    }
+    if (_delivery == 'Aéroport Mohammed V' && (_airportArrivalTime.text.trim().isEmpty || _flightNumber.text.trim().isEmpty || _flightInfo == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vérifiez votre numéro de vol avant de continuer avec la prise en charge à l’aéroport.')));
       return;
     }
     if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
@@ -632,6 +844,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
         'phone': _phone.text.trim(),
         'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
+        'flightNumber': _flightNumber.text.trim(),
+        'flightArrivalDateTime': _delivery == 'Aéroport Mohammed V' && _start != null && _airportArrivalTime.text.trim().isNotEmpty ? '${CarBookingPage.formatDate(_start!)}T${_airportArrivalTime.text.trim()}' : null,
+        'flightInfo': _flightInfo,
         'startTime': _startTime,
         'endTime': _endTime,
         'cin': _cin.text.trim(),

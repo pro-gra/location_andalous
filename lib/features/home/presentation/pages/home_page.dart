@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -12,6 +15,7 @@ import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
 import '../../../chat/presentation/widgets/chat_widget.dart';
+import '../../../reviews/presentation/widgets/customer_reviews_section.dart';
 import '../../../../shared/widgets/reveal.dart';
 import '../../../../shared/widgets/car_shuttle.dart';
 
@@ -38,6 +42,11 @@ class _HomePageState extends State<HomePage> {
   bool _checkingStock = false;
   bool _stockFailed = false;
   String _startTime = '10:00';
+  final TextEditingController _flightNumberController = TextEditingController();
+  bool _airportPickup = false;
+  bool _flightLookupLoading = false;
+  String? _airportArrivalTime;
+  Map<String, dynamic>? _flightInfo;
   String _endTime = '10:00';
   String _language = 'FR';
   String _currency = 'MAD';
@@ -58,6 +67,41 @@ class _HomePageState extends State<HomePage> {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
+  @override
+  void dispose() {
+    _flightNumberController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _lookupFlightForSearch() async {
+    final start = _rangeStart;
+    final number = _flightNumberController.text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+    if (start == null || number.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Choisissez la date de départ et saisissez le numéro de vol.', 'Choose the pick-up date and enter your flight number.', 'اختر تاريخ الاستلام وأدخل رقم الرحلة.'))));
+      return;
+    }
+    setState(() { _flightLookupLoading = true; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false; });
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('lookupAirportFlight')
+          .call({'flightNumber': number, 'flightDate': CarBookingPage.formatDate(start)});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final arrivalTime = data['arrivalLocalTime']?.toString();
+      if (data['found'] != true || arrivalTime == null || !RegExp(r'^\d{2}:\d{2}$').hasMatch(arrivalTime)) {
+        throw StateError(data['message']?.toString() ?? 'Flight arrival time unavailable.');
+      }
+      if (!mounted || start != _rangeStart) return;
+      setState(() { _flightInfo = data; _airportArrivalTime = arrivalTime; _startTime = arrivalTime; });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Vol vérifié. Arrivée prévue à ', 'Flight verified. Arrival at ', 'تم التحقق من الرحلة. الوصول في ') + arrivalTime)));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Flight lookup failed.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))));
+    } finally {
+      if (mounted) setState(() => _flightLookupLoading = false);
+    }
+  }
+
   Future<void> _loadAvailability() async {
     final s = _rangeStart;
     final e = _rangeEnd;
@@ -66,13 +110,12 @@ class _HomePageState extends State<HomePage> {
     try {
       final res = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getModelAvailability')
-          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime});
+          .call({'startDate': CarBookingPage.formatDate(s), 'endDate': CarBookingPage.formatDate(e), 'startTime': _startTime, 'endTime': _endTime, 'airportPickup': _airportPickup});
       final raw = (res.data as Map)['availability'] as Map;
       final next = <String, int>{};
       raw.forEach((key, value) {
         final m = value as Map;
-        final total = (m['total'] as num?)?.toInt() ?? 0;
-        if (total > 0) next[key.toString()] = (m['free'] as num?)?.toInt() ?? 0;
+        next[key.toString()] = (m['free'] as num?)?.toInt() ?? 0;
       });
       if (!mounted || s != _rangeStart || e != _rangeEnd) return;
       setState(() { _stock = next; _checkingStock = false; });
@@ -95,6 +138,10 @@ class _HomePageState extends State<HomePage> {
       );
       return;
     }
+    if (_airportPickup && (_flightInfo == null || _airportArrivalTime == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Vérifiez votre numéro de vol avant de rechercher les voitures.', 'Verify your flight number before searching for cars.', 'تحقق من رقم رحلتك قبل البحث عن السيارات.'))));
+      return;
+    }
     setState(() => _hasSearched = true);
     _loadAvailability();
     // The results are only built on the next frame, so scroll after it.
@@ -115,7 +162,9 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
       body: Stack(children: [
       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('siteContent').doc('home').snapshots(),
+        stream: Firebase.apps.isEmpty
+            ? const Stream<DocumentSnapshot<Map<String, dynamic>>>.empty()
+            : FirebaseFirestore.instance.collection('siteContent').doc('home').snapshots(),
         builder: (context, contentSnapshot) {
           _siteContent = contentSnapshot.data?.data() ?? const {};
           return SelectionArea(
@@ -131,6 +180,7 @@ class _HomePageState extends State<HomePage> {
             if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: Reveal(child: _buildDeliveryCoverage(context))),
             if (_siteContent['showFaq'] != false) SliverToBoxAdapter(child: Reveal(child: _buildFaq(context))),
             if (_siteContent['showTrust'] != false) SliverToBoxAdapter(child: Reveal(child: _buildTrustSection(context))),
+            SliverToBoxAdapter(child: const CustomerReviewsSection()),
             SliverToBoxAdapter(child: _buildFooter(context)),
               ],
             ),
@@ -145,7 +195,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildNavigation(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 760;
+        final compact = constraints.maxWidth < 1450;
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.cream,
@@ -154,7 +204,7 @@ class _HomePageState extends State<HomePage> {
           padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 30, vertical: 10),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1220),
+              constraints: const BoxConstraints(maxWidth: 1500),
               child: Row(
                 children: [
                   const _BrandMark(),
@@ -226,46 +276,31 @@ class _HomePageState extends State<HomePage> {
     final compact = MediaQuery.sizeOf(context).width < 760;
     return Stack(
       children: [
-        // Photograph layer: fills the whole hero, whatever its height.
         Positioned.fill(
-          child: (_siteContent['heroImageUrl'] is String && (_siteContent['heroImageUrl'] as String).trim().isNotEmpty)
-              ? Image.network(
-                  _siteContent['heroImageUrl'] as String,
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, 0.35),
-                  filterQuality: FilterQuality.high,
-                  // Firebase Storage image URLs can fail in Flutter Web's
-                  // canvas renderer because of cross-origin restrictions.
-                  // Prefer a native browser image element for these URLs.
-                  webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    _heroAsset,
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0, 0.35),
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppColors.forest, AppColors.forestDeep],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])))),
+          child: Image.asset(
+            _heroAsset,
+            fit: BoxFit.cover,
+            alignment: compact ? const Alignment(0.62, 0) : const Alignment(0.5, 0.25),
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.forest, AppColors.forestDeep, Color(0xFF101B18)],
+                ),
+              ),
+            ),
+          ),
         ),
-        // Subtle forest-tinted overlay keeps title and calendar readable.
         const Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x800F2B24), Color(0x4D0F2B24), Color(0xCC0F2B24)],
-                stops: [0, 0.45, 1],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xE60B211C), Color(0xA60B211C), Color(0x6B0B211C)],
+                stops: [0, 0.58, 1],
               ),
             ),
           ),
@@ -276,174 +311,253 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _heroContent(bool compact) {
+    final width = MediaQuery.sizeOf(context).width;
+    final intro = Column(
+      crossAxisAlignment: compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: AppColors.goldLight.withValues(alpha: .55)),
+          ),
+          child: Text(
+            _t('LOCATION ANDALOUSS  ·  MOHAMMEDIA', 'LOCATION ANDALOUSS  ·  MOHAMMEDIA', 'لوكيشن أندلس  ·  المحمدية'),
+            style: TextStyle(color: AppColors.goldLight, fontSize: 10, letterSpacing: tracking(context, 1.6), fontWeight: FontWeight.w900),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          _siteT('heroTitle', 'La liberté de\nprendre la route.', 'The freedom\nto hit the road.', 'حرية الانطلاق\nنحو الطريق.'),
+          textAlign: compact ? TextAlign.center : TextAlign.start,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: compact ? (width < 390 ? 36 : 42) : 66,
+            height: 1.02,
+            letterSpacing: tracking(context, compact ? -1.2 : -2.8),
+            fontWeight: FontWeight.w900,
+            shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
+          ),
+        ),
+        const SizedBox(height: 18),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 510),
+          child: Text(
+            _siteT('heroSubtitle', 'Votre prochaine escapade commence ici. Choisissez vos dates et trouvez la voiture idéale.', 'Your next getaway starts here. Choose your dates and find the right car.', 'رحلتك القادمة تبدأ من هنا. اختر تواريخك واعثر على السيارة المناسبة.'),
+            textAlign: compact ? TextAlign.center : TextAlign.start,
+            style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: compact ? 14 : 17, height: 1.7, fontWeight: FontWeight.w500),
+          ),
+        ),
+        const SizedBox(height: 25),
+        Wrap(
+          alignment: compact ? WrapAlignment.center : WrapAlignment.start,
+          spacing: 18,
+          runSpacing: 10,
+          children: [
+            _heroTrustItem(Icons.verified_user_outlined, _t('Réservation vérifiée', 'Verified booking', 'حجز موثوق')),
+            _heroTrustItem(Icons.location_on_outlined, _t('Départ de Mohammedia', 'Based in Mohammedia', 'الانطلاق من المحمدية')),
+          ],
+        ),
+      ],
+    );
+
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 640),
-      child: Container(
-        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 42 : 54, compact ? 18 : 32, 34),
+      constraints: BoxConstraints(minHeight: compact ? 0 : 720),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(compact ? 16 : 34, compact ? 48 : 72, compact ? 16 : 34, compact ? 30 : 54),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1220),
-            child: Column(
-              children: [
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.6)),
+            constraints: const BoxConstraints(maxWidth: 1320),
+            child: compact
+                ? Column(children: [intro, const SizedBox(height: 30), _buildBookingPanel()])
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(flex: 11, child: intro),
+                      const SizedBox(width: 52),
+                      Expanded(flex: 9, child: _buildBookingPanel()),
+                    ],
                   ),
-                  child: Text(
-                    _t('MOHAMMEDIA  ·  MAROC', 'MOHAMMEDIA  ·  MOROCCO', 'المحمدية  ·  المغرب'),
-                    style: TextStyle(color: AppColors.goldLight, fontSize: 10.5, letterSpacing: tracking(context, 2), fontWeight: FontWeight.w800),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  _siteT('heroTitle', 'Louez une voiture au Maroc.\nSimple et fiable.', 'Rent a car in Morocco.\nSimple and reliable.', 'استأجر سيارة في المغرب.\nبكل سهولة وثقة.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: compact ? 39 : 62,
-                    height: 1.04,
-                    letterSpacing: tracking(context, compact ? -1.1 : -2.2),
-                    fontWeight: FontWeight.w900,
-                    shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 650),
-                  child: Text(
-                    _siteT('heroSubtitle', 'Choisissez vos dates et trouvez la voiture idéale pour découvrir le Maroc.', 'Choose your dates and find the right car to discover Morocco.', 'اختر تواريخك واعثر على السيارة المناسبة لاكتشاف المغرب.'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: compact ? 14 : 17, height: 1.6, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                const SizedBox(height: 42),
-                _buildBookingPanel(),
-                const SizedBox(height: 25),
-                const SizedBox(height: 10),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _heroTrustItem(IconData icon, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: AppColors.goldLight, size: 17),
+      const SizedBox(width: 7),
+      Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+    ],
+  );
+
   Widget _buildBookingPanel() {
     final compact = MediaQuery.sizeOf(context).width < 900;
+    // Keep the calendar collapsed on every screen until the visitor chooses dates.
+    final showCalendar = _calendarExpanded;
     return Container(
       key: _bookingKey,
-      padding: EdgeInsets.all(compact ? 14 : 18),
+      padding: EdgeInsets.all(compact ? 17 : 22),
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.24),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.62), width: 1.2),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 35, offset: Offset(0, 14))],
+        // Soft glass effect: let the hero photograph show through the booking panel.
+        color: Colors.white.withValues(alpha: .58),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: Colors.white.withValues(alpha: .38)),
+        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 42, offset: Offset(0, 18))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!compact)
-            Padding(
-              padding: const EdgeInsets.only(left: 5, bottom: 12),
-              child: Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Color(0xFF718079), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
+          Row(children: [
+            Container(
+              width: 42, height: 42,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .34), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: .42))),
+              child: const Icon(Icons.event_available_rounded, color: AppColors.brassDeep, size: 21),
             ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stacked = constraints.maxWidth < 720;
-              final fields = [
-                _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', onTap: () {}),
-                _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
-                TimeSlotField(label: _t('HEURE DÉPART', 'PICK-UP TIME', 'ساعة الاستلام'), value: _startTime, onChanged: (v) => setState(() { _startTime = v; _hasSearched = false; })),
-                _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
-                TimeSlotField(label: _t('HEURE RETOUR (max 19h)', 'RETURN TIME (by 7pm)', 'ساعة الإرجاع (حتى 7 مساءً)'), slots: kReturnSlots, value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; })),
-              ];
-              if (stacked) {
-                return Column(
-                  children: [
-                    for (final field in fields) Padding(padding: const EdgeInsets.only(bottom: 9), child: field),
-                    SizedBox(width: double.infinity, child: _searchButton()),
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(flex: 13, child: fields[0]),
-                  const SizedBox(width: 10),
-                  Expanded(flex: 12, child: fields[1]),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 8, child: fields[2]),
-                  const SizedBox(width: 10),
-                  Expanded(flex: 12, child: fields[3]),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 8, child: fields[4]),
-                  const SizedBox(width: 12),
-                  _searchButton(),
-                ],
-              );
-            },
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_t('Planifiez votre location', 'Plan your rental', 'خطط لرحلتك'), style: const TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(_t('Trouvez les voitures disponibles', 'Find available cars', 'اعثر على السيارات المتاحة'), style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w500)),
+            ])),
+          ]),
+          const SizedBox(height: 20),
+          _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: _airportPickup ? 'Aéroport Mohammed V' : 'Mohammedia', onTap: () {}),
+          const SizedBox(height: 10),
+          LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 420;
+            final pickup = _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
+            final dropoff = _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
+            if (stacked) return Column(children: [pickup, const SizedBox(height: 10), dropoff]);
+            return Row(children: [Expanded(child: pickup), const SizedBox(width: 10), Expanded(child: dropoff)]);
+          }),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .30), borderRadius: BorderRadius.circular(13), border: Border.all(color: Colors.white.withValues(alpha: .45))),
+            child: Row(children: [
+              const Icon(Icons.flight_takeoff_rounded, color: AppColors.forestDeep, size: 19),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_t('PRISE EN CHARGE À L’AÉROPORT', 'AIRPORT PICK-UP', 'الاستلام من المطار'), style: const TextStyle(color: AppColors.ink, fontSize: 10, fontWeight: FontWeight.w900)),
+                Text(_t('Vérifier un vol et son heure d’arrivée', 'Verify a flight and its arrival time', 'تحقق من الرحلة ووقت وصولها'), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+              ])),
+              Switch(value: _airportPickup, activeThumbColor: AppColors.forest, onChanged: (v) => setState(() {
+                _airportPickup = v; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false;
+                if (!v) _startTime = '10:00';
+              })),
+            ]),
           ),
-          if (_calendarExpanded) ...[
-            const SizedBox(height: 12),
-            TableCalendar(
-              firstDay: DateTime.now(),
-              lastDay: DateTime.now().add(const Duration(days: 730)),
-              focusedDay: _focusedDay,
-              calendarFormat: CalendarFormat.month,
-              rowHeight: 31,
-              daysOfWeekHeight: 22,
-              sixWeekMonthsEnforced: false,
-              startingDayOfWeek: StartingDayOfWeek.monday,
-              rangeSelectionMode: RangeSelectionMode.toggledOn,
-              rangeStartDay: _rangeStart,
-              rangeEndDay: _rangeEnd,
-              availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
-              headerStyle: const HeaderStyle(
-                titleCentered: true,
-                formatButtonVisible: false,
-                leftChevronIcon: Icon(Icons.chevron_left_rounded, color: AppColors.ink),
-                rightChevronIcon: Icon(Icons.chevron_right_rounded, color: AppColors.ink),
-                titleTextStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink),
-                headerPadding: EdgeInsets.symmetric(vertical: 2),
-              ),
-              daysOfWeekStyle: const DaysOfWeekStyle(
-                weekdayStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 10),
-                weekendStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 10),
-              ),
-              calendarStyle: CalendarStyle(
-                outsideDaysVisible: false,
-                defaultTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w500),
-                weekendTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12),
-                todayDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.gold, width: 1.5)),
-                selectedDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
-                rangeStartDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
-                rangeEndDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
-                withinRangeDecoration: const BoxDecoration(color: Color(0xFFF3EBD9), shape: BoxShape.circle),
-                rangeHighlightColor: const Color(0xFFF3EBD9),
-                selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                rangeStartTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-              ),
-              onRangeSelected: (start, end, focusedDay) => setState(() {
-                _rangeStart = start;
-                _rangeEnd = end;
-                _focusedDay = focusedDay;
-                _hasSearched = false;
-              }),
-              onPageChanged: (focusedDay) => _focusedDay = focusedDay,
-            ),
+          if (_airportPickup) ...[
+            const SizedBox(height: 10),
+            TextField(controller: _flightNumberController, textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() { _flightInfo = null; _airportArrivalTime = null; _hasSearched = false; }),
+              decoration: InputDecoration(labelText: _t('Numéro de vol obligatoire', 'Flight number required', 'رقم الرحلة مطلوب'), hintText: 'Ex. AT 205', prefixIcon: const Icon(Icons.flight_outlined), filled: true, fillColor: Colors.white.withValues(alpha: .55))),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: OutlinedButton.icon(
+              onPressed: _flightLookupLoading || _flightNumberController.text.trim().isEmpty || _rangeStart == null ? null : _lookupFlightForSearch,
+              icon: _flightLookupLoading ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.travel_explore_rounded, size: 17),
+              label: Text(_t('Vérifier le vol', 'Verify flight', 'تحقق من الرحلة')),
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.forestDeep, side: const BorderSide(color: AppColors.forest), minimumSize: const Size.fromHeight(43)))),
+            if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Container(
+              width: double.infinity, padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(11)),
+              child: Text('${_flightInfo!['flightNumber']} · ${_flightInfo!['airline'] ?? ''} · ${_t('Arrivée', 'Arrival', 'الوصول')} ${_airportArrivalTime ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 11, fontWeight: FontWeight.w800)))),
           ],
-          if (compact)
+          const SizedBox(height: 10),
+          LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 420;
+            final start = _airportPickup
+                ? Container(height: 54, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .42), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white.withValues(alpha: .55))),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_t('ARRIVÉE DU VOL', 'FLIGHT ARRIVAL', 'وصول الرحلة'), style: const TextStyle(color: AppColors.muted, fontSize: 9, fontWeight: FontWeight.w800)),
+                      Text(_airportArrivalTime ?? '—', style: const TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w900))]))
+                : TimeSlotField(label: _t('HEURE DE DÉPART', 'PICK-UP TIME', 'ساعة الاستلام'), value: _startTime, onChanged: (v) => setState(() { _startTime = v; _hasSearched = false; }));
+            final end = TimeSlotField(label: _t('HEURE DE RETOUR', 'RETURN TIME', 'ساعة الإرجاع'), slots: kReturnSlots, value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; }));
+            if (stacked) return Column(children: [start, const SizedBox(height: 10), end]);
+            return Row(children: [Expanded(child: start), const SizedBox(width: 10), Expanded(child: end)]);
+          }),
+          const SizedBox(height: 17),
+          if (showCalendar) ...[
+            Container(
+              padding: EdgeInsets.all(compact ? 7 : 12),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .28), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .42))),
+              child: TableCalendar(
+                firstDay: DateTime.now(),
+                lastDay: DateTime.now().add(const Duration(days: 730)),
+                focusedDay: _focusedDay,
+                calendarFormat: CalendarFormat.month,
+                rowHeight: compact ? 37 : 39,
+                daysOfWeekHeight: 25,
+                sixWeekMonthsEnforced: false,
+                startingDayOfWeek: StartingDayOfWeek.monday,
+                rangeSelectionMode: RangeSelectionMode.toggledOn,
+                rangeStartDay: _rangeStart,
+                rangeEndDay: _rangeEnd,
+                availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
+                headerStyle: HeaderStyle(
+                  titleCentered: true,
+                  formatButtonVisible: false,
+                  leftChevronIcon: const Icon(Icons.chevron_left_rounded, color: AppColors.ink),
+                  rightChevronIcon: const Icon(Icons.chevron_right_rounded, color: AppColors.ink),
+                  titleTextStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.ink),
+                  headerPadding: const EdgeInsets.symmetric(vertical: 5),
+                  leftChevronMargin: const EdgeInsets.symmetric(horizontal: 4),
+                  rightChevronMargin: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                daysOfWeekStyle: const DaysOfWeekStyle(
+                  weekdayStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w800, fontSize: 10),
+                  weekendStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w800, fontSize: 10),
+                ),
+                calendarStyle: CalendarStyle(
+                  outsideDaysVisible: false,
+                  defaultTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w600),
+                  weekendTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w600),
+                  todayDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.gold, width: 1.5)),
+                  selectedDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                  rangeStartDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                  rangeEndDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                  withinRangeDecoration: const BoxDecoration(color: Color(0xFFEDE2CC), shape: BoxShape.circle),
+                  rangeHighlightColor: const Color(0xFFEDE2CC),
+                  selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                  rangeStartTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                  rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                ),
+                onRangeSelected: (start, end, focusedDay) => setState(() {
+                  if (start != _rangeStart && _airportPickup) {
+                    _flightInfo = null;
+                    _airportArrivalTime = null;
+                  }
+                  _rangeStart = start;
+                  _rangeEnd = end;
+                  _focusedDay = focusedDay;
+                  _hasSearched = false;
+                }),
+                onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+              ),
+            ),
+            const SizedBox(height: 15),
+          ] else ...[
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _calendarExpanded = true),
+              icon: const Icon(Icons.calendar_month_rounded, size: 17),
+              label: Text(_t('Ouvrir le calendrier', 'Open calendar', 'افتح التقويم')),
+              style: OutlinedButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .16), foregroundColor: AppColors.forestDeep, side: BorderSide(color: Colors.white.withValues(alpha: .58)), minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            ),
+            const SizedBox(height: 12),
+          ],
+          SizedBox(width: double.infinity, child: _searchButton()),
+          if (_calendarExpanded)
             Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => _calendarExpanded = !_calendarExpanded),
-                icon: Icon(_calendarExpanded ? Icons.expand_less : Icons.calendar_month, size: 16),
-                label: Text(_calendarExpanded ? _t('Masquer le calendrier', 'Hide calendar', 'إخفاء التقويم') : _t('Choisir les dates', 'Choose dates', 'اختر التواريخ')),
-                style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+              alignment: Alignment.center,
+              child: TextButton(
+                onPressed: () => setState(() => _calendarExpanded = false),
+                child: Text(_t('Masquer le calendrier', 'Hide calendar', 'إخفاء التقويم'), style: const TextStyle(color: AppColors.muted, fontSize: 11)),
               ),
             ),
         ],
@@ -456,10 +570,11 @@ class _HomePageState extends State<HomePage> {
     icon: const Icon(Icons.search_rounded, size: 18),
     label: Text(_t('Voir les voitures', 'Find cars', 'اعثر على سيارة')),
     style: FilledButton.styleFrom(
-      backgroundColor: const Color(0xFFB58A4A),
+      backgroundColor: AppColors.forestDeep.withValues(alpha: .70),
       foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
     ),
   );
@@ -522,7 +637,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: compact ? 390 : 410,
+                      mainAxisExtent: compact ? 360 : 410,
                     ),
                     itemBuilder: (context, index) {
                       final story = stories[index];
@@ -617,7 +732,7 @@ class _HomePageState extends State<HomePage> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: columns == 1 ? 1.25 : 1.22,
+                  childAspectRatio: columns == 1 ? 0.98 : 1.22,
                   children: [
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia', 'Mohammedia', 'المحمدية'), body: _t('Livraison gratuite à Mohammedia.', 'Free delivery in Mohammedia.', 'توصيل مجاني في المحمدية.'), accent: true),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=88', icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
@@ -662,7 +777,7 @@ class _HomePageState extends State<HomePage> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: columns == 1 ? 3.2 : 1.22,
+                  childAspectRatio: columns == 1 ? 1.48 : 1.22,
                   children: [
                     for (final step in steps)
                       Container(
@@ -817,9 +932,9 @@ class _HomePageState extends State<HomePage> {
     // Show only the cars that are really free for these dates and hours.
     // If the check could not run, show everything (the server still refuses
     // a sold-out car when the request is sent).
-    final models = _checkingStock
+    final models = (_checkingStock || _stockFailed)
         ? <CarModel>[]
-        : allModels.where((m) => _stockFailed || (_stock[m.id] ?? 1) > 0).toList();
+        : allModels.where((m) => (_stock[m.id] ?? 0) > 0).toList();
     final freeCount = models.length;
     final compact = MediaQuery.sizeOf(context).width < 700;
     final start = _rangeStart;
@@ -916,9 +1031,20 @@ class _HomePageState extends State<HomePage> {
   void _openCar(String modelId) {
     final start = _rangeStart;
     final end = _rangeEnd;
-    final query = (start != null && end != null)
-        ? '?start=${CarBookingPage.formatDate(start)}&end=${CarBookingPage.formatDate(end)}&st=$_startTime&et=$_endTime'
-        : '';
+    final params = <String, String>{};
+    if (start != null && end != null) {
+      params['start'] = CarBookingPage.formatDate(start);
+      params['end'] = CarBookingPage.formatDate(end);
+      params['st'] = _startTime;
+      params['et'] = _endTime;
+      if (_airportPickup && _flightInfo != null && _airportArrivalTime != null) {
+        params['airport'] = '1';
+        params['flight'] = _flightNumberController.text.trim().toUpperCase();
+        params['arrival'] = _airportArrivalTime!;
+        params['flightInfo'] = jsonEncode(_flightInfo);
+      }
+    }
+    final query = params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
     context.push('/car/$modelId$query');
   }
 
@@ -957,15 +1083,25 @@ class _HomePageState extends State<HomePage> {
             ]),
           ),
           const SizedBox(height: 24),
-          Row(children: [
-            Expanded(child: Text(_t('Prêt à organiser votre prochain trajet ?', 'Ready to plan your next trip?', 'هل أنت مستعد لتخطيط رحلتك القادمة؟'), style: const TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800))),
-            const SizedBox(width: 12),
-            FilledButton(
+          LayoutBuilder(builder: (context, constraints) {
+            final message = Text(
+              _t('Prêt à organiser votre prochain trajet ?', 'Ready to plan your next trip?', 'هل أنت مستعد لتخطيط رحلتك القادمة؟'),
+              style: const TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800),
+            );
+            final action = FilledButton(
               onPressed: _scrollToBooking,
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB58A4A), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15), shape: const StadiumBorder()),
               child: Text(_t('Réserver', 'Book now', 'احجز الآن')),
-            ),
-          ]),
+            );
+            if (constraints.maxWidth < 520) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                message,
+                const SizedBox(height: 12),
+                Align(alignment: AlignmentDirectional.centerStart, child: action),
+              ]);
+            }
+            return Row(children: [Expanded(child: message), const SizedBox(width: 12), action]);
+          }),
         ]),
       )),
     );
@@ -995,7 +1131,7 @@ class _HomePageState extends State<HomePage> {
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
-                    childAspectRatio: columns == 1 ? 3.3 : 1.65,
+                    childAspectRatio: columns == 1 ? 1.85 : 1.65,
                     children: [
                       _TrustCard(icon: Icons.verified_user_outlined, title: _t('Confiance & transparence', 'Trust & transparency', 'الثقة والشفافية'), body: _t('Des informations claires à chaque étape de votre location.', 'Clear information at every step of your rental.', 'معلومات واضحة في كل مرحلة من مراحل الإيجار.')),
                       _TrustCard(icon: Icons.support_agent_rounded, title: _t('À votre écoute', 'Here to help', 'في خدمتكم'), body: _t('Une équipe disponible pour vous accompagner.', 'Our team is available to assist you.', 'فريقنا رهن إشارتكم لمساعدتكم.')),
@@ -1051,7 +1187,15 @@ class _HomePageState extends State<HomePage> {
                   if (compact) {
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [brand, const SizedBox(height: 30), contact]);
                   }
-                  return Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [brand, contact]);
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(flex: 3, child: brand),
+                      const SizedBox(width: 28),
+                      SizedBox(width: 360, child: contact),
+                    ],
+                  );
                 },
               ),
               const SizedBox(height: 34),
@@ -1141,7 +1285,7 @@ class _BookingField extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xFFF6F4EF),
+    color: Colors.white.withValues(alpha: .30),
     borderRadius: BorderRadius.circular(14),
     child: InkWell(
       onTap: onTap,
@@ -1434,7 +1578,7 @@ class _FooterLine extends StatelessWidget {
     children: [
       Icon(icon, color: AppColors.gold, size: 17),
       const SizedBox(width: 9),
-      Text(text, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+      Expanded(child: Text(text, softWrap: true, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.45))),
     ],
   );
 }
