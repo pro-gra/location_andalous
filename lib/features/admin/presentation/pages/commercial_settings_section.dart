@@ -12,6 +12,10 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
   final List<Map<String, dynamic>> _tiers = [];
   final List<TextEditingController> _dayControllers = [];
   final List<TextEditingController> _percentControllers = [];
+  final _airportDayPrice = TextEditingController(text: '250');
+  final _airportNightPrice = TextEditingController(text: '350');
+  final _airportDayStart = TextEditingController(text: '08:00');
+  final _airportNightStart = TextEditingController(text: '22:00');
   List<Map<String, dynamic>> _reviews = [];
   bool _pricingLoading = true;
   bool _reviewsLoading = true;
@@ -28,7 +32,7 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
 
   @override
   void dispose() {
-    for (final controller in [..._dayControllers, ..._percentControllers]) {
+    for (final controller in [..._dayControllers, ..._percentControllers, _airportDayPrice, _airportNightPrice, _airportDayStart, _airportNightStart]) {
       controller.dispose();
     }
     super.dispose();
@@ -57,9 +61,14 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       final tiers = (data['discountTiers'] as List? ?? const [])
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
+      final airport = Map<String, dynamic>.from(data['airportServicePricing'] as Map? ?? const {});
       if (!mounted) return;
       setState(() {
         _replaceTiers(tiers);
+        _airportDayPrice.text = '${airport['dayPriceMad'] ?? 250}';
+        _airportNightPrice.text = '${airport['nightPriceMad'] ?? 350}';
+        _airportDayStart.text = '${airport['dayStartsAt'] ?? '08:00'}';
+        _airportNightStart.text = '${airport['nightStartsAt'] ?? '22:00'}';
         _pricingLoading = false;
       });
     } on FirebaseFunctionsException catch (e) {
@@ -72,6 +81,25 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       if (!mounted) return;
       setState(() { _pricingLoading = false; _pricingError = e.toString(); });
     }
+  }
+
+  Future<void> _saveAirportPricing() async {
+    final day = double.tryParse(_airportDayPrice.text.trim());
+    final night = double.tryParse(_airportNightPrice.text.trim());
+    if (day == null || night == null || day < 0 || night < 0 || _airportDayStart.text.trim() == _airportNightStart.text.trim()) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vérifiez les deux tarifs et les horaires jour/nuit.')));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _functions.httpsCallable('updateAirportServicePricing').call({
+        'dayPriceMad': day, 'nightPriceMad': night,
+        'dayStartsAt': _airportDayStart.text.trim(), 'nightStartsAt': _airportNightStart.text.trim(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tarifs aéroport enregistrés.')));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Enregistrement impossible.')));
+    } finally { if (mounted) setState(() => _saving = false); }
   }
 
   Future<void> _loadReviews() async {
@@ -185,6 +213,8 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       const SizedBox(height: 20),
       _panel('REMISES POUR LES LOCATIONS LONGUE DURÉE', _pricingContent()),
       const SizedBox(height: 18),
+      _panel('TARIF DE LIVRAISON À L’AÉROPORT', _airportPricingContent()),
+      const SizedBox(height: 18),
       _panel('AVIS CLIENTS À MODÉRER', _reviewsContent()),
     ],
   );
@@ -219,6 +249,24 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       ),
     ]);
   }
+
+  Widget _airportPricingContent() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    const Text('Le tarif est choisi automatiquement selon l’heure d’arrivée locale à Casablanca. Les horaires par défaut sont 08:00–22:00 pour le jour et 22:00–08:00 pour la nuit.', style: TextStyle(fontSize: 12, color: Color(0xFF718078), height: 1.5)),
+    const SizedBox(height: 14),
+    Row(children: [
+      Expanded(child: TextField(controller: _airportDayPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tarif de jour', suffixText: 'MAD'))),
+      const SizedBox(width: 12),
+      Expanded(child: TextField(controller: _airportNightPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Tarif de nuit', suffixText: 'MAD'))),
+    ]),
+    const SizedBox(height: 10),
+    Row(children: [
+      Expanded(child: TextField(controller: _airportDayStart, decoration: const InputDecoration(labelText: 'Début du jour', hintText: '08:00'))),
+      const SizedBox(width: 12),
+      Expanded(child: TextField(controller: _airportNightStart, decoration: const InputDecoration(labelText: 'Début de la nuit', hintText: '22:00'))),
+    ]),
+    const SizedBox(height: 12),
+    Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: _saving ? null : _saveAirportPricing, icon: const Icon(Icons.save_outlined), label: const Text('Enregistrer les tarifs aéroport'))),
+  ]);
 
   Widget _reviewsContent() {
     if (_reviewsLoading) return const Center(child: CircularProgressIndicator());
