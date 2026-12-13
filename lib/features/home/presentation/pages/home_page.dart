@@ -351,7 +351,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildBookingPanel() {
     final compact = MediaQuery.sizeOf(context).width < 900;
-    final showCalendar = !compact || _calendarExpanded;
+    // Keep the calendar collapsed on every screen until the visitor chooses dates.
+    final showCalendar = _calendarExpanded;
     return Container(
       key: _bookingKey,
       padding: EdgeInsets.all(compact ? 17 : 22),
@@ -461,7 +462,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 12),
           ],
           SizedBox(width: double.infinity, child: _searchButton()),
-          if (compact && _calendarExpanded)
+          if (_calendarExpanded)
             Align(
               alignment: Alignment.center,
               child: TextButton(
