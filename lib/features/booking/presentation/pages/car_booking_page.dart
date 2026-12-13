@@ -357,20 +357,19 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
         if (variants.length > 1) ...[
           const SizedBox(height: 14),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(_uploaded.isNotEmpty ? 'PHOTOS' : 'COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
-              const SizedBox(width: 14),
               for (var i = 0; i < variants.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: _VariantChip(
-                    label: variants[i].label,
-                    asset: variants[i].asset,
-                    url: variants[i].url,
-                    selected: i == _variantIndex,
-                    onTap: () => setState(() => _variantIndex = i),
-                  ),
+                _VariantChip(
+                  label: variants[i].label,
+                  asset: variants[i].asset,
+                  url: variants[i].url,
+                  selected: i == _variantIndex,
+                  onTap: () => setState(() => _variantIndex = i),
                 ),
             ],
           ),
@@ -525,6 +524,27 @@ class _CarBookingPageState extends State<CarBookingPage> {
 
   // ----------------------------------------------------------- request form
 
+  Widget _responsivePair(Widget first, Widget second) => LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 520) {
+            return Column(
+              children: [
+                first,
+                const SizedBox(height: 10),
+                second,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 10),
+              Expanded(child: second),
+            ],
+          );
+        },
+      );
+
   Widget _request(CarModel model) => _panel('DEMANDE DE LOCATION', [
         const Text('Choisissez vos dates', style: TextStyle(color: AppColors.ink, fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
@@ -571,11 +591,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
           onPageChanged: (d) => _focused = d,
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); })),
-          const SizedBox(width: 10),
-          Expanded(child: TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); })),
-        ]),
+        _responsivePair(
+          TimeSlotField(label: 'HEURE DE DÉPART', value: _startTime, onChanged: (v) { setState(() => _startTime = v); _checkStock(); }),
+          TimeSlotField(label: 'HEURE DE RETOUR (max 19h)', slots: kReturnSlots, value: _endTime, onChanged: (v) { setState(() => _endTime = v); _checkStock(); }),
+        ),
         const SizedBox(height: 6),
         _priceEstimate(model),
         const SizedBox(height: 8),
@@ -608,17 +627,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
         const SizedBox(height: 10),
         TextField(controller: _license, decoration: const InputDecoration(labelText: 'N° de permis de conduire (obligatoire)', prefixIcon: Icon(Icons.credit_card_outlined))),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à'))),
-        ]),
+        _responsivePair(
+          TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)')),
+          TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à')),
+        ),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)'))),
-        ]),
+        _responsivePair(
+          TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance')),
+          TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)')),
+        ),
         const SizedBox(height: 10),
         TextField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse au Maroc', prefixIcon: Icon(Icons.home_outlined))),
         const SizedBox(height: 10),
