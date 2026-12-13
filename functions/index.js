@@ -449,11 +449,13 @@ exports.submitBookingRequest = onCall(async (request) => {
     if (!flightArrivalDateTime || Number.isNaN(new Date(flightArrivalDateTime).getTime())) fail("invalid-argument", "Indiquez la date et l’heure d’arrivée à l’aéroport.");
     const arrival = new Date(flightArrivalDateTime);
     const localTimeMatch = /T(\d{2}):(\d{2})/.exec(flightArrivalDateTime);
-    const localHour = localTimeMatch ? Number(localTimeMatch[1]) : Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(arrival));
+    const localClock = localTimeMatch
+      ? Number(localTimeMatch[1]) * 60 + Number(localTimeMatch[2])
+      : (() => { const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(arrival).split(":"); return Number(parts[0]) * 60 + Number(parts[1]); })();
     const pricing = await readAirportServicePricing();
-    const dayStartHour = Number(pricing.dayStartsAt.slice(0, 2));
-    const nightStartHour = Number(pricing.nightStartsAt.slice(0, 2));
-    const isDay = dayStartHour < nightStartHour ? localHour >= dayStartHour && localHour < nightStartHour : localHour >= dayStartHour || localHour < nightStartHour;
+    const dayStart = Number(pricing.dayStartsAt.slice(0, 2)) * 60 + Number(pricing.dayStartsAt.slice(3, 5));
+    const nightStart = Number(pricing.nightStartsAt.slice(0, 2)) * 60 + Number(pricing.nightStartsAt.slice(3, 5));
+    const isDay = dayStart < nightStart ? localClock >= dayStart && localClock < nightStart : localClock >= dayStart || localClock < nightStart;
     airportArrivalPeriod = isDay ? "day" : "night";
     airportServicePriceMad = isDay ? pricing.dayPriceMad : pricing.nightPriceMad;
   }
