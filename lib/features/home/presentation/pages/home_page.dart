@@ -72,7 +72,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _lookupFlightForSearch() async {
     final start = _rangeStart;
-    final number = _flightNumberController.text.trim().toUpperCase().replaceAll(RegExp(r'\\s+'), '');
+    final number = _flightNumberController.text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
     if (start == null || number.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Choisissez la date de départ et saisissez le numéro de vol.', 'Choose the pick-up date and enter your flight number.', 'اختر تاريخ الاستلام وأدخل رقم الرحلة.')))); return; }
     setState(() { _flightLookupLoading = true; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false; });
     try {
