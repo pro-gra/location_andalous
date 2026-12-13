@@ -124,10 +124,12 @@ class _CarBookingPageState extends State<CarBookingPage> {
           .httpsCallable('getPublicRentalPricing').call();
       final data = Map<String, dynamic>.from(result.data as Map);
       final rows = data['discountTiers'] as List? ?? const [];
-      if (mounted) setState(() {
-        _discountTiers = rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        _airportPricing = Map<String, dynamic>.from(data['airportServicePricing'] as Map? ?? const {});
-      });
+      if (mounted) {
+        setState(() {
+          _discountTiers = rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          _airportPricing = Map<String, dynamic>.from(data['airportServicePricing'] as Map? ?? const {});
+        });
+      }
     } catch (_) {
       // The final price is recalculated and validated by the server on submission.
     }
