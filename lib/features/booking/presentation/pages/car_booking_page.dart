@@ -99,7 +99,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   Future<void> _checkStock() async {
     final s = _start;
     final e = _end;
-    if (s == null || e == null || !e.isAfter(s) || Firebase.apps.isEmpty) {
+    if (s == null || e == null || !e.isAfter(s) || Firebase.apps.isEmpty || (_delivery == 'Aéroport Mohammed V' && _flightInfo == null)) {
       setState(() { _free = null; _checking = false; });
       return;
     }
@@ -657,12 +657,18 @@ class _CarBookingPageState extends State<CarBookingPage> {
           ),
           onRangeSelected: (a, b, f) {
           setState(() {
+            final startChanged = a != _start;
             _start = a;
             _end = b;
             _focused = f;
             _free = null;
+            if (startChanged && _delivery == 'Aéroport Mohammed V') {
+              _flightInfo = null;
+              _airportArrivalTime.clear();
+              _startTime = '10:00';
+            }
           });
-          if (a != null && b != null) _checkStock();
+          if (a != null && b != null && (_delivery != 'Aéroport Mohammed V' || _flightInfo != null)) _checkStock();
         },
           onPageChanged: (d) => _focused = d,
         ),
@@ -702,12 +708,12 @@ class _CarBookingPageState extends State<CarBookingPage> {
           TextField(controller: _flightNumber, onChanged: (_) => setState(() => _flightInfo = null), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (obligatoire)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
           const SizedBox(height: 9),
           Row(children: [
-            Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, onTap: _chooseAirportArrivalTime, decoration: const InputDecoration(labelText: 'Heure d’arrivée à Casablanca', hintText: 'HH:MM', prefixIcon: Icon(Icons.schedule_outlined)))),
+            Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, decoration: const InputDecoration(labelText: 'Heure d’arrivée vérifiée à Casablanca', hintText: 'Vérifiez le numéro de vol', prefixIcon: Icon(Icons.schedule_outlined)))),
             const SizedBox(width: 9),
             OutlinedButton.icon(onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty || _start == null ? null : _lookupFlight, icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17), label: const Text('Vérifier le vol')),
           ]),
           if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Vol ${_flightInfo!['flightNumber'] ?? _flightNumber.text} · ${_flightInfo!['airline'] ?? ''} · ${_flightInfo!['flightStatus'] ?? ''}', style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w800))),
-          const Padding(padding: EdgeInsets.only(top: 6), child: Text('Choisissez une heure manuellement ou vérifiez le numéro de vol. L’heure sert à calculer le tarif jour/nuit.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
+          const Padding(padding: EdgeInsets.only(top: 6), child: Text('La disponibilité est calculée depuis l’heure d’arrivée vérifiée du vol. Si vous modifiez la date de départ, vérifiez à nouveau le vol.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
         ],
         const SizedBox(height: 14),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
@@ -779,9 +785,238 @@ class _CarBookingPageState extends State<CarBookingPage> {
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
       if (data['found'] == true) {
-        final raw = (data['estimatedArrival'] ?? data['scheduledArrival'] ?? data['actualArrival'])?.toString();
-        if (raw != null && raw.length >= 16) _airportArrivalTime.text = raw.substring(11, 16);
-        setState(() => _flightInfo = data);
+        final arrivalTime = data['arrivalLocalTime']?.toString();
+        if (arrivalTime == null || !RegExp(r'^\d{2}:\d{2}
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations du vol récupérées.')));
+      } else {
+        setState(() => _flightInfo = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable. Saisissez l’heure manuellement.')));
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Recherche du vol impossible.')));
+    } finally {
+      if (mounted) setState(() => _flightLookupLoading = false);
+    }
+  }
+
+  Future<void> _submit(CarModel model) async {
+    final start = _start;
+    final end = _end;
+    if (start == null || end == null || !end.isAfter(start)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez des dates de location valides.')));
+      return;
+    }
+    if (_delivery == 'Aéroport Mohammed V' && (_airportArrivalTime.text.trim().isEmpty || _flightNumber.text.trim().isEmpty || _flightInfo == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vérifiez votre numéro de vol avant de continuer avec la prise en charge à l’aéroport.')));
+      return;
+    }
+    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
+      return;
+    }
+    if (!_acceptedConditions) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez accepter les conditions de location.')));
+      return;
+    }
+    if (_cin.text.trim().length < 4 || _license.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre numéro de CIN et de permis de conduire.')));
+      return;
+    }
+    if (Firebase.apps.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le service de réservation sera disponible après la configuration Firebase de l’agence.')));
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final callable = FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('submitBookingRequest');
+      final result = await callable.call({
+        'modelId': model.id,
+        'customerName': _name.text.trim(),
+        'phone': _phone.text.trim(),
+        'notes': _notes.text.trim(),
+        'deliveryLocation': _delivery,
+        'flightNumber': _flightNumber.text.trim(),
+        'flightArrivalDateTime': _delivery == 'Aéroport Mohammed V' && _start != null && _airportArrivalTime.text.trim().isNotEmpty ? '${CarBookingPage.formatDate(_start!)}T${_airportArrivalTime.text.trim()}' : null,
+        'flightInfo': _flightInfo,
+        'startTime': _startTime,
+        'endTime': _endTime,
+        'cin': _cin.text.trim(),
+        'licenseNumber': _license.text.trim(),
+        'licenseIssuedOn': _licenseOn.text.trim(),
+        'licenseIssuedAt': _licenseAt.text.trim(),
+        'birthDate': _birth.text.trim(),
+        'address': _address.text.trim(),
+        'passport': _passport.text.trim(),
+        'startDate': CarBookingPage.formatDate(start),
+        'endDate': CarBookingPage.formatDate(end),
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Demande envoyée'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Votre demande pour ${model.name} a bien été transmise à l’agence. Elle reste en attente de validation.'),
+              const SizedBox(height: 16),
+              const Text('VOTRE CODE DE SUIVI', style: TextStyle(color: AppColors.brassDeep, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 6),
+              SelectableText('${data['trackingCode'] ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 23, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s). Le montant définitif sera confirmé par l’agence.'),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.go('/my-bookings');
+              },
+              child: const Text('Suivre ma demande'),
+            ),
+          ],
+        ),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? 'Impossible d’envoyer la demande. Réessayez.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Une erreur est survenue. Vérifiez votre connexion puis réessayez.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  // --------------------------------------------------------------- helpers
+
+  Widget _panel(String title, List<Widget> children) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(color: AppColors.brassDeep, fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            ...children,
+          ],
+        ),
+      );
+
+  Widget _dateBox(String label, String value) => Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(11), border: Border.all(color: AppColors.border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 9, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          Text(value, style: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+        ]),
+      );
+
+  Widget _notice() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(16)),
+        child: const Row(children: [
+          Icon(Icons.info_outline, color: AppColors.green),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'La disponibilité, le tarif et le véhicule exact sont confirmés par l’agence avant toute réservation ferme.',
+              style: TextStyle(color: AppColors.ink, fontSize: 12, height: 1.6),
+            ),
+          ),
+        ]),
+      );
+}
+
+class _VariantChip extends StatelessWidget {
+  const _VariantChip({required this.label, this.asset, this.url, required this.selected, required this.onTap});
+  final String label;
+  final String? asset;
+  final String? url;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.paleGreen : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? AppColors.green : AppColors.hairline, width: selected ? 1.6 : 1),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: SizedBox(
+                width: 54,
+                height: 40,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(color: AppColors.stone),
+                  child: CarPhoto(imageUrl: url, assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
+                ),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Text(label, style: TextStyle(color: selected ? AppColors.forest : AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.icon, this.label);
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(30)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: AppColors.green, size: 15),
+          const SizedBox(width: 7),
+          Text(label, style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+
+/// One picture of the car: an uploaded [url] or a bundled [asset].
+class _Shot {
+  const _Shot(this.label, {this.url, this.asset});
+  final String label;
+  final String? url;
+  final String? asset;
+}
+).hasMatch(arrivalTime)) {
+          throw StateError('L’heure d’arrivée locale du vol est indisponible.');
+        }
+        setState(() {
+          _airportArrivalTime.text = arrivalTime;
+          _startTime = arrivalTime;
+          _flightInfo = data;
+        });
+        _checkStock();
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations du vol récupérées.')));
       } else {
         setState(() => _flightInfo = null);
