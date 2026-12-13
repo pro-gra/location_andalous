@@ -407,7 +407,21 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
   const nowMap = Object.fromEntries(nowParts.map((part) => [part.type, part.value]));
   const nowLocal = `${nowMap.year}-${nowMap.month}-${nowMap.day}T${nowMap.hour}:${nowMap.minute}`;
 
-  const candidates = rows.filter((row) => {
+  // OAG v2 returns local times as HHMM (for example, "0925"), not
+  // HH:mm. Normalize before comparing with Casablanca local time and before
+  // returning the value to Flutter.
+  const normalizeOagTime = (value) => {
+    const raw = String(value ?? "").trim();
+    if (/^\\d{4}$/.test(raw)) return `${raw.slice(0, 2)}:${raw.slice(2, 4)}`;
+    if (/^\\d{2}:\\d{2}$/.test(raw)) return raw;
+    return null;
+  };
+
+  const candidates = rows.map((row) => ({
+    row,
+    arrivalDate: row.arrival?.date?.local,
+    arrivalLocalTime: normalizeOagTime(row.arrival?.time?.local),
+  })).filter(({ row, arrivalDate, arrivalLocalTime }) => {
     const carrier = String(row.carrier?.iata || "").toUpperCase();
     const number = String(row.flightNumber ?? "").replace(/^0+/, "");
     const requestedNumber = numericFlight.replace(/^0+/, "");
@@ -415,27 +429,26 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
     const rowSuffix = String(row.serviceSuffix || "").toUpperCase();
     const designatorMatch = carrier === carrierCode && number === requestedNumber &&
       (!suffix || rowSuffix === suffix);
-    const arrivalDate = row.arrival?.date?.local;
-    const arrivalTime = row.arrival?.time?.local;
     return designatorMatch && arrivalAirport === "CMN" &&
-      typeof arrivalDate === "string" && typeof arrivalTime === "string" &&
-      `${arrivalDate}T${arrivalTime}` >= nowLocal;
+      typeof arrivalDate === "string" && arrivalLocalTime !== null &&
+      `${arrivalDate}T${arrivalLocalTime}` >= nowLocal;
   }).sort((a, b) => {
-    const aTime = `${a.arrival.date.local}T${a.arrival.time.local}`;
-    const bTime = `${b.arrival.date.local}T${b.arrival.time.local}`;
+    const aTime = `${a.arrivalDate}T${a.arrivalLocalTime}`;
+    const bTime = `${b.arrivalDate}T${b.arrivalLocalTime}`;
     return aTime.localeCompare(bTime);
   });
 
-  const flight = candidates[0];
-  if (!flight) {
+  const candidate = candidates[0];
+  if (!candidate) {
     return {
       configured: true, found: false,
       message: "Aucune arrivée future de ce vol vers Casablanca n'a été trouvée dans les 30 prochains jours. Vérifiez le numéro ou réessayez plus tard.",
     };
   }
 
-  const arrivalDate = flight.arrival.date.local;
-  const arrivalLocalTime = flight.arrival.time.local;
+  const flight = candidate.row;
+  const arrivalDate = candidate.arrivalDate;
+  const arrivalLocalTime = candidate.arrivalLocalTime;
   return {
     configured: true,
     found: true,
