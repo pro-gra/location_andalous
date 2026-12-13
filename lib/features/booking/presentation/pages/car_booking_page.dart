@@ -772,11 +772,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
       ]);
 
-  Future<void> _chooseAirportArrivalTime() async {
-    final picked = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 12, minute: 0));
-    if (picked != null) setState(() => _airportArrivalTime.text = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
-  }
-
   Future<void> _lookupFlight() async {
     if (_start == null) return;
     setState(() => _flightLookupLoading = true);
