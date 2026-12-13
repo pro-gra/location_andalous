@@ -2037,7 +2037,7 @@ class _FooterLine extends StatelessWidget {
             if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Container(
               width: double.infinity, padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(11)),
-              child: Text('${_flightInfo!['flightNumber']} · ${_flightInfo!['airline'] ?? ''} · ${_t('Arrivée', 'Arrival', 'الوصول')} ${_airportArrivalTime ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 11, fontWeight: FontWeight.w800)))),
+              child: Text('${_flightInfo!['flightNumber']} · ${_flightInfo!['airline'] ?? ''} · ${_t('Arrivée le', 'Arrival on', 'الوصول يوم')} ${_dateLabel(_rangeStart)} · ${_airportArrivalTime ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 11, fontWeight: FontWeight.w800)))),
           ],
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) {
