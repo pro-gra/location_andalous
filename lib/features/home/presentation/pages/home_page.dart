@@ -2005,7 +2005,13 @@ class _FooterLine extends StatelessWidget {
                 Text(_t('Vérifier un vol et son heure d’arrivée', 'Verify a flight and its arrival time', 'تحقق من الرحلة ووقت وصولها'), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
               ])),
               Switch(value: _airportPickup, activeThumbColor: AppColors.forest, onChanged: (v) => setState(() {
-                _airportPickup = v; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false;
+                _airportPickup = v;
+                _flightInfo = null;
+                _airportArrivalTime = null;
+                _rangeStart = null;
+                _rangeEnd = null;
+                _calendarExpanded = false;
+                _hasSearched = false;
                 if (!v) _startTime = '10:00';
               })),
             ]),
@@ -2013,7 +2019,13 @@ class _FooterLine extends StatelessWidget {
           if (_airportPickup) ...[
             const SizedBox(height: 10),
             TextField(controller: _flightNumberController, textCapitalization: TextCapitalization.characters,
-              onChanged: (_) => setState(() { _flightInfo = null; _airportArrivalTime = null; _hasSearched = false; }),
+              onChanged: (_) => setState(() {
+                _flightInfo = null;
+                _airportArrivalTime = null;
+                _rangeStart = null;
+                _rangeEnd = null;
+                _hasSearched = false;
+              }),
               decoration: InputDecoration(labelText: _t('Numéro de vol obligatoire', 'Flight number required', 'رقم الرحلة مطلوب'), hintText: 'Ex. AT 205', prefixIcon: const Icon(Icons.flight_outlined), filled: true, fillColor: Colors.white.withValues(alpha: .55))),
             const SizedBox(height: 8),
             if (_flightInfo == null)
