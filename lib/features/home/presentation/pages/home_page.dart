@@ -76,10 +76,19 @@ class _HomePageState extends State<HomePage> {
   Future<void> _lookupFlightForSearch() async {
     final number = _flightNumberController.text.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
     if (number.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('Saisissez votre numéro de vol.', 'Enter your flight number.', 'أدخل رقم الرحلة.'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('Saisissez votre numéro de vol.', 'Enter your flight number.', 'أدخل رقم الرحلة.'))),
+      );
       return;
     }
-    setState(() { _flightLookupLoading = true; _flightInfo = null; _airportArrivalTime = null; _rangeStart = null; _rangeEnd = null; _hasSearched = false; });
+    setState(() {
+      _flightLookupLoading = true;
+      _flightInfo = null;
+      _airportArrivalTime = null;
+      _rangeStart = null;
+      _rangeEnd = null;
+      _hasSearched = false;
+    });
     try {
       final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('lookupAirportFlight')
@@ -87,7 +96,40 @@ class _HomePageState extends State<HomePage> {
       final data = Map<String, dynamic>.from(result.data as Map);
       final arrivalTime = data['arrivalLocalTime']?.toString();
       final arrivalDate = CarBookingPage.parseDate(data['arrivalDate']?.toString());
-      if (data['found'] != true || arrivalDate == null || arrivalTime == null || !RegExp(r'^\\d{2}:\\d{2}
+      if (data['found'] != true ||
+          arrivalDate == null ||
+          arrivalTime == null ||
+          !RegExp(r'^\d{2}:\d{2}$').hasMatch(arrivalTime)) {
+        throw StateError(data['message']?.toString() ?? 'Flight arrival date/time unavailable.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _flightInfo = data;
+        _airportArrivalTime = arrivalTime;
+        _startTime = arrivalTime;
+        _rangeStart = arrivalDate;
+        _rangeEnd = null;
+        _focusedDay = arrivalDate.add(const Duration(days: 1));
+        _calendarExpanded = true;
+      });
+      final arrivalLabel = _dateLabel(arrivalDate) + ' · ' + arrivalTime;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('Vol vérifié : arrivée le ', 'Flight verified: arrival on ', 'تم التحقق من الرحلة: الوصول يوم ') + arrivalLabel)),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Flight lookup failed.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _flightLookupLoading = false);
+    }
+  }
 
   Future<void> _loadAvailability() async {
     final s = _rangeStart;
