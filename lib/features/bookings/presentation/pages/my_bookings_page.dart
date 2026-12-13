@@ -24,6 +24,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   final _reviewComment = TextEditingController();
   bool _reviewSending = false;
   bool _signatureSending = false;
+  bool _extensionSending = false;
   final GlobalKey<_SignaturePadState> _signaturePadKey = GlobalKey<_SignaturePadState>();
 
   @override
@@ -73,6 +74,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     if (_bookingResult != null) ...[
       const SizedBox(height: 18),
       _bookingStatusCard(_bookingResult!),
+      if (_bookingResult!['canExtend'] == true) _extensionPanel(),
       if (['confirmed', 'active'].contains(_bookingResult!['status']) && _bookingResult!['customerSignatureAt'] != true) _signaturePanel(),
       if (_bookingResult!['customerSignatureAt'] == true) const Padding(padding: EdgeInsets.only(top: 10), child: Text('✓ Contrat signé numériquement.', style: TextStyle(color: Color(0xFF276749), fontWeight: FontWeight.w800))),
       if (_bookingResult!['status'] == 'completed') _reviewPanel(),
@@ -245,6 +247,39 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
         ],
       ),
     );
+  }
+
+  Widget _extensionPanel() => Container(
+    margin: const EdgeInsets.only(top: 14), padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('PROLONGER MA LOCATION', style: TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 7),
+      const Text('Choisissez une nouvelle date de retour. La prolongation est confirmée uniquement si le même véhicule est libre sur toute la période supplémentaire.', style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5)),
+      const SizedBox(height: 12),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _extensionSending ? null : _requestExtension, icon: _extensionSending ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.event_repeat_outlined), label: Text(_extensionSending ? 'Vérification…' : 'Demander une prolongation'))),
+    ]),
+  );
+
+  Future<void> _requestExtension() async {
+    final currentEnd = DateTime.tryParse(_bookingResult?['endDate']?.toString() ?? '');
+    if (currentEnd == null) return;
+    final first = DateTime(currentEnd.year, currentEnd.month, currentEnd.day).add(const Duration(days: 1));
+    final picked = await showDatePicker(context: context, initialDate: first, firstDate: first, lastDate: first.add(const Duration(days: 89)), helpText: 'Nouvelle date de retour');
+    if (picked == null || !mounted) return;
+    final date = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    setState(() => _extensionSending = true);
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('requestBookingExtension').call({
+        'trackingCode': _code.text.trim(), 'phone': _phone.text.trim(), 'newEndDate': date,
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() => _bookingResult = {...?_bookingResult, 'endDate': data['endDate'], 'rentalDays': data['rentalDays'], 'estimatedTotalMad': data['estimatedTotalMad']});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Votre location a été prolongée. Le même véhicule reste attribué.')));
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Prolongation impossible.')));
+    } finally { if (mounted) setState(() => _extensionSending = false); }
   }
 
   Widget _helpCard() => Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(20)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
