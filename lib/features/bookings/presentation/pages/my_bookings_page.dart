@@ -79,9 +79,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
       if (_bookingResult!['customerSignatureAt'] == true) const Padding(padding: EdgeInsets.only(top: 10), child: Text('✓ Contrat signé numériquement.', style: TextStyle(color: Color(0xFF276749), fontWeight: FontWeight.w800))),
       if (_bookingResult!['status'] == 'completed') _reviewPanel(),
     ],
-    if (_attempted) ...[
+    if (_attempted && _bookingResult == null && _lookupError == null) ...[
       const SizedBox(height: 15),
-      Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFFFFF5E6), borderRadius: BorderRadius.circular(12)), child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.info_outline, color: Color(0xFF9A6B22), size: 18), SizedBox(width: 9), Expanded(child: Text('La recherche en direct et le téléchargement du contrat seront activés dès que les dossiers de réservation seront connectés à Firebase.', style: TextStyle(color: Color(0xFF795B2B), fontSize: 11, height: 1.5)))])),
+      Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFFFFF5E6), borderRadius: BorderRadius.circular(12)), child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.info_outline, color: Color(0xFF9A6B22), size: 18), SizedBox(width: 9), Expanded(child: Text('Les options de gestion apparaissent après confirmation de votre réservation par l’agence.', style: TextStyle(color: Color(0xFF795B2B), fontSize: 11, height: 1.5)))])),
     ],
   ]));
 
@@ -264,7 +264,10 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   Future<void> _requestExtension() async {
     final currentEnd = DateTime.tryParse(_bookingResult?['endDate']?.toString() ?? '');
     if (currentEnd == null) return;
-    final first = DateTime(currentEnd.year, currentEnd.month, currentEnd.day).add(const Duration(days: 1));
+    final firstAvailable = DateTime(currentEnd.year, currentEnd.month, currentEnd.day).add(const Duration(days: 1));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final first = firstAvailable.isBefore(today) ? today : firstAvailable;
     final picked = await showDatePicker(context: context, initialDate: first, firstDate: first, lastDate: first.add(const Duration(days: 89)), helpText: 'Nouvelle date de retour');
     if (picked == null || !mounted) return;
     final date = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
