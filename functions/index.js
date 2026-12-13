@@ -118,13 +118,13 @@ const TURNAROUND_HOURS = 2;
 const DEFAULT_START_TIME = "08:00";
 const DEFAULT_END_TIME = "19:00";
 
-function parseTime(value, field, fallback, closeHour = CLOSE_HOUR) {
+function parseTime(value, field, fallback, closeHour = CLOSE_HOUR, openHour = OPEN_HOUR) {
   const raw = value === undefined || value === null || value === "" ? fallback : value;
   const m = typeof raw === "string" ? /^(\d{2}):(\d{2})$/.exec(raw) : null;
   if (!m) fail("invalid-argument", `Heure invalide: ${field}.`);
   const minutes = Number(m[1]) * 60 + Number(m[2]);
-  if (Number(m[2]) > 59 || minutes < OPEN_HOUR * 60 || minutes > closeHour * 60) {
-    fail("invalid-argument", `L'heure de ${field} doit être entre ${OPEN_HOUR}h00 et ${closeHour}h00.`);
+  if (Number(m[2]) > 59 || minutes < openHour * 60 || minutes > closeHour * 60) {
+    fail("invalid-argument", `L'heure de ${field} doit être entre ${String(openHour).padStart(2,"0")}h00 et ${String(closeHour).padStart(2,"0")}h59.`);
   }
   return { text: raw, minutes };
 }
@@ -256,7 +256,8 @@ exports.getModelAvailability = onCall(async (request) => {
   const startDay = parseDate(request.data?.startDate, "départ");
   const endDay = parseDate(request.data?.endDate, "retour");
   if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
-  const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME).minutes);
+  const airportPickup = request.data?.airportPickup === true;
+  const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME, airportPickup ? 23 : CLOSE_HOUR, airportPickup ? 0 : OPEN_HOUR).minutes);
   const end = withTime(endDay, parseTime(request.data?.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR).minutes);
   await ensureFleetSeeded();
   const snap = await db.collection("carModels").get();
@@ -362,7 +363,9 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   }
   const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || row.flight?.iataNumber || row.flight?.iataCode || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || row.arrival?.iataCode || "").toUpperCase() === "CMN");
   if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
-  return { configured: true, found: true, flightNumber: match.flight?.iata || match.flight?.number || match.flight?.iataNumber || match.flight?.iataCode || flightNumber, airline: match.airline?.name || match.airline?.airline_name || null, flightStatus: match.flight_status || match.status || null, departureAirport: match.departure?.airport || match.departure?.airportName || null, departureIata: match.departure?.iata || match.departure?.iataCode || null, arrivalAirport: match.arrival?.airport || match.arrival?.airportName || "Aéroport Mohammed V", arrivalIata: match.arrival?.iata || match.arrival?.iataCode || "CMN", arrivalTerminal: match.arrival?.terminal || null, arrivalGate: match.arrival?.gate || null, scheduledArrival: match.arrival?.scheduled || match.arrival?.scheduledTime || null, estimatedArrival: match.arrival?.estimated || match.arrival?.estimatedTime || null, actualArrival: match.arrival?.actual || match.arrival?.actualTime || null, dataSource: "Aviationstack", checkedAt: new Date().toISOString() };
+  const arrivalRaw = match.arrival?.estimated || match.arrival?.scheduled || match.arrival?.actual || match.arrival?.estimatedTime || match.arrival?.scheduledTime || match.arrival?.actualTime || null;
+  const arrivalLocalTime = arrivalRaw ? new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(arrivalRaw)) : null;
+  return { configured: true, found: true, flightNumber: match.flight?.iata || match.flight?.number || match.flight?.iataNumber || match.flight?.iataCode || flightNumber, airline: match.airline?.name || match.airline?.airline_name || null, flightStatus: match.flight_status || match.status || null, departureAirport: match.departure?.airport || match.departure?.airportName || null, departureIata: match.departure?.iata || match.departure?.iataCode || null, arrivalAirport: match.arrival?.airport || match.arrival?.airportName || "Aéroport Mohammed V", arrivalIata: match.arrival?.iata || match.arrival?.iataCode || "CMN", arrivalTerminal: match.arrival?.terminal || null, arrivalGate: match.arrival?.gate || null, scheduledArrival: match.arrival?.scheduled || match.arrival?.scheduledTime || null, estimatedArrival: match.arrival?.estimated || match.arrival?.estimatedTime || null, actualArrival: match.arrival?.actual || match.arrival?.actualTime || null, arrivalLocalTime, dataSource: "Aviationstack", checkedAt: new Date().toISOString() };
 });
 
 exports.updateAirportServicePricing = onCall(async (request) => {
@@ -389,6 +392,7 @@ exports.submitBookingRequest = onCall(async (request) => {
   const phone = normalizePhone(data.phone);
   const notes = cleanText(data.notes, 1000);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
+  const isAirportDelivery = deliveryLocation === "Aéroport Mohammed V";
   const flightNumber = cleanText(data.flightNumber, 16).toUpperCase();
   const flightArrivalDateTime = cleanText(data.flightArrivalDateTime, 50);
   const flightInfo = data.flightInfo && typeof data.flightInfo === "object" ? data.flightInfo : null;
@@ -400,7 +404,14 @@ exports.submitBookingRequest = onCall(async (request) => {
 
   const startDay = parseDate(data.startDate, "départ");
   const endDay = parseDate(data.endDate, "retour");
-  const startT = parseTime(data.startTime, "départ", DEFAULT_START_TIME);
+  const arrivalClock = isAirportDelivery ? /T(\d{2}:\d{2})/.exec(flightArrivalDateTime)?.[1] : null;
+  if (isAirportDelivery && (!flightNumber || !flightArrivalDateTime || !arrivalClock || !flightInfo?.flightNumber)) {
+    fail("invalid-argument", "Vérifiez votre numéro de vol avant de demander une prise en charge à l’aéroport.");
+  }
+  if (isAirportDelivery && !flightArrivalDateTime.startsWith(data.startDate)) {
+    fail("invalid-argument", "La date d’arrivée du vol doit correspondre au jour de début de location.");
+  }
+  const startT = parseTime(isAirportDelivery ? arrivalClock : data.startTime, "départ", DEFAULT_START_TIME, isAirportDelivery ? 23 : CLOSE_HOUR, isAirportDelivery ? 0 : OPEN_HOUR);
   const endT = parseTime(data.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR);
   const start = withTime(startDay, startT.minutes);
   const end = withTime(endDay, endT.minutes);
@@ -446,7 +457,6 @@ exports.submitBookingRequest = onCall(async (request) => {
   const dailyRateMad = Number(model.dailyRateMad ?? 200);
   if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
   const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
-  const isAirportDelivery = deliveryLocation === "Aéroport Mohammed V";
   let airportServicePriceMad = 0;
   let airportArrivalPeriod = null;
   if (isAirportDelivery) {
