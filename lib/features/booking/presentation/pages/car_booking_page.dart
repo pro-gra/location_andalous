@@ -218,8 +218,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
     _loadUploadedPhotos();
     _loadDiscountTiers();
     if (_start != null && _end != null) _checkStock();
-    // Never let a stale link push the calendar before today.
-    if (_focused.isBefore(_firstDay)) _focused = _firstDay;
+    // The airport calendar starts on the day after the flight arrival.
+    final minCalendarDay = _delivery == 'Aéroport Mohammed V' && _start != null
+        ? _start!.add(const Duration(days: 1))
+        : _firstDay;
+    if (_focused.isBefore(minCalendarDay)) _focused = minCalendarDay;
   }
 
   @override
