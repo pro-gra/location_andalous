@@ -28,6 +28,16 @@ const DEFAULT_RENTAL_DISCOUNTS = [
   { minDays: 30, percent: 15, enabled: true },
 ];
 
+async function readAirportServicePricing() {
+  const snap = await db.collection("settings").doc("airportServicePricing").get();
+  const data = snap.exists ? snap.data() : {};
+  return {
+    dayPriceMad: Math.max(0, Number(data.dayPriceMad ?? 250)),
+    nightPriceMad: Math.max(0, Number(data.nightPriceMad ?? 350)),
+    dayStartsAt: cleanText(data.dayStartsAt, 5) || "08:00",
+    nightStartsAt: cleanText(data.nightStartsAt, 5) || "22:00",
+  };
+}
 async function readRentalDiscounts() {
   const snap = await db.collection("settings").doc("rentalPricing").get();
   const raw = snap.exists && Array.isArray(snap.data().discountTiers) ? snap.data().discountTiers : DEFAULT_RENTAL_DISCOUNTS;
