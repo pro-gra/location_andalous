@@ -338,7 +338,7 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   if (!/^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) fail("invalid-argument", "Numéro de vol invalide.");
   parseDate(flightDate, "date d’arrivée");
   const key = AVIATIONSTACK_API_KEY.value();
-  if (!key) return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
+  if (!key || key === "NOT_CONFIGURED") return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
   const url = new URL("https://api.apilayer.net/aviationstack/v1/flights");
   url.searchParams.set("access_key", key);
   url.searchParams.set("flight_number", flightNumber);
