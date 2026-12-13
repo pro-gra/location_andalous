@@ -230,46 +230,31 @@ class _HomePageState extends State<HomePage> {
     final compact = MediaQuery.sizeOf(context).width < 760;
     return Stack(
       children: [
-        // Photograph layer: fills the whole hero, whatever its height.
         Positioned.fill(
-          child: (_siteContent['heroImageUrl'] is String && (_siteContent['heroImageUrl'] as String).trim().isNotEmpty)
-              ? Image.network(
-                  _siteContent['heroImageUrl'] as String,
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0, 0.35),
-                  filterQuality: FilterQuality.high,
-                  // Firebase Storage image URLs can fail in Flutter Web's
-                  // canvas renderer because of cross-origin restrictions.
-                  // Prefer a native browser image element for these URLs.
-                  webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                  errorBuilder: (_, __, ___) => Image.asset(
-                    _heroAsset,
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0, 0.35),
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [AppColors.forest, AppColors.forestDeep],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])))),
+          child: Image.asset(
+            _heroAsset,
+            fit: BoxFit.cover,
+            alignment: compact ? const Alignment(0.62, 0) : const Alignment(0.5, 0.25),
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.forest, AppColors.forestDeep, Color(0xFF101B18)],
+                ),
+              ),
+            ),
+          ),
         ),
-        // Subtle forest-tinted overlay keeps title and calendar readable.
         const Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x800F2B24), Color(0x4D0F2B24), Color(0xCC0F2B24)],
-                stops: [0, 0.45, 1],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xE60B211C), Color(0xA60B211C), Color(0x6B0B211C)],
+                stops: [0, 0.58, 1],
               ),
             ),
           ),
@@ -280,174 +265,208 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _heroContent(bool compact) {
+    final width = MediaQuery.sizeOf(context).width;
+    final intro = Column(
+      crossAxisAlignment: compact ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: AppColors.goldLight.withValues(alpha: .55)),
+          ),
+          child: Text(
+            _t('LOCATION ANDALOUSS  ·  MOHAMMEDIA', 'LOCATION ANDALOUSS  ·  MOHAMMEDIA', 'لوكيشن أندلس  ·  المحمدية'),
+            style: TextStyle(color: AppColors.goldLight, fontSize: 10, letterSpacing: tracking(context, 1.6), fontWeight: FontWeight.w900),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          _siteT('heroTitle', 'La liberté de\nprendre la route.', 'The freedom\nto hit the road.', 'حرية الانطلاق\nنحو الطريق.'),
+          textAlign: compact ? TextAlign.center : TextAlign.start,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: compact ? (width < 390 ? 36 : 42) : 66,
+            height: 1.02,
+            letterSpacing: tracking(context, compact ? -1.2 : -2.8),
+            fontWeight: FontWeight.w900,
+            shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
+          ),
+        ),
+        const SizedBox(height: 18),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 510),
+          child: Text(
+            _siteT('heroSubtitle', 'Votre prochaine escapade commence ici. Choisissez vos dates et trouvez la voiture idéale.', 'Your next getaway starts here. Choose your dates and find the right car.', 'رحلتك القادمة تبدأ من هنا. اختر تواريخك واعثر على السيارة المناسبة.'),
+            textAlign: compact ? TextAlign.center : TextAlign.start,
+            style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: compact ? 14 : 17, height: 1.7, fontWeight: FontWeight.w500),
+          ),
+        ),
+        const SizedBox(height: 25),
+        Wrap(
+          alignment: compact ? WrapAlignment.center : WrapAlignment.start,
+          spacing: 18,
+          runSpacing: 10,
+          children: [
+            _heroTrustItem(Icons.verified_user_outlined, _t('Réservation vérifiée', 'Verified booking', 'حجز موثوق')),
+            _heroTrustItem(Icons.location_on_outlined, _t('Départ de Mohammedia', 'Based in Mohammedia', 'الانطلاق من المحمدية')),
+          ],
+        ),
+      ],
+    );
+
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: compact ? 0 : 640),
-      child: Container(
-        padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 42 : 54, compact ? 18 : 32, 34),
+      constraints: BoxConstraints(minHeight: compact ? 0 : 720),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(compact ? 16 : 34, compact ? 48 : 72, compact ? 16 : 34, compact ? 30 : 54),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1220),
-            child: Column(
-              children: [
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.6)),
+            constraints: const BoxConstraints(maxWidth: 1320),
+            child: compact
+                ? Column(children: [intro, const SizedBox(height: 30), _buildBookingPanel()])
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(flex: 11, child: intro),
+                      const SizedBox(width: 52),
+                      Expanded(flex: 9, child: _buildBookingPanel()),
+                    ],
                   ),
-                  child: Text(
-                    _t('MOHAMMEDIA  ·  MAROC', 'MOHAMMEDIA  ·  MOROCCO', 'المحمدية  ·  المغرب'),
-                    style: TextStyle(color: AppColors.goldLight, fontSize: 10.5, letterSpacing: tracking(context, 2), fontWeight: FontWeight.w800),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  _siteT('heroTitle', 'Louez une voiture au Maroc.\nSimple et fiable.', 'Rent a car in Morocco.\nSimple and reliable.', 'استأجر سيارة في المغرب.\nبكل سهولة وثقة.'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: compact ? (MediaQuery.sizeOf(context).width < 390 ? 33 : 37) : 62,
-                    height: 1.04,
-                    letterSpacing: tracking(context, compact ? -1.1 : -2.2),
-                    fontWeight: FontWeight.w900,
-                    shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 650),
-                  child: Text(
-                    _siteT('heroSubtitle', 'Choisissez vos dates et trouvez la voiture idéale pour découvrir le Maroc.', 'Choose your dates and find the right car to discover Morocco.', 'اختر تواريخك واعثر على السيارة المناسبة لاكتشاف المغرب.'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: compact ? 14 : 17, height: 1.6, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                const SizedBox(height: 42),
-                _buildBookingPanel(),
-                const SizedBox(height: 25),
-                const SizedBox(height: 10),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
 
+  Widget _heroTrustItem(IconData icon, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: AppColors.goldLight, size: 17),
+      const SizedBox(width: 7),
+      Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+    ],
+  );
+
   Widget _buildBookingPanel() {
     final compact = MediaQuery.sizeOf(context).width < 900;
+    final showCalendar = !compact || _calendarExpanded;
     return Container(
       key: _bookingKey,
-      padding: EdgeInsets.all(compact ? 14 : 18),
+      padding: EdgeInsets.all(compact ? 17 : 22),
       decoration: BoxDecoration(
-        color: AppColors.cream.withValues(alpha: 0.24),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.62), width: 1.2),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 35, offset: Offset(0, 14))],
+        color: const Color(0xFFFDFCF9),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: Colors.white.withValues(alpha: .85)),
+        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 42, offset: Offset(0, 18))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!compact)
-            Padding(
-              padding: const EdgeInsets.only(left: 5, bottom: 12),
-              child: Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Color(0xFF718079), fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
+          Row(children: [
+            Container(
+              width: 42, height: 42,
+              decoration: BoxDecoration(color: const Color(0xFFF3EBDD), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.event_available_rounded, color: AppColors.brassDeep, size: 21),
             ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stacked = constraints.maxWidth < 720;
-              final fields = [
-                _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', onTap: () {}),
-                _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
-                TimeSlotField(label: _t('HEURE DÉPART', 'PICK-UP TIME', 'ساعة الاستلام'), value: _startTime, onChanged: (v) => setState(() { _startTime = v; _hasSearched = false; })),
-                _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded)),
-                TimeSlotField(label: _t('HEURE RETOUR (max 19h)', 'RETURN TIME (by 7pm)', 'ساعة الإرجاع (حتى 7 مساءً)'), slots: kReturnSlots, value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; })),
-              ];
-              if (stacked) {
-                return Column(
-                  children: [
-                    for (final field in fields) Padding(padding: const EdgeInsets.only(bottom: 9), child: field),
-                    SizedBox(width: double.infinity, child: _searchButton()),
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(flex: 13, child: fields[0]),
-                  const SizedBox(width: 10),
-                  Expanded(flex: 12, child: fields[1]),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 8, child: fields[2]),
-                  const SizedBox(width: 10),
-                  Expanded(flex: 12, child: fields[3]),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 8, child: fields[4]),
-                  const SizedBox(width: 12),
-                  _searchButton(),
-                ],
-              );
-            },
-          ),
-          if (_calendarExpanded) ...[
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_t('Planifiez votre location', 'Plan your rental', 'خطط لرحلتك'), style: const TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(_t('Trouvez les voitures disponibles', 'Find available cars', 'اعثر على السيارات المتاحة'), style: const TextStyle(color: AppColors.muted, fontSize: 11, fontWeight: FontWeight.w500)),
+            ])),
+          ]),
+          const SizedBox(height: 20),
+          _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', onTap: () {}),
+          const SizedBox(height: 10),
+          LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 420;
+            final pickup = _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
+            final dropoff = _BookingField(icon: Icons.calendar_month_outlined, label: _t('RETOUR', 'RETURN', 'الإرجاع'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
+            if (stacked) return Column(children: [pickup, const SizedBox(height: 10), dropoff]);
+            return Row(children: [Expanded(child: pickup), const SizedBox(width: 10), Expanded(child: dropoff)]);
+          }),
+          const SizedBox(height: 10),
+          LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 420;
+            final start = TimeSlotField(label: _t('HEURE DE DÉPART', 'PICK-UP TIME', 'ساعة الاستلام'), value: _startTime, onChanged: (v) => setState(() { _startTime = v; _hasSearched = false; }));
+            final end = TimeSlotField(label: _t('HEURE DE RETOUR', 'RETURN TIME', 'ساعة الإرجاع'), slots: kReturnSlots, value: _endTime, onChanged: (v) => setState(() { _endTime = v; _hasSearched = false; }));
+            if (stacked) return Column(children: [start, const SizedBox(height: 10), end]);
+            return Row(children: [Expanded(child: start), const SizedBox(width: 10), Expanded(child: end)]);
+          }),
+          const SizedBox(height: 17),
+          if (showCalendar) ...[
+            Container(
+              padding: EdgeInsets.all(compact ? 7 : 12),
+              decoration: BoxDecoration(color: const Color(0xFFF7F5F0), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFECE7DE))),
+              child: TableCalendar(
+                firstDay: DateTime.now(),
+                lastDay: DateTime.now().add(const Duration(days: 730)),
+                focusedDay: _focusedDay,
+                calendarFormat: CalendarFormat.month,
+                rowHeight: compact ? 37 : 39,
+                daysOfWeekHeight: 25,
+                sixWeekMonthsEnforced: false,
+                startingDayOfWeek: StartingDayOfWeek.monday,
+                rangeSelectionMode: RangeSelectionMode.toggledOn,
+                rangeStartDay: _rangeStart,
+                rangeEndDay: _rangeEnd,
+                availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
+                headerStyle: HeaderStyle(
+                  titleCentered: true,
+                  formatButtonVisible: false,
+                  leftChevronIcon: const Icon(Icons.chevron_left_rounded, color: AppColors.ink),
+                  rightChevronIcon: const Icon(Icons.chevron_right_rounded, color: AppColors.ink),
+                  titleTextStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.ink),
+                  headerPadding: const EdgeInsets.symmetric(vertical: 5),
+                  leftChevronMargin: const EdgeInsets.symmetric(horizontal: 4),
+                  rightChevronMargin: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                daysOfWeekStyle: const DaysOfWeekStyle(
+                  weekdayStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w800, fontSize: 10),
+                  weekendStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w800, fontSize: 10),
+                ),
+                calendarStyle: CalendarStyle(
+                  outsideDaysVisible: false,
+                  defaultTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w600),
+                  weekendTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w600),
+                  todayDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.gold, width: 1.5)),
+                  selectedDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                  rangeStartDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                  rangeEndDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
+                  withinRangeDecoration: const BoxDecoration(color: Color(0xFFEDE2CC), shape: BoxShape.circle),
+                  rangeHighlightColor: const Color(0xFFEDE2CC),
+                  selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                  rangeStartTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                  rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                ),
+                onRangeSelected: (start, end, focusedDay) => setState(() {
+                  _rangeStart = start;
+                  _rangeEnd = end;
+                  _focusedDay = focusedDay;
+                  _hasSearched = false;
+                }),
+                onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+              ),
+            ),
+            const SizedBox(height: 15),
+          ] else ...[
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _calendarExpanded = true),
+              icon: const Icon(Icons.calendar_month_rounded, size: 17),
+              label: Text(_t('Ouvrir le calendrier', 'Open calendar', 'افتح التقويم')),
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.forestDeep, side: const BorderSide(color: Color(0xFFD8CDBB)), minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            ),
             const SizedBox(height: 12),
-            TableCalendar(
-              firstDay: DateTime.now(),
-              lastDay: DateTime.now().add(const Duration(days: 730)),
-              focusedDay: _focusedDay,
-              calendarFormat: CalendarFormat.month,
-              rowHeight: 31,
-              daysOfWeekHeight: 22,
-              sixWeekMonthsEnforced: false,
-              startingDayOfWeek: StartingDayOfWeek.monday,
-              rangeSelectionMode: RangeSelectionMode.toggledOn,
-              rangeStartDay: _rangeStart,
-              rangeEndDay: _rangeEnd,
-              availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
-              headerStyle: const HeaderStyle(
-                titleCentered: true,
-                formatButtonVisible: false,
-                leftChevronIcon: Icon(Icons.chevron_left_rounded, color: AppColors.ink),
-                rightChevronIcon: Icon(Icons.chevron_right_rounded, color: AppColors.ink),
-                titleTextStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.ink),
-                headerPadding: EdgeInsets.symmetric(vertical: 2),
-              ),
-              daysOfWeekStyle: const DaysOfWeekStyle(
-                weekdayStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 10),
-                weekendStyle: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 10),
-              ),
-              calendarStyle: CalendarStyle(
-                outsideDaysVisible: false,
-                defaultTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12, fontWeight: FontWeight.w500),
-                weekendTextStyle: const TextStyle(color: AppColors.ink, fontSize: 12),
-                todayDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.gold, width: 1.5)),
-                selectedDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
-                rangeStartDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
-                rangeEndDecoration: const BoxDecoration(color: AppColors.forest, shape: BoxShape.circle),
-                withinRangeDecoration: const BoxDecoration(color: Color(0xFFF3EBD9), shape: BoxShape.circle),
-                rangeHighlightColor: const Color(0xFFF3EBD9),
-                selectedTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                rangeStartTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-              ),
-              onRangeSelected: (start, end, focusedDay) => setState(() {
-                _rangeStart = start;
-                _rangeEnd = end;
-                _focusedDay = focusedDay;
-                _hasSearched = false;
-              }),
-              onPageChanged: (focusedDay) => _focusedDay = focusedDay,
-            ),
           ],
-          if (compact)
+          SizedBox(width: double.infinity, child: _searchButton()),
+          if (compact && _calendarExpanded)
             Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => setState(() => _calendarExpanded = !_calendarExpanded),
-                icon: Icon(_calendarExpanded ? Icons.expand_less : Icons.calendar_month, size: 16),
-                label: Text(_calendarExpanded ? _t('Masquer le calendrier', 'Hide calendar', 'إخفاء التقويم') : _t('Choisir les dates', 'Choose dates', 'اختر التواريخ')),
-                style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+              alignment: Alignment.center,
+              child: TextButton(
+                onPressed: () => setState(() => _calendarExpanded = false),
+                child: Text(_t('Masquer le calendrier', 'Hide calendar', 'إخفاء التقويم'), style: const TextStyle(color: AppColors.muted, fontSize: 11)),
               ),
             ),
         ],
@@ -460,10 +479,10 @@ class _HomePageState extends State<HomePage> {
     icon: const Icon(Icons.search_rounded, size: 18),
     label: Text(_t('Voir les voitures', 'Find cars', 'اعثر على سيارة')),
     style: FilledButton.styleFrom(
-      backgroundColor: const Color(0xFFB58A4A),
+      backgroundColor: AppColors.forestDeep,
       foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
     ),
   );
