@@ -61,7 +61,7 @@ class CarBookingPage extends StatefulWidget {
 }
 
 class _CarBookingPageState extends State<CarBookingPage> {
-  late final DateTime _firstDay = _today();
+  late final DateTime _firstDay = DateUtils.dateOnly(_today());
   late DateTime _focused = widget.initialStart ?? _firstDay;
   late DateTime? _start = widget.initialStart;
   late DateTime? _end = widget.initialEnd;
@@ -220,9 +220,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
     if (_start != null && _end != null) _checkStock();
     // The airport calendar starts on the day after the flight arrival.
     final minCalendarDay = _delivery == 'Aéroport Mohammed V' && _start != null
-        ? _start!.add(const Duration(days: 1))
+        ? DateUtils.dateOnly(_start!.add(const Duration(days: 1)))
         : _firstDay;
     if (_focused.isBefore(minCalendarDay)) _focused = minCalendarDay;
+    final maxCalendarDay = _firstDay.add(const Duration(days: 730));
+    if (_focused.isAfter(maxCalendarDay)) _focused = maxCalendarDay;
   }
 
   @override
@@ -639,9 +641,16 @@ class _CarBookingPageState extends State<CarBookingPage> {
         TableCalendar(
           firstDay: _delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay,
           lastDay: _firstDay.add(const Duration(days: 730)),
-          focusedDay: _focused.isBefore(_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)
-              ? (_delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay)
-              : _focused,
+          focusedDay: (() {
+            final first = _delivery == 'Aéroport Mohammed V' && _start != null
+                ? DateUtils.dateOnly(_start!.add(const Duration(days: 1)))
+                : _firstDay;
+            final last = _firstDay.add(const Duration(days: 730));
+            final focused = DateUtils.dateOnly(_focused);
+            if (focused.isBefore(first)) return first;
+            if (focused.isAfter(last)) return last;
+            return focused;
+          })(),
           rangeSelectionMode: _delivery == 'Aéroport Mohammed V' ? RangeSelectionMode.toggledOff : RangeSelectionMode.toggledOn,
           rangeStartDay: _delivery == 'Aéroport Mohammed V' ? null : _start,
           rangeEndDay: _delivery == 'Aéroport Mohammed V' ? null : _end,
