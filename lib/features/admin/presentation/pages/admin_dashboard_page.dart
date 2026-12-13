@@ -1,7 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'admin_error_box.dart';
 import 'analytics_section.dart';
 import 'messages_section.dart';
+import 'reviews_admin_section.dart';
+import 'settings_section.dart';
+import 'signature_pad.dart';
 import 'contract_pdf.dart';
 import 'fleet_manager.dart';
 import 'website_content_section.dart';
@@ -17,8 +23,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages', 'Réglages', 'Avis'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.tune_rounded, Icons.star_outline_rounded];
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +101,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 7: return const WebsiteContentSection();
       case 8: return const AnalyticsSection();
       case 9: return const MessagesSection();
+      case 10: return const SettingsSection();
+      case 11: return const ReviewsAdminSection();
       default: return _overview();
     }
   }
@@ -211,7 +219,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} ${booking['startTime'] ?? ''} → ${booking['endDate']} ${booking['endTime'] ?? ''}'),
               if ((booking['cin']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.badge_outlined, 'CIN ${booking['cin']}'),
               _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
-              _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD'),
+              _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD${(booking['discountPercent'] is num && (booking['discountPercent'] as num) > 0) ? ' (remise ${booking['discountPercent']} %)' : ''}'),
               _bookingInfo(Icons.confirmation_number_outlined, booking['trackingCode']?.toString() ?? '—'),
             ],
           ),
@@ -225,11 +233,27 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           ],
           if (status == 'confirmed' || status == 'active' || status == 'completed') ...[
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => printRentalContract(booking),
-              icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
-              label: const Text('Contrat PDF'),
-            ),
+            Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              OutlinedButton.icon(
+                onPressed: () => printRentalContract(booking),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                label: const Text('Contrat PDF'),
+              ),
+              if (booking['signed'] == true)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.verified_rounded, color: Color(0xFF376B4E), size: 18),
+                  const SizedBox(width: 5),
+                  const Text('Signé', style: TextStyle(color: Color(0xFF376B4E), fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  TextButton(onPressed: () => _signContract(booking), child: const Text('Refaire')),
+                ])
+              else
+                FilledButton.icon(
+                  onPressed: () => _signContract(booking),
+                  icon: const Icon(Icons.draw_outlined, size: 17),
+                  label: const Text('Faire signer'),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.forest),
+                ),
+            ]),
           ],
           if (pending) ...[
             const SizedBox(height: 15),
@@ -315,6 +339,25 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       ),
     );
     if (confirmed == true) await _processBooking(booking, 'confirmed', vehicleId: selectedId);
+  }
+
+  /// Customer signs on screen: the PNG is stored on the booking and printed
+  /// in the "Signature du Client" box of the contract.
+  Future<void> _signContract(Map<String, dynamic> booking) async {
+    final bytes = await showDialog<Uint8List>(context: context, builder: (_) => SignaturePadDialog(customerName: booking['customerName']?.toString() ?? 'Le client'));
+    if (bytes == null || !mounted) return;
+    try {
+      await FirebaseFirestore.instance.collection('bookings').doc(booking['id'].toString()).update({
+        'signaturePng': base64Encode(bytes),
+        'signedAt': FieldValue.serverTimestamp(),
+      });
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signature enregistrée. Elle apparaît sur le contrat PDF.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(explainAdminError(e)), backgroundColor: const Color(0xFF9F3028)));
+    }
   }
 
   Future<void> _processBooking(Map<String, dynamic> booking, String status, {String? vehicleId}) async {

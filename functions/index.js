@@ -116,6 +116,44 @@ function bookingWindow(booking) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Long-rental discounts (set by the owner in the admin, stored on the public
+// site document) and owner alerts.
+// ---------------------------------------------------------------------------
+async function loadDiscounts() {
+  const snap = await db.collection("siteContent").doc("home").get();
+  const raw = snap.exists ? snap.data().discounts : null;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((d) => ({ minDays: Math.floor(Number(d?.minDays)), percent: Number(d?.percent) }))
+    .filter((d) => Number.isFinite(d.minDays) && d.minDays >= 2 && Number.isFinite(d.percent) && d.percent > 0 && d.percent <= 90)
+    .sort((a, b) => a.minDays - b.minDays);
+}
+
+function discountPercentFor(days, discounts) {
+  let best = 0;
+  for (const d of discounts) if (days >= d.minDays) best = d.percent;
+  return best;
+}
+
+// Sends a WhatsApp message to the owner through CallMeBot (free: the owner
+// activates it once with their own number and receives an API key). Never
+// throws: a failed alert must not break a booking.
+async function notifyOwner(text) {
+  try {
+    const snap = await db.collection("settings").doc("notifications").get();
+    const cfg = snap.exists ? snap.data() : null;
+    if (!cfg || cfg.enabled !== true || !cfg.whatsappPhone || !cfg.callmebotApiKey) return false;
+    const phone = String(cfg.whatsappPhone).replace(/[^0-9]/g, "");
+    const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(cfg.callmebotApiKey)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    return res.ok;
+  } catch (error) {
+    console.error("notifyOwner failed", error);
+    return false;
+  }
+}
+
 async function requireAdmin(request) {
   if (!request.auth) fail("unauthenticated", "Connexion administrateur requise.");
   const snap = await db.collection("admins").doc(request.auth.uid).get();
@@ -351,6 +389,7 @@ exports.submitBookingRequest = onCall(async (request) => {
   }
   const model = modelSnap.data();
   const dailyRateMad = Number(model.dailyRateMad ?? 200);
+  const discounts = await loadDiscounts();
   if (!Number.isFinite(dailyRateMad) || dailyRateMad < 200) fail("failed-precondition", "Le tarif de ce modèle n'est pas encore configuré. Contactez l'agence.");
 
   const trackingCode = makeTrackingCode();
@@ -373,7 +412,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       phoneLookup: phone,
       notes,
       deliveryLocation,
-      deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
+      deliveryType: deliveryLocation === "Mohammedia"
         ? "local_free"
         : deliveryLocation === "Aéroport Mohammed V" ? "airport_paid" : "other_on_request",
       ...identity,
@@ -383,7 +422,9 @@ exports.submitBookingRequest = onCall(async (request) => {
       endTime: endT.text,
       rentalDays: days,
       dailyRateMad,
-      estimatedTotalMad: dailyRateMad * days,
+      subtotalMad: dailyRateMad * days,
+      discountPercent: discountPercentFor(days, discounts),
+      estimatedTotalMad: Math.round(dailyRateMad * days * (1 - discountPercentFor(days, discounts) / 100)),
       currency: "MAD",
       status: "pending_review",
       vehicleId: null,
@@ -392,6 +433,12 @@ exports.submitBookingRequest = onCall(async (request) => {
       source: "website",
     });
   });
+
+  const pct = discountPercentFor(days, discounts);
+  const total = Math.round(dailyRateMad * days * (1 - pct / 100));
+  await notifyOwner(
+    `Nouvelle demande ${trackingCode}\n${model.name}\n${data.startDate} ${startT.text} -> ${data.endDate} ${endT.text}\n${days} jour(s) - ${total} MAD${pct ? ` (remise ${pct}%)` : ""}\n${customerName} - ${phone}`
+  );
 
   return {
     success: true,
@@ -403,7 +450,8 @@ exports.submitBookingRequest = onCall(async (request) => {
     startTime: startT.text,
     endTime: endT.text,
     rentalDays: days,
-    estimatedTotalMad: dailyRateMad * days,
+    discountPercent: pct,
+    estimatedTotalMad: total,
     currency: "MAD",
   };
 });
@@ -426,6 +474,7 @@ exports.lookupBooking = onCall(async (request) => {
     endDate: b.endDate.toDate().toISOString().slice(0, 10),
     status: b.status,
     estimatedTotalMad: b.estimatedTotalMad,
+    discountPercent: b.discountPercent ?? 0,
     currency: b.currency,
     deliveryLocation: b.deliveryLocation,
   };
@@ -437,10 +486,16 @@ exports.listAdminBookings = onCall(async (request) => {
   const snap = await db.collection("bookings").orderBy("createdAt", "desc").limit(limit).get();
   return {
     bookings: snap.docs.map((doc) => {
-      const b = doc.data();
+      const { signaturePng, ...b } = doc.data();
+      const signedAt = b.signedAt?.toDate?.();
       return serializeCallable({
         id: doc.id,
         ...b,
+        // The picture itself stays on the booking; the list only says it exists.
+        signed: Boolean(signaturePng),
+        signedAtLabel: signedAt
+          ? `${String(signedAt.getUTCDate()).padStart(2, "0")}/${String(signedAt.getUTCMonth() + 1).padStart(2, "0")}/${signedAt.getUTCFullYear()}`
+          : "",
         startDate: b.startDate?.toDate?.().toISOString().slice(0, 10) ?? b.startDate ?? null,
         endDate: b.endDate?.toDate?.().toISOString().slice(0, 10) ?? b.endDate ?? null,
       });
@@ -757,6 +812,58 @@ exports.upsertVehicle = onCall(async (request) => {
     updatedAt: Timestamp.now(),
   }, { merge: true });
   return { success: true, vehicleId: id };
+});
+
+
+// Called by the website right after a customer starts a chat: alerts the owner
+// once per conversation.
+exports.notifyNewChat = onCall(async (request) => {
+  const threadId = cleanText(request.data?.threadId, 40);
+  if (!threadId) fail("invalid-argument", "Conversation inconnue.");
+  const ref = db.collection("chatThreads").doc(threadId);
+  const snap = await ref.get();
+  if (!snap.exists || snap.data().ownerNotified) return { sent: false };
+  const t = snap.data();
+  await ref.set({ ownerNotified: true }, { merge: true });
+  const sent = await notifyOwner(`Nouveau message sur le site\n${t.customerName} - ${t.phone}\n${String(t.lastText || "").slice(0, 200)}`);
+  return { sent };
+});
+
+exports.sendTestNotification = onCall(async (request) => {
+  await requireAdmin(request);
+  const sent = await notifyOwner("Test : les alertes WhatsApp de AUTO LOCATION ANDALOUSS fonctionnent.");
+  if (!sent) fail("failed-precondition", "Message non envoyé. Vérifiez le numéro, la clé CallMeBot et que les alertes sont activées.");
+  return { sent };
+});
+
+// A customer reviews a COMPLETED rental. Proof = tracking code + phone, so only
+// real customers can review, once per booking. The owner approves it before it
+// appears on the site.
+exports.submitReview = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const rating = Math.round(Number(request.data?.rating));
+  const comment = cleanText(request.data?.comment, 400);
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Code de suivi ou téléphone invalide.");
+  if (!(rating >= 1 && rating <= 5)) fail("invalid-argument", "Choisissez une note de 1 à 5.");
+  const snap = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (snap.empty || snap.docs[0].data().phoneLookup !== phone) fail("not-found", "Aucune réservation trouvée avec ces informations.");
+  const booking = snap.docs[0].data();
+  if (booking.status !== "completed") fail("failed-precondition", "Vous pourrez laisser un avis une fois votre location terminée.");
+  const ref = db.collection("reviews").doc(snap.docs[0].id);
+  if ((await ref.get()).exists) fail("already-exists", "Vous avez déjà laissé un avis pour cette location. Merci !");
+  const parts = String(booking.customerName || "Client").trim().split(/\s+/);
+  const displayName = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+  await ref.set({
+    name: displayName,
+    rating,
+    comment,
+    modelName: booking.modelName || "",
+    status: "pending",
+    createdAt: Timestamp.now(),
+  });
+  await notifyOwner(`Nouvel avis ${rating}/5 de ${displayName} a valider dans l'admin.`);
+  return { success: true };
 });
 
 // Makes the fleet exactly the agency's nine official vehicles: adds the missing

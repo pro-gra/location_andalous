@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -28,7 +31,24 @@ String contractNumber(Map<String, dynamic> booking) {
   return code.isEmpty ? _s(booking['id']) : code;
 }
 
+/// The customer's on-screen signature, if the booking was signed. The admin
+/// list does not carry the picture, so it is read from the booking itself.
+Future<pw.MemoryImage?> _signatureImage(Map<String, dynamic> booking) async {
+  try {
+    var data = booking['signaturePng']?.toString() ?? '';
+    if (data.isEmpty && booking['signed'] == true && booking['id'] != null) {
+      final snap = await FirebaseFirestore.instance.collection('bookings').doc(booking['id'].toString()).get();
+      data = snap.data()?['signaturePng']?.toString() ?? '';
+    }
+    if (data.isEmpty) return null;
+    return pw.MemoryImage(base64Decode(data));
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
+  final signature = await _signatureImage(booking);
   final doc = pw.Document(title: 'Contrat de location ${contractNumber(booking)}', author: _companyName);
   final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9);
   const small = pw.TextStyle(fontSize: 8);
@@ -75,6 +95,11 @@ Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
   final rate = _s(booking['dailyRateMad']);
   final days = _s(booking['rentalDays']);
   final total = _s(booking['estimatedTotalMad']);
+  final discount = booking['discountPercent'];
+  final subtotal = _s(booking['subtotalMad']);
+  final discountLine = (discount is num && discount > 0 && subtotal.isNotEmpty)
+      ? ' = $subtotal Dhs, remise ${discount % 1 == 0 ? discount.toInt() : discount} % '
+      : ' ';
 
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4,
@@ -153,7 +178,7 @@ Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
             field('Date de Retour', _fr(booking['endDate'])),
             field('Heure de Retour', _s(booking['endTime'])),
             field('Prolongation', ''),
-            field('Facturation', days.isEmpty ? '' : '$days Jrs X ${rate.isEmpty ? '' : '$rate'} Dhs = $total Dhs'),
+            field('Facturation', days.isEmpty ? '' : '$days Jrs X ${rate.isEmpty ? '' : '$rate'} Dhs${discountLine}= $total Dhs'),
             pw.SizedBox(height: 4),
             pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Expanded(child: pw.Text('ACCESSOIRES :', style: bold)),
@@ -198,6 +223,8 @@ Future<Uint8List> buildContractPdf(Map<String, dynamic> booking) async {
           child: box(
             pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
               pw.Text('Signature du Client', style: bold),
+              if (signature != null) pw.Expanded(child: pw.Center(child: pw.Image(signature, fit: pw.BoxFit.contain))),
+              if (signature != null) pw.Text('Signé électroniquement${_s(booking['signedAtLabel']).isEmpty ? '' : ' le ${_s(booking['signedAtLabel'])}'}', style: const pw.TextStyle(fontSize: 6.5)),
             ]),
             height: 92,
           ),

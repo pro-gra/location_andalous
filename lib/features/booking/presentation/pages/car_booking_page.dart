@@ -11,6 +11,7 @@ import '../widgets/time_slot_field.dart';
 import '../../../fleet/presentation/widgets/car_photo.dart';
 import '../../../fleet/data/initial_fleet.dart';
 import '../../../fleet/domain/entities/car_model.dart';
+import '../../../pricing/discounts.dart';
 
 /// Detail page of one car model: photos, specifications and the rental request
 /// form. Reached from the "available cars" list on the homepage; the dates the
@@ -111,9 +112,26 @@ class _CarBookingPageState extends State<CarBookingPage> {
   /// Photos published from the admin (empty until the agency uploads some).
   List<String> _uploaded = const [];
 
+  /// Daily rate edited in the admin (falls back to the default model rate) and
+  /// the owner's long-rental discount tiers, for the live price estimate.
+  double? _liveRate;
+  List<Discount> _discounts = const [];
+
+  Future<void> _loadDiscounts() async {
+    try {
+      final doc = await FirebaseFirestore.instance.collection('siteContent').doc('home').get();
+      final list = parseDiscounts(doc.data()?['discounts']);
+      if (mounted) setState(() => _discounts = list);
+    } catch (_) {
+      // No discounts known: the plain price is shown, the server still applies the right one.
+    }
+  }
+
   Future<void> _loadUploadedPhotos() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
+      final rate = doc.data()?['dailyRateMad'];
+      if (rate is num && mounted) setState(() => _liveRate = rate.toDouble());
       final urls = doc.data()?['imageUrls'];
       if (urls is List && mounted) {
         setState(() => _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList());
@@ -127,6 +145,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   void initState() {
     super.initState();
     _loadUploadedPhotos();
+    _loadDiscounts();
     if (_start != null && _end != null) _checkStock();
     // Never let a stale link push the calendar before today.
     if (_focused.isBefore(_firstDay)) _focused = _firstDay;
@@ -356,7 +375,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
             Text((model.bodyType ?? 'Voiture').toUpperCase(), style: const TextStyle(color: AppColors.brassDeep, fontSize: 10.5, letterSpacing: 1.6, fontWeight: FontWeight.w900)),
           ]),
           const SizedBox(height: 14),
-          Text(model.name, style: const TextStyle(color: AppColors.forestDeep, fontSize: 42, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1.2)),
+          Text(model.name, style: TextStyle(color: AppColors.forestDeep, fontSize: MediaQuery.sizeOf(context).width < 700 ? 30 : 42, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1.2)),
           const SizedBox(height: 14),
           if (model.description != null)
             Text(model.description!, style: const TextStyle(color: AppColors.muted, fontSize: 15, height: 1.75)),
@@ -381,6 +400,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
               ),
             ]),
           ),
+          if (hasDates && _end!.isAfter(_start!)) ...[
+            const SizedBox(height: 14),
+            _priceEstimate(model),
+          ],
           const SizedBox(height: 20),
           const Wrap(spacing: 8, runSpacing: 8, children: [
             _Pill(Icons.local_shipping_outlined, 'Livraison gratuite à Mohammedia'),
@@ -404,6 +427,39 @@ class _CarBookingPageState extends State<CarBookingPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Live price: rate x days, the owner's long-rental discount, total.
+  Widget _priceEstimate(CarModel model) {
+    final days = _end!.difference(_start!).inDays;
+    final rawRate = _liveRate ?? model.dailyRateMad ?? 200;
+    final rate = rawRate < 200 ? 200.0 : rawRate;
+    final price = priceFor(rate, days, _discounts);
+    final next = nextDiscount(days, _discounts);
+    Widget row(String a, String b, {bool strong = false, bool accent = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(a, style: TextStyle(color: accent ? AppColors.brassDeep : AppColors.muted, fontSize: strong ? 14 : 13, fontWeight: strong ? FontWeight.w900 : FontWeight.w600))),
+            Text(b, style: TextStyle(color: accent ? AppColors.brassDeep : AppColors.forestDeep, fontSize: strong ? 20 : 13.5, fontWeight: FontWeight.w900)),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.hairline)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ESTIMATION DU PRIX', style: TextStyle(color: AppColors.brassDeep, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        row('$days jour${days > 1 ? 's' : ''} × ${rate.round()} MAD', '${price.subtotal.round()} MAD'),
+        if (price.percent > 0) row('Remise longue durée', '− ${formatPercent(price.percent)} %', accent: true),
+        const Divider(height: 18),
+        row('Total estimé', '${price.total.round()} MAD', strong: true),
+        if (next != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('Astuce : à partir de ${next.minDays} jours, vous économisez ${formatPercent(next.percent)} %.', style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+      ]),
     );
   }
 
@@ -660,7 +716,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
               const SizedBox(height: 6),
               SelectableText('${data['trackingCode'] ?? ''}', style: const TextStyle(color: AppColors.forestDeep, fontSize: 23, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
-              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s). Le montant définitif sera confirmé par l’agence.'),
+              Text('Estimation : ${data['estimatedTotalMad'] ?? '—'} MAD pour ${data['rentalDays'] ?? '—'} jour(s)${(data['discountPercent'] is num && (data['discountPercent'] as num) > 0) ? ', remise longue durée de ${data['discountPercent']} % incluse' : ''}. Le montant définitif sera confirmé par l’agence.'),
             ],
           ),
           actions: [

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -102,6 +103,7 @@ class _ChatWidgetState extends State<ChatWidget> {
         });
         id = ref.id;
         _threadId = id;
+        _alertAgency(id);
       } else {
         await db.collection('chatThreads').doc(id).update({
           'lastMessageAt': FieldValue.serverTimestamp(),
@@ -128,6 +130,14 @@ class _ChatWidgetState extends State<ChatWidget> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// Tells the server to alert the owner (WhatsApp) about a new conversation.
+  /// Best effort: the message is already saved and visible in the admin inbox.
+  Future<void> _alertAgency(String threadId) async {
+    try {
+      await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('notifyNewChat').call({'threadId': threadId});
+    } catch (_) {}
   }
 
   Future<void> _whatsapp() => launchUrl(Uri.parse('https://wa.me/$_whatsappNumber'), mode: LaunchMode.externalApplication);

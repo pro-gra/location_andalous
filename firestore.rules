@@ -95,6 +95,13 @@ service cloud.firestore {
       }
     }
 
+    // Customer reviews: only approved ones are public; the owner moderates them.
+    // Reviews are created by the submitReview function (verified customers only).
+    match /reviews/{reviewId} {
+      allow read: if isAdmin() || resource.data.status == 'approved';
+      allow write: if isAdmin();
+    }
+
     // All collections not explicitly listed above are private by default.
     match /{document=**} {
       allow read, write: if false;
