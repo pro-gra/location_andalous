@@ -656,14 +656,20 @@ class _CarBookingPageState extends State<CarBookingPage> {
             rangeEndTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
           ),
           onRangeSelected: (a, b, f) {
-          setState(() {
-            _start = a;
-            _end = b;
-            _focused = f;
-            _free = null;
-          });
-          if (a != null && b != null && (_delivery != 'Aéroport Mohammed V' || _flightInfo != null)) _checkStock();
-        },
+            setState(() {
+              final startChanged = a != _start;
+              _start = a;
+              _end = b;
+              _focused = f;
+              _free = null;
+              if (startChanged && _delivery == 'Aéroport Mohammed V') {
+                _flightInfo = null;
+                _airportArrivalTime.clear();
+                _startTime = '10:00';
+              }
+            });
+            if (a != null && b != null && (_delivery != 'Aéroport Mohammed V' || _flightInfo != null)) _checkStock();
+          },
           onPageChanged: (d) => _focused = d,
         ),
         const SizedBox(height: 12),
