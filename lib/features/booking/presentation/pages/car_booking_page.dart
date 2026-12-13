@@ -60,6 +60,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _notes = TextEditingController();
+  final _flightNumber = TextEditingController();
+  final _airportArrivalTime = TextEditingController();
+  Map<String, dynamic>? _flightInfo;
+  Map<String, dynamic> _airportPricing = const {};
+  bool _flightLookupLoading = false;
   bool _acceptedConditions = false;
   final _cin = TextEditingController();
   final _license = TextEditingController();
@@ -117,8 +122,12 @@ class _CarBookingPageState extends State<CarBookingPage> {
     try {
       final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('getPublicRentalPricing').call();
-      final rows = (result.data as Map)['discountTiers'] as List? ?? const [];
-      if (mounted) setState(() => _discountTiers = rows.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+      final data = Map<String, dynamic>.from(result.data as Map);
+      final rows = data['discountTiers'] as List? ?? const [];
+      if (mounted) setState(() {
+        _discountTiers = rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _airportPricing = Map<String, dynamic>.from(data['airportServicePricing'] as Map? ?? const {});
+      });
     } catch (_) {
       // The final price is recalculated and validated by the server on submission.
     }
@@ -188,6 +197,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
     _name.dispose();
     _phone.dispose();
     _notes.dispose();
+    _flightNumber.dispose();
+    _airportArrivalTime.dispose();
     for (final c in [_cin, _license, _licenseOn, _licenseAt, _birth, _address, _passport]) { c.dispose(); }
     super.dispose();
   }
@@ -611,6 +622,20 @@ class _CarBookingPageState extends State<CarBookingPage> {
           ],
           onChanged: (v) => setState(() => _delivery = v ?? _delivery),
         ),
+        if (_delivery == 'Aéroport Mohammed V') ...[
+          const SizedBox(height: 14),
+          const Text('INFORMATIONS DU VOL', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 7),
+          TextField(controller: _flightNumber, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (facultatif)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, onTap: _chooseAirportArrivalTime, decoration: const InputDecoration(labelText: 'Heure d’arrivée à Casablanca', hintText: 'HH:MM', prefixIcon: Icon(Icons.schedule_outlined)))),
+            const SizedBox(width: 9),
+            OutlinedButton.icon(onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty || _start == null ? null : _lookupFlight, icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17), label: const Text('Vérifier le vol')),
+          ]),
+          if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Vol ${_flightInfo!['flightNumber'] ?? _flightNumber.text} · ${_flightInfo!['airline'] ?? ''} · ${_flightInfo!['flightStatus'] ?? ''}', style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w800))),
+          const Padding(padding: EdgeInsets.only(top: 6), child: Text('Choisissez une heure manuellement ou vérifiez le numéro de vol. L’heure sert à calculer le tarif jour/nuit.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
+        ],
         const SizedBox(height: 14),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
         const SizedBox(height: 10),
@@ -668,11 +693,43 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
       ]);
 
+  Future<void> _chooseAirportArrivalTime() async {
+    final picked = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 12, minute: 0));
+    if (picked != null) setState(() => _airportArrivalTime.text = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}');
+  }
+
+  Future<void> _lookupFlight() async {
+    if (_start == null) return;
+    setState(() => _flightLookupLoading = true);
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('lookupAirportFlight').call({'flightNumber': _flightNumber.text.trim().toUpperCase(), 'flightDate': CarBookingPage.formatDate(_start!)});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      if (data['found'] == true) {
+        final raw = (data['estimatedArrival'] ?? data['scheduledArrival'] ?? data['actualArrival'])?.toString();
+        if (raw != null && raw.length >= 16) _airportArrivalTime.text = raw.substring(11, 16);
+        setState(() => _flightInfo = data);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations du vol récupérées.')));
+      } else {
+        setState(() => _flightInfo = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable. Saisissez l’heure manuellement.')));
+      }
+    } on FirebaseFunctionsException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Recherche du vol impossible.')));
+    } finally {
+      if (mounted) setState(() => _flightLookupLoading = false);
+    }
+  }
+
   Future<void> _submit(CarModel model) async {
     final start = _start;
     final end = _end;
     if (start == null || end == null || !end.isAfter(start)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez des dates de location valides.')));
+      return;
+    }
+    if (_delivery == 'Aéroport Mohammed V' && _airportArrivalTime.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Indiquez l’heure d’arrivée à l’aéroport ou vérifiez votre vol.')));
       return;
     }
     if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
@@ -702,6 +759,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
         'phone': _phone.text.trim(),
         'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
+        'flightNumber': _flightNumber.text.trim(),
+        'flightArrivalDateTime': _delivery == 'Aéroport Mohammed V' && _start != null && _airportArrivalTime.text.trim().isNotEmpty ? '${CarBookingPage.formatDate(_start!)}T${_airportArrivalTime.text.trim()}' : null,
+        'flightInfo': _flightInfo,
         'startTime': _startTime,
         'endTime': _endTime,
         'cin': _cin.text.trim(),
