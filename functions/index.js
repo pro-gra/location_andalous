@@ -532,7 +532,46 @@ exports.lookupBooking = onCall(async (request) => {
     reviewStatus: reviewSnap.exists ? reviewSnap.data().status : null,
     currency: b.currency,
     deliveryLocation: b.deliveryLocation,
+    flightNumber: b.flightNumber ?? null,
+    flightArrivalDateTime: b.flightArrivalDateTime ?? null,
+    flightInfo: b.flightInfo ?? null,
+    airportServicePriceMad: b.airportServicePriceMad ?? 0,
+    airportArrivalPeriod: b.airportArrivalPeriod ?? null,
+    canExtend: ["confirmed", "active"].includes(b.status) && Boolean(b.vehicleId),
   };
+});
+
+exports.requestBookingExtension = onCall(async (request) => {
+  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const phone = normalizePhone(request.data?.phone);
+  const newEndDate = parseDate(request.data?.newEndDate, "nouvelle date de retour");
+  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Code de suivi ou téléphone invalide.");
+  const found = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
+  if (found.empty || found.docs[0].data().phoneLookup !== phone) fail("not-found", "Réservation introuvable.");
+  const bookingRef = found.docs[0].ref;
+  let updated;
+  await db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(bookingRef);
+    if (!snap.exists) fail("not-found", "Réservation introuvable.");
+    const booking = snap.data();
+    if (!["confirmed", "active"].includes(booking.status) || !booking.vehicleId) fail("failed-precondition", "Seules les locations confirmées ou en cours peuvent être prolongées.");
+    const currentEnd = storedDateToDate(booking.endDate);
+    if (!currentEnd || newEndDate <= new Date(Date.UTC(currentEnd.getUTCFullYear(), currentEnd.getUTCMonth(), currentEnd.getUTCDate()))) fail("invalid-argument", "La nouvelle date doit être après la date de retour actuelle.");
+    const startWindow = bookingWindow(booking);
+    const newEnd = withTime(newEndDate, parseTime(booking.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR).minutes);
+    if (!startWindow || newEnd <= startWindow.end) fail("invalid-argument", "Nouvelle période invalide.");
+    if (await findConflicts(transaction, booking.vehicleId, startWindow.start, newEnd, snap.id)) fail("failed-precondition", "Cette voiture n’est pas libre pour toute la prolongation. Choisissez une autre date ou contactez l’agence.");
+    const startDay = storedDateToDate(booking.startDate);
+    const days = dayCount(startDay, newEndDate);
+    if (days > 90) fail("invalid-argument", "La durée maximale est de 90 jours.");
+    const modelSnap = await transaction.get(db.collection("carModels").doc(booking.modelId));
+    const dailyRateMad = Number(modelSnap.data()?.dailyRateMad ?? booking.dailyRateMad ?? 200);
+    const quote = quoteRental(dailyRateMad, days, await readRentalDiscounts());
+    const total = quote.estimatedTotalMad + Number(booking.airportServicePriceMad ?? 0);
+    transaction.update(bookingRef, { endDate: Timestamp.fromDate(newEndDate), rentalDays: days, dailyRateMad, ...quote, rentalEstimatedTotalMad: quote.estimatedTotalMad, estimatedTotalMad: total, extensionUpdatedAt: Timestamp.now(), updatedAt: Timestamp.now() });
+    updated = { endDate: newEndDate.toISOString().slice(0, 10), rentalDays: days, estimatedTotalMad: total };
+  });
+  return { success: true, ...updated };
 });
 
 exports.listAdminBookings = onCall(async (request) => {
