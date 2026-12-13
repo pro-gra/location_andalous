@@ -631,12 +631,14 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ]),
         const SizedBox(height: 8),
         TableCalendar(
-          firstDay: _firstDay,
+          firstDay: _delivery == 'Aéroport Mohammed V' && _start != null ? _start!.add(const Duration(days: 1)) : _firstDay,
           lastDay: _firstDay.add(const Duration(days: 730)),
           focusedDay: _focused,
-          rangeSelectionMode: RangeSelectionMode.toggledOn,
-          rangeStartDay: _start,
-          rangeEndDay: _end,
+          rangeSelectionMode: _delivery == 'Aéroport Mohammed V' ? RangeSelectionMode.toggledOff : RangeSelectionMode.toggledOn,
+          rangeStartDay: _delivery == 'Aéroport Mohammed V' ? null : _start,
+          rangeEndDay: _delivery == 'Aéroport Mohammed V' ? null : _end,
+          selectedDayPredicate: _delivery == 'Aéroport Mohammed V' ? (day) => isSameDay(_end, day) : null,
+          enabledDayPredicate: _delivery == 'Aéroport Mohammed V' ? (day) => _start != null && day.isAfter(_start!) : null,
           startingDayOfWeek: StartingDayOfWeek.monday,
           availableCalendarFormats: const {CalendarFormat.month: 'Mois'},
           headerStyle: const HeaderStyle(
@@ -655,20 +657,22 @@ class _CarBookingPageState extends State<CarBookingPage> {
             rangeStartTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
             rangeEndTextStyle: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
           ),
-          onRangeSelected: (a, b, f) {
+          onDaySelected: _delivery == 'Aéroport Mohammed V' ? (selectedDay, focusedDay) {
             setState(() {
-              final startChanged = a != _start;
+              _end = selectedDay;
+              _focused = focusedDay;
+              _free = null;
+            });
+            _checkStock();
+          } : null,
+          onRangeSelected: _delivery == 'Aéroport Mohammed V' ? null : (a, b, f) {
+            setState(() {
               _start = a;
               _end = b;
               _focused = f;
               _free = null;
-              if (startChanged && _delivery == 'Aéroport Mohammed V') {
-                _flightInfo = null;
-                _airportArrivalTime.clear();
-                _startTime = '10:00';
-              }
             });
-            if (a != null && b != null && (_delivery != 'Aéroport Mohammed V' || _flightInfo != null)) _checkStock();
+            if (a != null && b != null) _checkStock();
           },
           onPageChanged: (d) => _focused = d,
         ),
@@ -705,12 +709,12 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const SizedBox(height: 14),
           const Text('INFORMATIONS DU VOL', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 7),
-          TextField(controller: _flightNumber, onChanged: (_) => setState(() => _flightInfo = null), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (obligatoire)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
+          TextField(controller: _flightNumber, onChanged: (_) => setState(() { _flightInfo = null; _start = null; _end = null; _free = null; }), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de vol (obligatoire)', hintText: 'Ex. AT 205', prefixIcon: Icon(Icons.flight_outlined))),
           const SizedBox(height: 9),
           Row(children: [
             Expanded(child: TextField(controller: _airportArrivalTime, readOnly: true, decoration: const InputDecoration(labelText: 'Heure d’arrivée vérifiée à Casablanca', hintText: 'Vérifiez le numéro de vol', prefixIcon: Icon(Icons.schedule_outlined)))),
             const SizedBox(width: 9),
-            OutlinedButton.icon(onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty || _start == null ? null : _lookupFlight, icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17), label: const Text('Vérifier le vol')),
+            OutlinedButton.icon(onPressed: _flightLookupLoading || _flightNumber.text.trim().isEmpty ? null : _lookupFlight, icon: _flightLookupLoading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search, size: 17), label: const Text('Vérifier le vol')),
           ]),
           if (_flightInfo != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Vol ${_flightInfo!['flightNumber'] ?? _flightNumber.text} · ${_flightInfo!['airline'] ?? ''} · ${_flightInfo!['flightStatus'] ?? ''}', style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w800))),
           const Padding(padding: EdgeInsets.only(top: 6), child: Text('La disponibilité est calculée depuis l’heure d’arrivée vérifiée du vol. Si vous modifiez la date de départ, vérifiez à nouveau le vol.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
@@ -773,26 +777,30 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ]);
 
   Future<void> _lookupFlight() async {
-    if (_start == null) return;
+    if (_flightNumber.text.trim().isEmpty) return;
     setState(() => _flightLookupLoading = true);
     try {
       final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
           .httpsCallable('lookupAirportFlight')
-          .call({'flightNumber': _flightNumber.text.trim().toUpperCase(), 'flightDate': CarBookingPage.formatDate(_start!)});
+          .call({'flightNumber': _flightNumber.text.trim().toUpperCase()});
       final data = Map<String, dynamic>.from(result.data as Map);
       if (!mounted) return;
       if (data['found'] == true) {
         final arrivalTime = data['arrivalLocalTime']?.toString();
-        if (arrivalTime == null || !RegExp(r'^\d{2}:\d{2}$').hasMatch(arrivalTime)) {
-          throw StateError('L’heure d’arrivée locale du vol est indisponible.');
+        final arrivalDate = CarBookingPage.parseDate(data['arrivalDate']?.toString());
+        if (arrivalDate == null || arrivalTime == null || !RegExp(r'^\\d{2}:\\d{2}$').hasMatch(arrivalTime)) {
+          throw StateError('La date ou l’heure d’arrivée du vol est indisponible.');
         }
         setState(() {
+          _start = arrivalDate;
+          _end = null;
+          _focused = arrivalDate;
           _airportArrivalTime.text = arrivalTime;
           _startTime = arrivalTime;
           _flightInfo = data;
+          _free = null;
         });
-        _checkStock();
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informations du vol récupérées.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vol vérifié. Choisissez uniquement la date de retour.')));
       } else {
         setState(() => _flightInfo = null);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['message']?.toString() ?? 'Vol introuvable.')));
