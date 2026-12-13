@@ -440,7 +440,7 @@ class _HomePageState extends State<HomePage> {
           LayoutBuilder(builder: (context, constraints) {
             final stacked = constraints.maxWidth < 420;
             final pickup = _BookingField(icon: Icons.calendar_month_outlined, label: _t('DÉPART', 'PICK-UP', 'الاستلام'), value: _dateLabel(_rangeStart), onTap: () => setState(() => _calendarExpanded = !_calendarExpanded));
-            final dropoff = _BookingField(icon: Icons.DATE_RANGE_OUTLINED, label: _t('DATE DE RETOUR', 'CAR RETURN DATE', 'تاريخ إرجاع السيارة'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = true));
+            final dropoff = _BookingField(icon: Icons.date_range_outlined, label: _t('DATE DE RETOUR', 'CAR RETURN DATE', 'تاريخ إرجاع السيارة'), value: _dateLabel(_rangeEnd), onTap: () => setState(() => _calendarExpanded = true));
             if (_airportPickup) return dropoff;
             if (stacked) return Column(children: [pickup, const SizedBox(height: 10), dropoff]);
             return Row(children: [Expanded(child: pickup), const SizedBox(width: 10), Expanded(child: dropoff)]);
@@ -457,8 +457,8 @@ class _HomePageState extends State<HomePage> {
                 Text(_t('Vérifier un vol et son heure d’arrivée', 'Verify a flight and its arrival time', 'تحقق من الرحلة ووقت وصولها'), style: const TextStyle(color: AppColors.muted, fontSize: 10)),
               ])),
               Switch(value: _airportPickup, activeThumbColor: AppColors.forest, onChanged: (v) => setState(() {
-                _airportPickup = v; _flightInfo = null; _airportArrivalTime = null; _hasSearched = false;
-                if (!v) _startTime = '10:00';
+                _airportPickup = v; _flightInfo = null; _airportArrivalTime = null; _rangeStart = null; _rangeEnd = null; _hasSearched = false;
+                _startTime = '10:00';
               })),
             ]),
           ),
@@ -469,7 +469,7 @@ class _HomePageState extends State<HomePage> {
               decoration: InputDecoration(labelText: _t('Numéro de vol obligatoire', 'Flight number required', 'رقم الرحلة مطلوب'), hintText: 'Ex. AT 205', prefixIcon: const Icon(Icons.flight_outlined), filled: true, fillColor: Colors.white.withValues(alpha: .55))),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(
-              onPressed: _flightLookupLoading || _flightNumberController.text.trim().isEmpty || false ? null : _lookupFlightForSearch,
+              onPressed: _flightLookupLoading || _flightNumberController.text.trim().isEmpty ? null : _lookupFlightForSearch,
               icon: _flightLookupLoading ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.travel_explore_rounded, size: 17),
               label: Text(_t('Vérifier le vol', 'Verify flight', 'تحقق من الرحلة')),
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.forestDeep, side: const BorderSide(color: AppColors.forest), minimumSize: const Size.fromHeight(43)))),
