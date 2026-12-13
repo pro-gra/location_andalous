@@ -128,9 +128,11 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       ));
       await _loadPricing();
     } on FirebaseFunctionsException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${e.code}: ${e.message ?? 'Enregistrement impossible.'}'),
-      ));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${e.code}: ${e.message ?? 'Enregistrement impossible.'}'),
+        ));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -160,9 +162,11 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
       });
       await _loadReviews();
     } on FirebaseFunctionsException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${e.code}: ${e.message ?? 'Action impossible.'}'),
-      ));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${e.code}: ${e.message ?? 'Action impossible.'}'),
+        ));
+      }
     }
   }
 
@@ -238,7 +242,6 @@ class _CommercialSettingsSectionState extends State<CommercialSettingsSection> {
   );
 
   Widget _tierRow(int index) {
-    final tier = _tiers[index];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(children: [
