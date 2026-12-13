@@ -339,7 +339,7 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   parseDate(flightDate, "date d’arrivée");
   const key = AVIATIONSTACK_API_KEY.value();
   if (!key) return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
-  const url = new URL("https://api.aviationstack.com/v1/flights");
+  const url = new URL("https://api.apilayer.net/aviationstack/v1/flights");
   url.searchParams.set("access_key", key);
   url.searchParams.set("flight_number", flightNumber);
   url.searchParams.set("flight_date", flightDate);
@@ -352,7 +352,7 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   if (payload.error) fail("unavailable", "Le fournisseur de vols n’a pas pu vérifier ce vol.");
   let rows = Array.isArray(payload.data) ? payload.data : [];
   if (rows.length === 0) {
-    const futureUrl = new URL("https://api.aviationstack.com/v1/flightsFuture");
+    const futureUrl = new URL("https://api.apilayer.net/aviationstack/v1/flightsFuture");
     for (const [keyName, value] of url.searchParams.entries()) futureUrl.searchParams.set(keyName, value);
     response = await fetch(futureUrl);
     if (response.ok) {
