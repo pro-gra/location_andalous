@@ -357,9 +357,10 @@ class _HomePageState extends State<HomePage> {
       key: _bookingKey,
       padding: EdgeInsets.all(compact ? 17 : 22),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDFCF9),
+        // Soft glass effect: let the hero photograph show through the booking panel.
+        color: Colors.white.withValues(alpha: .78),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: Colors.white.withValues(alpha: .85)),
+        border: Border.all(color: Colors.white.withValues(alpha: .58)),
         boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 42, offset: Offset(0, 18))],
       ),
       child: Column(
