@@ -149,7 +149,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildNavigation(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 1500;
+        final compact = constraints.maxWidth < 1180;
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.cream,
@@ -281,7 +281,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _heroContent(bool compact) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 640),
+      constraints: BoxConstraints(minHeight: compact ? 0 : 640),
       child: Container(
         padding: EdgeInsets.fromLTRB(compact ? 18 : 32, compact ? 42 : 54, compact ? 18 : 32, 34),
         child: Center(
@@ -308,7 +308,7 @@ class _HomePageState extends State<HomePage> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: compact ? 39 : 62,
+                    fontSize: compact ? (MediaQuery.sizeOf(context).width < 390 ? 33 : 37) : 62,
                     height: 1.04,
                     letterSpacing: tracking(context, compact ? -1.1 : -2.2),
                     fontWeight: FontWeight.w900,
@@ -526,7 +526,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisCount: columns,
                       crossAxisSpacing: 18,
                       mainAxisSpacing: 18,
-                      mainAxisExtent: compact ? 390 : 410,
+                      mainAxisExtent: compact ? 360 : 410,
                     ),
                     itemBuilder: (context, index) {
                       final story = stories[index];
@@ -621,7 +621,7 @@ class _HomePageState extends State<HomePage> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: columns == 1 ? 1.25 : 1.22,
+                  childAspectRatio: columns == 1 ? 0.98 : 1.22,
                   children: [
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1000&q=88', icon: Icons.local_shipping_outlined, tag: _t('GRATUIT', 'FREE', 'مجاني'), title: _t('Mohammedia', 'Mohammedia', 'المحمدية'), body: _t('Livraison gratuite à Mohammedia.', 'Free delivery in Mohammedia.', 'توصيل مجاني في المحمدية.'), accent: true),
                     _ServiceCard(imageUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=88', icon: Icons.flight_takeoff_rounded, tag: _t('SERVICE PAYANT', 'PAID SERVICE', 'خدمة مدفوعة'), title: _t('Transfert aéroport', 'Airport transfer', 'خدمة المطار'), body: _t('Prise en charge ou retour à l’aéroport Mohammed V, sur demande.', 'Pick-up or drop-off at Mohammed V Airport, on request.', 'استلام أو إرجاع السيارة في مطار محمد الخامس عند الطلب.'), accent: false),
@@ -666,7 +666,7 @@ class _HomePageState extends State<HomePage> {
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
-                  childAspectRatio: columns == 1 ? 3.2 : 1.22,
+                  childAspectRatio: columns == 1 ? 1.48 : 1.22,
                   children: [
                     for (final step in steps)
                       Container(
@@ -961,15 +961,25 @@ class _HomePageState extends State<HomePage> {
             ]),
           ),
           const SizedBox(height: 24),
-          Row(children: [
-            Expanded(child: Text(_t('Prêt à organiser votre prochain trajet ?', 'Ready to plan your next trip?', 'هل أنت مستعد لتخطيط رحلتك القادمة؟'), style: const TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800))),
-            const SizedBox(width: 12),
-            FilledButton(
+          LayoutBuilder(builder: (context, constraints) {
+            final message = Text(
+              _t('Prêt à organiser votre prochain trajet ?', 'Ready to plan your next trip?', 'هل أنت مستعد لتخطيط رحلتك القادمة؟'),
+              style: const TextStyle(color: AppColors.ink, fontSize: 15, fontWeight: FontWeight.w800),
+            );
+            final action = FilledButton(
               onPressed: _scrollToBooking,
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB58A4A), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15), shape: const StadiumBorder()),
               child: Text(_t('Réserver', 'Book now', 'احجز الآن')),
-            ),
-          ]),
+            );
+            if (constraints.maxWidth < 520) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                message,
+                const SizedBox(height: 12),
+                Align(alignment: AlignmentDirectional.centerStart, child: action),
+              ]);
+            }
+            return Row(children: [Expanded(child: message), const SizedBox(width: 12), action]);
+          }),
         ]),
       )),
     );
@@ -999,7 +1009,7 @@ class _HomePageState extends State<HomePage> {
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
-                    childAspectRatio: columns == 1 ? 3.3 : 1.65,
+                    childAspectRatio: columns == 1 ? 1.85 : 1.65,
                     children: [
                       _TrustCard(icon: Icons.verified_user_outlined, title: _t('Confiance & transparence', 'Trust & transparency', 'الثقة والشفافية'), body: _t('Des informations claires à chaque étape de votre location.', 'Clear information at every step of your rental.', 'معلومات واضحة في كل مرحلة من مراحل الإيجار.')),
                       _TrustCard(icon: Icons.support_agent_rounded, title: _t('À votre écoute', 'Here to help', 'في خدمتكم'), body: _t('Une équipe disponible pour vous accompagner.', 'Our team is available to assist you.', 'فريقنا رهن إشارتكم لمساعدتكم.')),
@@ -1438,7 +1448,7 @@ class _FooterLine extends StatelessWidget {
     children: [
       Icon(icon, color: AppColors.gold, size: 17),
       const SizedBox(width: 9),
-      Text(text, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+      Expanded(child: Text(text, softWrap: true, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.45))),
     ],
   );
 }
