@@ -4,6 +4,7 @@ const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { defineSecret } = require("firebase-functions/params");
+const logger = require("firebase-functions/logger");
 const AVIATIONSTACK_API_KEY = defineSecret("AVIATIONSTACK_API_KEY");
 
 initializeApp();
@@ -351,20 +352,37 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   url.searchParams.set("access_key", key);
   url.searchParams.set("limit", "100");
   if (isFutureDate || isToday) {
-    // Today's timetable and future schedules are queried by airport + arrival
-    // type + date, then matched against the requested flight number.
+    // The current-day timetable is implicitly today's board and does not accept
+    // a date filter. Future schedules require the requested date.
     url.searchParams.set("iataCode", "CMN");
     url.searchParams.set("type", "arrival");
-    url.searchParams.set("date", flightDate);
+    if (isFutureDate) url.searchParams.set("date", flightDate);
   } else {
     url.searchParams.set("flight_number", flightNumber);
     url.searchParams.set("flight_date", flightDate);
     url.searchParams.set("arr_iata", "CMN");
   }
-  const response = await fetch(url);
-  if (!response.ok) fail("unavailable", "Le service de suivi des vols est momentanément indisponible.");
-  const payload = await response.json();
-  if (payload.error) fail("unavailable", "Le fournisseur de vols n’a pas pu vérifier ce vol.");
+  let response;
+  let payload;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    const responseBody = await response.text();
+    try { payload = JSON.parse(responseBody); } catch (_) { payload = { raw: responseBody.slice(0, 500) }; }
+  } catch (error) {
+    logger.error("Aviationstack request failed before receiving a response", {
+      endpoint, flightNumber, flightDate, message: String(error?.message || error),
+    });
+    fail("unavailable", "Impossible de joindre le service de vols. Réessayez dans quelques instants.");
+  }
+  if (!response.ok || payload.error) {
+    const providerError = payload.error || {};
+    logger.error("Aviationstack returned an error", {
+      endpoint, flightNumber, flightDate, httpStatus: response.status,
+      providerCode: providerError.code || null,
+      providerMessage: providerError.message || payload.message || null,
+    });
+    fail("unavailable", `Le fournisseur de vols a répondu avec une erreur (HTTP ${response.status}${providerError.code ? ", " + providerError.code : ""}). Vérifiez votre abonnement et réessayez.`);
+  }
   const rows = Array.isArray(payload.data) ? payload.data : [];
   const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || row.flight?.iataNumber || row.flight?.iataCode || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || row.arrival?.iataCode || "").toUpperCase() === "CMN");
   if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
