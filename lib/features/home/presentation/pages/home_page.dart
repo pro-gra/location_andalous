@@ -1643,3 +1643,4 @@ class _FooterLine extends StatelessWidget {
       Expanded(child: Text(text, softWrap: true, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.45))),
     ],
   );
+}
