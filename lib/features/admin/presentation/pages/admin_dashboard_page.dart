@@ -220,7 +220,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
               if ((booking['flightNumber']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.flight_outlined, 'Vol ${booking['flightNumber']}'),
               if ((booking['flightArrivalDateTime']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.schedule_outlined, 'Arrivée ${booking['flightArrivalDateTime']}'),
-              if ((booking['airportServicePriceMad'] as num?)?.toDouble() case final fee? when fee > 0) _bookingInfo(Icons.local_airport_outlined, 'Service aéroport ${fee.toStringAsFixed(0)} MAD (${booking['airportArrivalPeriod'] == 'night' ? 'nuit' : 'jour'})'),
+              if (((booking['airportServicePriceMad'] as num?)?.toDouble() ?? 0) > 0) _bookingInfo(Icons.local_airport_outlined, 'Service aéroport ${booking['airportServicePriceMad']} MAD · ${booking['airportArrivalPeriod'] == 'night' ? 'nuit' : 'jour'}'),
               _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD'),
               _bookingInfo(Icons.confirmation_number_outlined, booking['trackingCode']?.toString() ?? '—'),
             ],
