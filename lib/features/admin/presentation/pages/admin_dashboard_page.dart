@@ -45,8 +45,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       const SizedBox(height: 34),
       const Text('GESTION DE L’AGENCE', style: TextStyle(color: Color(0xFF9DB7AC), fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
       const SizedBox(height: 12),
-      for (var i = 0; i < _sections.length; i++) _navItem(i),
-      const Spacer(),
+      // Scrolls when the window is short, so the menu can never overflow.
+      Expanded(child: ListView(padding: EdgeInsets.zero, children: [for (var i = 0; i < _sections.length; i++) _navItem(i)])),
+      const SizedBox(height: 12),
       Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .08), borderRadius: BorderRadius.circular(13)), child: const Row(children: [Icon(Icons.lock_outline, color: Color(0xFFD4B77D), size: 17), SizedBox(width: 9), Expanded(child: Text('Accès sécurisé · Administrateur', style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.5)))])),
     ]),
   );
