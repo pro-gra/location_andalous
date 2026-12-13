@@ -2045,11 +2045,22 @@ class _FooterLine extends StatelessWidget {
               padding: EdgeInsets.all(compact ? 7 : 12),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .28), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .42))),
               child: TableCalendar(
-                firstDay: _calendarToday,
-                lastDay: _calendarToday.add(const Duration(days: 730)),
+                firstDay: _airportPickup && _rangeStart != null
+                    ? DateUtils.dateOnly(_rangeStart!.add(const Duration(days: 1)))
+                    : _calendarToday,
+                lastDay: (() {
+                  final normalLast = _calendarToday.add(const Duration(days: 730));
+                  final airportFirst = _airportPickup && _rangeStart != null
+                      ? DateUtils.dateOnly(_rangeStart!.add(const Duration(days: 1)))
+                      : _calendarToday;
+                  return airportFirst.isAfter(normalLast) ? airportFirst : normalLast;
+                })(),
                 focusedDay: (() {
-                  final first = _calendarToday;
-                  final last = _calendarToday.add(const Duration(days: 730));
+                  final first = _airportPickup && _rangeStart != null
+                      ? DateUtils.dateOnly(_rangeStart!.add(const Duration(days: 1)))
+                      : _calendarToday;
+                  final normalLast = _calendarToday.add(const Duration(days: 730));
+                  final last = first.isAfter(normalLast) ? first : normalLast;
                   final focused = DateUtils.dateOnly(_focusedDay);
                   if (focused.isBefore(first)) return first;
                   if (focused.isAfter(last)) return last;
@@ -2060,9 +2071,9 @@ class _FooterLine extends StatelessWidget {
                 daysOfWeekHeight: 25,
                 sixWeekMonthsEnforced: false,
                 startingDayOfWeek: StartingDayOfWeek.monday,
-                rangeSelectionMode: RangeSelectionMode.toggledOn,
-                rangeStartDay: _rangeStart,
-                rangeEndDay: _rangeEnd,
+                rangeSelectionMode: _airportPickup ? RangeSelectionMode.toggledOff : RangeSelectionMode.toggledOn,
+                rangeStartDay: _airportPickup ? null : _rangeStart,
+                rangeEndDay: _airportPickup ? null : _rangeEnd,
                 availableCalendarFormats: {CalendarFormat.month: _t('Mois', 'Month', 'الشهر')},
                 headerStyle: HeaderStyle(
                   titleCentered: true,
