@@ -147,10 +147,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
     var airportFee = 0;
     String? airportPeriod;
     if (_delivery == 'Aéroport Mohammed V' && _airportArrivalTime.text.contains(':')) {
-      final hour = int.tryParse(_airportArrivalTime.text.split(':').first) ?? 12;
-      final dayStart = int.tryParse((_airportPricing['dayStartsAt'] ?? '08:00').toString().split(':').first) ?? 8;
-      final nightStart = int.tryParse((_airportPricing['nightStartsAt'] ?? '22:00').toString().split(':').first) ?? 22;
-      final isDay = dayStart < nightStart ? hour >= dayStart && hour < nightStart : hour >= dayStart || hour < nightStart;
+      int minutes(String value) { final parts = value.split(':'); return (int.tryParse(parts[0]) ?? 0) * 60 + (parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0); }
+      final arrivalMinutes = minutes(_airportArrivalTime.text);
+      final dayStart = minutes((_airportPricing['dayStartsAt'] ?? '08:00').toString());
+      final nightStart = minutes((_airportPricing['nightStartsAt'] ?? '22:00').toString());
+      final isDay = dayStart < nightStart ? arrivalMinutes >= dayStart && arrivalMinutes < nightStart : arrivalMinutes >= dayStart || arrivalMinutes < nightStart;
       airportPeriod = isDay ? 'jour' : 'nuit';
       airportFee = ((isDay ? _airportPricing['dayPriceMad'] : _airportPricing['nightPriceMad']) as num?)?.round() ?? (isDay ? 250 : 350);
     }
