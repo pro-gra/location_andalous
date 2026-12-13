@@ -123,8 +123,9 @@ function parseTime(value, field, fallback, closeHour = CLOSE_HOUR, openHour = OP
   const m = typeof raw === "string" ? /^(\d{2}):(\d{2})$/.exec(raw) : null;
   if (!m) fail("invalid-argument", `Heure invalide: ${field}.`);
   const minutes = Number(m[1]) * 60 + Number(m[2]);
-  if (Number(m[2]) > 59 || minutes < openHour * 60 || minutes > closeHour * 60) {
-    fail("invalid-argument", `L'heure de ${field} doit être entre ${String(openHour).padStart(2,"0")}h00 et ${String(closeHour).padStart(2,"0")}h59.`);
+  const maxMinutes = openHour === 0 && closeHour === 23 ? 1439 : closeHour * 60;
+  if (Number(m[2]) > 59 || minutes < openHour * 60 || minutes > maxMinutes) {
+    fail("invalid-argument", `L'heure de ${field} doit être entre ${String(openHour).padStart(2,"0")}h00 et ${openHour === 0 && closeHour === 23 ? "23h59" : String(closeHour).padStart(2,"0") + "h00"}.`);
   }
   return { text: raw, minutes };
 }
