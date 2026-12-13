@@ -1065,7 +1065,15 @@ class _HomePageState extends State<HomePage> {
                   if (compact) {
                     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [brand, const SizedBox(height: 30), contact]);
                   }
-                  return Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [brand, contact]);
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(flex: 3, child: brand),
+                      const SizedBox(width: 28),
+                      SizedBox(width: 360, child: contact),
+                    ],
+                  );
                 },
               ),
               const SizedBox(height: 34),
