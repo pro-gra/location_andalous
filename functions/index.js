@@ -341,27 +341,29 @@ exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async
   parseDate(flightDate, "date d’arrivée");
   const key = AVIATIONSTACK_API_KEY.value();
   if (!key || key === "NOT_CONFIGURED") return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
-  const url = new URL("https://api.apilayer.net/aviationstack/v1/flights");
+  const todayInMorocco = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Casablanca" }).format(new Date());
+  const isFutureDate = flightDate > todayInMorocco;
+  const url = new URL(isFutureDate
+    ? "https://api.apilayer.net/aviationstack/v1/flightsFuture"
+    : "https://api.apilayer.net/aviationstack/v1/flights");
   url.searchParams.set("access_key", key);
-  url.searchParams.set("flight_number", flightNumber);
-  url.searchParams.set("flight_date", flightDate);
-  url.searchParams.set("arr_iata", "CMN");
-  url.searchParams.set("limit", "10");
-  let payload = {};
-  let response = await fetch(url);
-  if (!response.ok) fail("unavailable", "Le service de suivi des vols est momentanément indisponible.");
-  payload = await response.json();
-  if (payload.error) fail("unavailable", "Le fournisseur de vols n’a pas pu vérifier ce vol.");
-  let rows = Array.isArray(payload.data) ? payload.data : [];
-  if (rows.length === 0) {
-    const futureUrl = new URL("https://api.apilayer.net/aviationstack/v1/flightsFuture");
-    for (const [keyName, value] of url.searchParams.entries()) futureUrl.searchParams.set(keyName, value);
-    response = await fetch(futureUrl);
-    if (response.ok) {
-      payload = await response.json();
-      rows = Array.isArray(payload.data) ? payload.data : [];
-    }
+  url.searchParams.set("limit", "100");
+  if (isFutureDate) {
+    // Future schedules are queried by airport + arrival type + date; then
+    // match the requested flight number in the returned arrivals.
+    url.searchParams.set("iataCode", "CMN");
+    url.searchParams.set("type", "arrival");
+    url.searchParams.set("date", flightDate);
+  } else {
+    url.searchParams.set("flight_number", flightNumber);
+    url.searchParams.set("flight_date", flightDate);
+    url.searchParams.set("arr_iata", "CMN");
   }
+  const response = await fetch(url);
+  if (!response.ok) fail("unavailable", "Le service de suivi des vols est momentanément indisponible.");
+  const payload = await response.json();
+  if (payload.error) fail("unavailable", "Le fournisseur de vols n’a pas pu vérifier ce vol.");
+  const rows = Array.isArray(payload.data) ? payload.data : [];
   const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || row.flight?.iataNumber || row.flight?.iataCode || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || row.arrival?.iataCode || "").toUpperCase() === "CMN");
   if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
   const arrivalRaw = match.arrival?.estimated || match.arrival?.scheduled || match.arrival?.actual || match.arrival?.estimatedTime || match.arrival?.scheduledTime || match.arrival?.actualTime || null;
