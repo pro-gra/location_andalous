@@ -417,9 +417,28 @@ exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (r
     return null;
   };
 
+  const normalizeOagDate = (...values) => {
+    for (const value of values) {
+      if (typeof value !== "string") continue;
+      const raw = value.trim();
+      const match = /^(\\d{4}-\\d{2}-\\d{2})/.exec(raw);
+      if (match) return match[1];
+    }
+    return null;
+  };
+
   const candidates = rows.map((row) => ({
     row,
-    arrivalDate: row.arrival?.date?.local,
+    // OAG v2's documented schedule field is arrival.date.local. Keep
+    // compatible fallbacks for date-only / ISO timestamp variants.
+    arrivalDate: normalizeOagDate(
+      row.arrival?.date?.local,
+      row.arrival?.date?.utc,
+      row.arrival?.date,
+      row.arrival?.dateUtc,
+      row.arrival?.scheduledTime?.local,
+      row.arrival?.scheduledTime,
+    ),
     arrivalLocalTime: normalizeOagTime(row.arrival?.time?.local),
   })).filter(({ row, arrivalDate, arrivalLocalTime }) => {
     const carrier = String(row.carrier?.iata || "").toUpperCase();
