@@ -438,7 +438,8 @@ exports.submitBookingRequest = onCall(async (request) => {
   if (isAirportDelivery) {
     if (!flightArrivalDateTime || Number.isNaN(new Date(flightArrivalDateTime).getTime())) fail("invalid-argument", "Indiquez la date et l’heure d’arrivée à l’aéroport.");
     const arrival = new Date(flightArrivalDateTime);
-    const localHour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(arrival));
+    const localTimeMatch = /T(\\d{2}):(\\d{2})/.exec(flightArrivalDateTime);
+    const localHour = localTimeMatch ? Number(localTimeMatch[1]) : Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Casablanca", hour: "2-digit", hourCycle: "h23" }).format(arrival));
     const pricing = await readAirportServicePricing();
     const dayStartHour = Number(pricing.dayStartsAt.slice(0, 2));
     const nightStartHour = Number(pricing.nightStartsAt.slice(0, 2));
