@@ -3,6 +3,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
+const { defineSecret } = require("firebase-functions/params");
+const AVIATIONSTACK_API_KEY = defineSecret("AVIATIONSTACK_API_KEY");
 
 initializeApp();
 setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
