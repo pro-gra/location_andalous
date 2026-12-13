@@ -372,7 +372,11 @@ exports.updateAirportServicePricing = onCall(async (request) => {
   const dayStartsAt = cleanText(request.data?.dayStartsAt, 5) || "08:00";
   const nightStartsAt = cleanText(request.data?.nightStartsAt, 5) || "22:00";
   const validTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if (!Number.isFinite(dayPriceMad) || dayPriceMad < 0 || dayPriceMad > 20000 || !Number.isFinite(nightPriceMad) || nightPriceMad < 0 || nightPriceMad > 20000 || !validTime(dayStartsAt) || !validTime(nightStartsAt) || dayStartsAt === nightStartsAt) fail("invalid-argument", "Configurez des tarifs valides et deux horaires différents.");
+  const dayStartMinutes = Number(dayStartsAt.slice(0, 2)) * 60 + Number(dayStartsAt.slice(3, 5));
+  const nightStartMinutes = Number(nightStartsAt.slice(0, 2)) * 60 + Number(nightStartsAt.slice(3, 5));
+  if (!Number.isFinite(dayPriceMad) || dayPriceMad < 0 || dayPriceMad > 20000 || !Number.isFinite(nightPriceMad) || nightPriceMad < 0 || nightPriceMad > 20000 || !validTime(dayStartsAt) || !validTime(nightStartsAt) || dayStartMinutes >= nightStartMinutes) {
+    fail("invalid-argument", "Le début du jour doit être avant le début de la nuit, avec deux tarifs valides.");
+  }
   const pricing = { dayPriceMad, nightPriceMad, dayStartsAt, nightStartsAt, updatedAt: Timestamp.now(), updatedBy: admin.uid };
   await db.collection("settings").doc("airportServicePricing").set(pricing, { merge: true });
   return { success: true, airportServicePricing: pricing };
