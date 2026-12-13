@@ -327,7 +327,46 @@ exports.initializeAgencyData = onCall(async (request) => {
   return { success: true, modelCount: PUBLIC_MODELS.length, vehicleCount: INITIAL_VEHICLES.length };
 });
 
-exports.getPublicRentalPricing = onCall(async () => ({ discountTiers: await readRentalDiscounts() }));
+exports.getPublicRentalPricing = onCall(async () => ({
+  discountTiers: await readRentalDiscounts(),
+  airportServicePricing: await readAirportServicePricing(),
+}));
+
+exports.lookupAirportFlight = onCall({ secrets: [AVIATIONSTACK_API_KEY] }, async (request) => {
+  const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\s+/g, "");
+  const flightDate = cleanText(request.data?.flightDate, 10);
+  if (!/^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) fail("invalid-argument", "Numéro de vol invalide.");
+  parseDate(flightDate, "date d’arrivée");
+  const key = AVIATIONSTACK_API_KEY.value();
+  if (!key) return { configured: false, found: false, message: "La recherche automatique des vols n’est pas configurée. Saisissez l’heure d’arrivée manuellement." };
+  const url = new URL("https://api.aviationstack.com/v1/flights");
+  url.searchParams.set("access_key", key);
+  url.searchParams.set("flight_number", flightNumber);
+  url.searchParams.set("flight_date", flightDate);
+  url.searchParams.set("arr_iata", "CMN");
+  url.searchParams.set("limit", "10");
+  const response = await fetch(url);
+  if (!response.ok) fail("unavailable", "Le service de suivi des vols est momentanément indisponible.");
+  const payload = await response.json();
+  if (payload.error) fail("unavailable", "Le fournisseur de vols n’a pas pu vérifier ce vol.");
+  const rows = Array.isArray(payload.data) ? payload.data : [];
+  const match = rows.find((row) => String(row.flight?.iata || row.flight?.number || "").toUpperCase().replace(/\s+/g, "") === flightNumber && String(row.arrival?.iata || "").toUpperCase() === "CMN") || rows[0];
+  if (!match) return { configured: true, found: false, message: "Vol introuvable pour cette date à l’aéroport Mohammed V. Vérifiez le numéro ou saisissez l’heure manuellement." };
+  return { configured: true, found: true, flightNumber: match.flight?.iata || flightNumber, airline: match.airline?.name || null, flightStatus: match.flight_status || null, departureAirport: match.departure?.airport || null, departureIata: match.departure?.iata || null, arrivalAirport: match.arrival?.airport || "Aéroport Mohammed V", arrivalIata: match.arrival?.iata || "CMN", arrivalTerminal: match.arrival?.terminal || null, arrivalGate: match.arrival?.gate || null, scheduledArrival: match.arrival?.scheduled || null, estimatedArrival: match.arrival?.estimated || null, actualArrival: match.arrival?.actual || null, dataSource: "Aviationstack", checkedAt: new Date().toISOString() };
+});
+
+exports.updateAirportServicePricing = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const dayPriceMad = Number(request.data?.dayPriceMad);
+  const nightPriceMad = Number(request.data?.nightPriceMad);
+  const dayStartsAt = cleanText(request.data?.dayStartsAt, 5) || "08:00";
+  const nightStartsAt = cleanText(request.data?.nightStartsAt, 5) || "22:00";
+  const validTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!Number.isFinite(dayPriceMad) || dayPriceMad < 0 || dayPriceMad > 20000 || !Number.isFinite(nightPriceMad) || nightPriceMad < 0 || nightPriceMad > 20000 || !validTime(dayStartsAt) || !validTime(nightStartsAt) || dayStartsAt === nightStartsAt) fail("invalid-argument", "Configurez des tarifs valides et deux horaires différents.");
+  const pricing = { dayPriceMad, nightPriceMad, dayStartsAt, nightStartsAt, updatedAt: Timestamp.now(), updatedBy: admin.uid };
+  await db.collection("settings").doc("airportServicePricing").set(pricing, { merge: true });
+  return { success: true, airportServicePricing: pricing };
+});
 
 exports.submitBookingRequest = onCall(async (request) => {
   const data = request.data || {};
