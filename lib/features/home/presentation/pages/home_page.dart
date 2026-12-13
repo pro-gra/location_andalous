@@ -396,7 +396,7 @@ class _HomePageState extends State<HomePage> {
             ])),
           ]),
           const SizedBox(height: 20),
-          _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', onTap: () {}),
+          _BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: _airportPickup ? 'Aéroport Mohammed V' : 'Mohammedia', onTap: () {}),
           const SizedBox(height: 10),
           LayoutBuilder(builder: (context, constraints) {
             final stacked = constraints.maxWidth < 420;
@@ -473,6 +473,10 @@ class _HomePageState extends State<HomePage> {
                   rangeEndTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
                 ),
                 onRangeSelected: (start, end, focusedDay) => setState(() {
+                  if (start != _rangeStart && _airportPickup) {
+                    _flightInfo = null;
+                    _airportArrivalTime = null;
+                  }
                   _rangeStart = start;
                   _rangeEnd = end;
                   _focusedDay = focusedDay;
