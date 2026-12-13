@@ -358,9 +358,9 @@ class _HomePageState extends State<HomePage> {
       padding: EdgeInsets.all(compact ? 17 : 22),
       decoration: BoxDecoration(
         // Soft glass effect: let the hero photograph show through the booking panel.
-        color: Colors.white.withValues(alpha: .78),
+        color: Colors.white.withValues(alpha: .58),
         borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: Colors.white.withValues(alpha: .58)),
+        border: Border.all(color: Colors.white.withValues(alpha: .38)),
         boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 42, offset: Offset(0, 18))],
       ),
       child: Column(
@@ -369,7 +369,7 @@ class _HomePageState extends State<HomePage> {
           Row(children: [
             Container(
               width: 42, height: 42,
-              decoration: BoxDecoration(color: const Color(0xFFF3EBDD), borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .34), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: .42))),
               child: const Icon(Icons.event_available_rounded, color: AppColors.brassDeep, size: 21),
             ),
             const SizedBox(width: 12),
@@ -401,7 +401,7 @@ class _HomePageState extends State<HomePage> {
           if (showCalendar) ...[
             Container(
               padding: EdgeInsets.all(compact ? 7 : 12),
-              decoration: BoxDecoration(color: const Color(0xFFF7F5F0), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFECE7DE))),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .28), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .42))),
               child: TableCalendar(
                 firstDay: DateTime.now(),
                 lastDay: DateTime.now().add(const Duration(days: 730)),
@@ -458,7 +458,7 @@ class _HomePageState extends State<HomePage> {
               onPressed: () => setState(() => _calendarExpanded = true),
               icon: const Icon(Icons.calendar_month_rounded, size: 17),
               label: Text(_t('Ouvrir le calendrier', 'Open calendar', 'افتح التقويم')),
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.forestDeep, side: const BorderSide(color: Color(0xFFD8CDBB)), minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: OutlinedButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .16), foregroundColor: AppColors.forestDeep, side: BorderSide(color: Colors.white.withValues(alpha: .58)), minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             ),
             const SizedBox(height: 12),
           ],
@@ -481,8 +481,9 @@ class _HomePageState extends State<HomePage> {
     icon: const Icon(Icons.search_rounded, size: 18),
     label: Text(_t('Voir les voitures', 'Find cars', 'اعثر على سيارة')),
     style: FilledButton.styleFrom(
-      backgroundColor: AppColors.forestDeep,
+      backgroundColor: AppColors.forestDeep.withValues(alpha: .70),
       foregroundColor: Colors.white,
+      elevation: 0,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
       textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
@@ -1184,7 +1185,7 @@ class _BookingField extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xFFF6F4EF),
+    color: Colors.white.withValues(alpha: .30),
     borderRadius: BorderRadius.circular(14),
     child: InkWell(
       onTap: onTap,
