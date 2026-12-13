@@ -144,7 +144,17 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ..sort((a, b) => (b['minDays'] as num).compareTo(a['minDays'] as num));
     final percent = tiers.isEmpty ? 0.0 : (tiers.first['percent'] as num).toDouble();
     final discount = (subtotal * percent / 100).round();
-    final total = subtotal - discount;
+    var airportFee = 0;
+    String? airportPeriod;
+    if (_delivery == 'Aéroport Mohammed V' && _airportArrivalTime.text.contains(':')) {
+      final hour = int.tryParse(_airportArrivalTime.text.split(':').first) ?? 12;
+      final dayStart = int.tryParse((_airportPricing['dayStartsAt'] ?? '08:00').toString().split(':').first) ?? 8;
+      final nightStart = int.tryParse((_airportPricing['nightStartsAt'] ?? '22:00').toString().split(':').first) ?? 22;
+      final isDay = dayStart < nightStart ? hour >= dayStart && hour < nightStart : hour >= dayStart || hour < nightStart;
+      airportPeriod = isDay ? 'jour' : 'nuit';
+      airportFee = ((isDay ? _airportPricing['dayPriceMad'] : _airportPricing['nightPriceMad']) as num?)?.round() ?? (isDay ? 250 : 350);
+    }
+    final total = subtotal - discount + airportFee;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 14),
@@ -157,6 +167,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
         Row(children: [const Expanded(child: Text('Durée')), Text('$days jour(s)')]),
         Row(children: [const Expanded(child: Text('Sous-total')), Text('$subtotal MAD')]),
         if (percent > 0) Row(children: [Expanded(child: Text('Remise longue durée ($percent %)')), Text('- $discount MAD', style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800))]),
+        if (airportFee > 0) Row(children: [Expanded(child: Text('Livraison aéroport · $airportPeriod')), Text('$airportFee MAD')]),
         const Divider(height: 18),
         Row(children: [const Expanded(child: Text('TOTAL ESTIMÉ', style: TextStyle(fontWeight: FontWeight.w900))), Text('$total MAD', style: const TextStyle(fontSize: 20, color: AppColors.forestDeep, fontWeight: FontWeight.w900))]),
         const SizedBox(height: 5),
