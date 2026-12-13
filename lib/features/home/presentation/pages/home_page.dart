@@ -34,7 +34,8 @@ class _HomePageState extends State<HomePage> {
   final _fleetKey = GlobalKey();
   final _bookingKey = GlobalKey();
   final _footerKey = GlobalKey();
-  DateTime _focusedDay = DateTime.now();
+  DateTime _focusedDay = DateUtils.dateOnly(DateTime.now());
+  DateTime get _calendarToday => DateUtils.dateOnly(DateTime.now());
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
   // Free units per model for the searched dates (absent = unknown).
@@ -529,9 +530,18 @@ class _HomePageState extends State<HomePage> {
               padding: EdgeInsets.all(compact ? 7 : 12),
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: .28), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white.withValues(alpha: .42))),
               child: TableCalendar(
-                firstDay: _airportPickup && _rangeStart != null ? _rangeStart!.add(const Duration(days: 1)) : DateTime.now(),
-                lastDay: DateTime.now().add(const Duration(days: 730)),
-                focusedDay: _airportPickup && _rangeStart != null && _focusedDay.isBefore(_rangeStart!.add(const Duration(days: 1))) ? _rangeStart!.add(const Duration(days: 1)) : (_focusedDay.isBefore(DateTime.now()) ? DateTime.now() : _focusedDay),
+                firstDay: _airportPickup && _rangeStart != null ? DateUtils.dateOnly(_rangeStart!.add(const Duration(days: 1))) : _calendarToday,
+                lastDay: _calendarToday.add(const Duration(days: 730)),
+                focusedDay: (() {
+                  final first = _airportPickup && _rangeStart != null
+                      ? DateUtils.dateOnly(_rangeStart!.add(const Duration(days: 1)))
+                      : _calendarToday;
+                  final last = _calendarToday.add(const Duration(days: 730));
+                  final focused = DateUtils.dateOnly(_focusedDay);
+                  if (focused.isBefore(first)) return first;
+                  if (focused.isAfter(last)) return last;
+                  return focused;
+                })(),
                 calendarFormat: CalendarFormat.month,
                 rowHeight: compact ? 37 : 39,
                 daysOfWeekHeight: 25,
