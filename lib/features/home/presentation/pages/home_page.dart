@@ -126,7 +126,6 @@ class _HomePageState extends State<HomePage> {
               slivers: [
             SliverToBoxAdapter(child: _buildNavigation(context)),
             SliverToBoxAdapter(child: _buildHeroAndCalendar(context)),
-            SliverToBoxAdapter(child: _buildExperienceStrip(context)),
             if (_hasSearched)
               SliverToBoxAdapter(child: _buildFleetWithLiveRates(context, models)),
             if (_siteContent['showServices'] != false) SliverToBoxAdapter(child: Reveal(child: _buildServices(context))),
@@ -262,78 +261,6 @@ class _HomePageState extends State<HomePage> {
         ),
         _heroContent(compact),
       ],
-    );
-  }
-
-  Widget _buildExperienceStrip(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 760;
-    final items = [
-      (Icons.verified_user_outlined, _t('Réservation accompagnée', 'Booking support', 'مواكبة الحجز'), _t('Une équipe à vos côtés à chaque étape.', 'Our team guides you at every step.', 'فريقنا يرافقك في كل خطوة.')),
-      (Icons.directions_car_filled_outlined, _t('Flotte soigneusement suivie', 'Carefully maintained fleet', 'أسطول تتم العناية به'), _t('Des véhicules préparés avant votre départ.', 'Vehicles prepared before your journey.', 'سيارات مجهزة قبل انطلاقك.')),
-      (Icons.location_on_outlined, _t('Basés à Mohammedia', 'Based in Mohammedia', 'مقرنا بالمحمدية'), _t('Un point de départ simple et pratique.', 'A simple, convenient starting point.', 'نقطة انطلاق سهلة ومريحة.')),
-      (Icons.local_shipping_outlined, _t('Livraison à Mohammedia', 'Delivery in Mohammedia', 'التوصيل بالمحمدية'), _t('La livraison est offerte dans notre ville.', 'Delivery is complimentary in our city.', 'التوصيل مجاني داخل مدينتنا.')),
-    ];
-    return Container(
-      color: const Color(0xFFF8F6F1),
-      padding: EdgeInsets.fromLTRB(compact ? 18 : 30, compact ? 22 : 0, compact ? 18 : 30, compact ? 28 : 34),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1260),
-          child: Transform.translate(
-            offset: compact ? Offset.zero : const Offset(0, -25),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 26, vertical: compact ? 18 : 22),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFECE6DA)),
-                boxShadow: const [BoxShadow(color: Color(0x100F2B24), blurRadius: 28, offset: Offset(0, 12))],
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns = constraints.maxWidth >= 900 ? 4 : constraints.maxWidth >= 520 ? 2 : 1;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: items.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: 16,
-                      mainAxisSpacing: compact ? 15 : 8,
-                      mainAxisExtent: compact ? 76 : 72,
-                    ),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(color: const Color(0xFFF4EEE2), borderRadius: BorderRadius.circular(14)),
-                            child: Icon(item.$1, color: AppColors.brassDeep, size: 21),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(item.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.forestDeep, fontSize: 12, fontWeight: FontWeight.w900, height: 1.2)),
-                                const SizedBox(height: 4),
-                                Text(item.$3, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 10, height: 1.35)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
