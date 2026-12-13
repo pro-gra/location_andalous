@@ -18,6 +18,8 @@ void main() {
     expect(find.text('MG ZS'), findsNothing);
     expect(find.text('Economy'), findsNothing);
     expect(find.text('SUV'), findsNothing);
+    expect(find.text('DÉPART'), findsOneWidget);
+    expect(find.text('RETOUR'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('COMMENT ÇA MARCHE'),
       600,
@@ -25,7 +27,5 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('COMMENT ÇA MARCHE'), findsOneWidget);
-    expect(find.text('DÉPART'), findsOneWidget);
-    expect(find.text('RETOUR'), findsOneWidget);
   });
 }
