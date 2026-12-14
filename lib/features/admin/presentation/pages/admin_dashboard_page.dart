@@ -274,9 +274,26 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
           ] else if (status == 'active') ...[
             const SizedBox(height: 12),
-            FilledButton.tonal(
-              onPressed: () => _processBooking(booking, 'completed'),
-              child: const Text('Clôturer la location'),
+            Wrap(
+              spacing: 9,
+              runSpacing: 9,
+              children: [
+                FilledButton.tonal(
+                  onPressed: () => _extendBooking(booking),
+                  child: const Text('Prolonger la location'),
+                ),
+                OutlinedButton(
+                  onPressed: () => _processBooking(booking, 'completed'),
+                  child: const Text('Clôturer la location'),
+                ),
+              ],
+            ),
+          ] else if (status == 'confirmed') ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _extendBooking(booking),
+              icon: const Icon(Icons.event_available_outlined, size: 17),
+              label: const Text('Prolonger la location'),
             ),
           ],
         ],
@@ -292,6 +309,44 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       Text(value, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
     ],
   );
+
+  Future<void> _extendBooking(Map<String, dynamic> booking) async {
+    final currentText = booking['endDate']?.toString();
+    final currentEnd = currentText == null ? null : DateTime.tryParse(currentText);
+    if (currentEnd == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Date de retour actuelle invalide.')));
+      return;
+    }
+    final firstAllowed = DateTime(currentEnd.year, currentEnd.month, currentEnd.day + 1);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: firstAllowed,
+      firstDate: firstAllowed,
+      lastDate: DateTime(firstAllowed.year, firstAllowed.month, firstAllowed.day + 90),
+      helpText: 'Nouvelle date de retour',
+      confirmText: 'Vérifier et prolonger',
+      cancelText: 'Annuler',
+    );
+    if (picked == null || !mounted) return;
+    final date = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    try {
+      final result = await FirebaseFunctions.instanceFor(region: 'europe-west1')
+          .httpsCallable('adminExtendBooking')
+          .call({'bookingId': booking['id'], 'newEndDate': date});
+      if (!mounted) return;
+      final data = Map<String, dynamic>.from(result.data as Map);
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Location prolongée jusqu’au ${data['endDate']} · Nouveau total : ${data['estimatedTotalMad']} MAD'),
+      ));
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Prolongation impossible.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible de prolonger cette location.')));
+    }
+  }
 
   Future<void> _printContract(Map<String, dynamic> booking) async {
     try {
