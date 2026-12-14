@@ -232,7 +232,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildNavigation(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 1450;
+        final compact = constraints.maxWidth < 1180;
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.cream,
@@ -282,23 +282,16 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ] else
-                    PopupMenuButton<String>(
-                      tooltip: _t('Menu', 'Menu', 'القائمة'),
-                      icon: const Icon(Icons.menu_rounded, color: AppColors.ink),
-                      onSelected: (value) {
-                        if (value == 'bookings') context.go('/my-bookings');
-                        if (value == 'fleet') _scrollToFleet();
-                        if (value == 'find') _scrollToBooking();
-                        if (value == 'contact') _scrollToFooter();
-                        if (value == 'lang') _showLanguageMenu();
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(value: 'find', child: Text(_t('Trouver une voiture', 'Find a car', 'ابحث عن سيارة'))),
-                        PopupMenuItem(value: 'fleet', child: Text(_t('Nos voitures', 'Our cars', 'سياراتنا'))),
-                        PopupMenuItem(value: 'bookings', child: Text(_t('Mes réservations', 'My bookings', 'حجوزاتي'))),
-                        PopupMenuItem(value: 'contact', child: Text(_t('Contact', 'Contact', 'اتصل بنا'))),
-                        PopupMenuItem(value: 'lang', child: Text(_t('Langue / Currency', 'Language / Currency', 'اللغة / العملة'))),
-                      ],
+                    IconButton(
+                      tooltip: _t('Ouvrir le menu', 'Open menu', 'افتح القائمة'),
+                      onPressed: _showMobileNavigationMenu,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.paleGreen,
+                        foregroundColor: AppColors.forest,
+                        fixedSize: const Size(48, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
+                      icon: const Icon(Icons.menu_rounded, size: 25),
                     ),
                 ],
               ),
@@ -922,6 +915,94 @@ class _HomePageState extends State<HomePage> {
         constraints: const BoxConstraints(maxWidth: 1220),
         child: compact ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [intro, const SizedBox(height: 28), coverage]) : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: intro), const SizedBox(width: 54), Expanded(child: coverage)]),
       )),
+    );
+  }
+
+  Future<void> _showMobileNavigationMenu() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: AppColors.cream,
+      isScrollControlled: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('AUTO LOCATION ANDALOUSS', style: TextStyle(color: AppColors.ink, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: Text(_t('Fermer', 'Close', 'إغلاق')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _mobileMenuTile(sheetContext, Icons.search_rounded, _t('Trouver une voiture', 'Find a car', 'ابحث عن سيارة'), 'find', emphasized: true),
+            _mobileMenuTile(sheetContext, Icons.directions_car_outlined, _t('Nos voitures', 'Our cars', 'سياراتنا'), 'fleet'),
+            _mobileMenuTile(sheetContext, Icons.receipt_long_outlined, _t('Mes réservations', 'My bookings', 'حجوزاتي'), 'bookings'),
+            _mobileMenuTile(sheetContext, Icons.support_agent_outlined, _t('Contact', 'Contact', 'اتصل بنا'), 'contact'),
+            const Divider(height: 18),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              leading: const Icon(Icons.language_rounded, color: AppColors.green),
+              title: Text(_t('Langue et devise', 'Language and currency', 'اللغة والعملة'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('$_language  ·  $_currency'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.pop(sheetContext, 'preferences'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'find':
+        _scrollToBooking();
+      case 'fleet':
+        _scrollToFleet();
+      case 'bookings':
+        context.go('/my-bookings');
+      case 'contact':
+        _scrollToFooter();
+      case 'preferences':
+        _showLanguageMenu();
+    }
+  }
+
+  Widget _mobileMenuTile(
+    BuildContext sheetContext,
+    IconData icon,
+    String label,
+    String action, {
+    bool emphasized = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        tileColor: emphasized ? AppColors.paleGreen : Colors.transparent,
+        leading: Icon(icon, color: emphasized ? AppColors.forest : AppColors.brass),
+        title: Text(label, style: TextStyle(color: AppColors.ink, fontWeight: emphasized ? FontWeight.w900 : FontWeight.w600)),
+        trailing: const Icon(Icons.arrow_forward_rounded, size: 17, color: AppColors.muted),
+        onTap: () => Navigator.pop(sheetContext, action),
+      ),
     );
   }
 
