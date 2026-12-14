@@ -322,11 +322,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       return;
     }
     final firstAllowed = DateTime(currentEnd.year, currentEnd.month, currentEnd.day + 1);
+    final startText = booking['startDate']?.toString();
+    final rentalStart = startText == null ? null : DateTime.tryParse(startText);
+    if (rentalStart == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Date de début de location invalide.')));
+      return;
+    }
+    final lastAllowed = DateTime(rentalStart.year, rentalStart.month, rentalStart.day + 90);
+    if (firstAllowed.isAfter(lastAllowed)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('La durée maximale de 90 jours est déjà atteinte.')));
+      return;
+    }
     final picked = await showDatePicker(
       context: context,
       initialDate: firstAllowed,
       firstDate: firstAllowed,
-      lastDate: DateTime(firstAllowed.year, firstAllowed.month, firstAllowed.day + 90),
+      lastDate: lastAllowed,
       helpText: 'Nouvelle date de retour',
       confirmText: 'Vérifier et prolonger',
       cancelText: 'Annuler',
