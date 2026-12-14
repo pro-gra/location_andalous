@@ -268,9 +268,20 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
           ] else if (status == 'confirmed') ...[
             const SizedBox(height: 12),
-            FilledButton.tonal(
-              onPressed: () => _processBooking(booking, 'active'),
-              child: const Text('Remettre les clés · démarrer la location'),
+            Wrap(
+              spacing: 9,
+              runSpacing: 9,
+              children: [
+                FilledButton.tonal(
+                  onPressed: () => _processBooking(booking, 'active'),
+                  child: const Text('Remettre les clés · démarrer la location'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _extendBooking(booking),
+                  icon: const Icon(Icons.event_available_outlined, size: 17),
+                  label: const Text('Prolonger la location'),
+                ),
+              ],
             ),
           ] else if (status == 'active') ...[
             const SizedBox(height: 12),
@@ -287,13 +298,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   child: const Text('Clôturer la location'),
                 ),
               ],
-            ),
-          ] else if (status == 'confirmed') ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _extendBooking(booking),
-              icon: const Icon(Icons.event_available_outlined, size: 17),
-              label: const Text('Prolonger la location'),
             ),
           ],
         ],
