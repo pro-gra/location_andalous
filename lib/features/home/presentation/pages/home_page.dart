@@ -974,14 +974,19 @@ class _HomePageState extends State<HomePage> {
     switch (action) {
       case 'find':
         _scrollToBooking();
+        break;
       case 'fleet':
         _scrollToFleet();
+        break;
       case 'bookings':
         context.go('/my-bookings');
+        break;
       case 'contact':
         _scrollToFooter();
+        break;
       case 'preferences':
         _showLanguageMenu();
+        break;
     }
   }
 
