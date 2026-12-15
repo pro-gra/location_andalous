@@ -187,6 +187,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     SliverToBoxAdapter(child: _buildHero(context)),
                     SliverToBoxAdapter(child: _buildTrustStrip(context)),
+                    SliverToBoxAdapter(child: _buildEditorialStatement(context)),
                     if (_hasSearched) SliverToBoxAdapter(child: _liveModels(fallbackModels, (models) => _buildResults(context, models))),
                     SliverToBoxAdapter(child: Reveal(child: _liveModels(fallbackModels, (models) => _buildFleetPreview(context, models, discounts)))),
                     SliverToBoxAdapter(child: Reveal(child: _liveModels(fallbackModels, (models) => _buildSimulator(context, models, discounts)))),
@@ -264,9 +265,9 @@ class _HomePageState extends State<HomePage> {
     final full = width >= 1120;
     final compact = width < 700;
     return Material(
-      color: AppColors.cream,
+      color: Colors.white,
       child: Container(
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.hairline))),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE5E5E5)))),
         padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 30),
         child: Center(
           child: ConstrainedBox(
@@ -417,7 +418,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildHero(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 760;
     final heroUrl = _siteContent['heroImageUrl'];
-    final fallback = const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [AppColors.forest, AppColors.forestDeep])));
+    final fallback = const DecoratedBox(decoration: BoxDecoration(color: Color(0xFF171717)));
     Widget asset() => Image.asset(_heroAsset, fit: BoxFit.cover, alignment: const Alignment(0, 0.35), filterQuality: FilterQuality.high, errorBuilder: (_, __, ___) => fallback);
 
     return Stack(children: [
@@ -439,7 +440,7 @@ class _HomePageState extends State<HomePage> {
       const Positioned.fill(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x990F2B24), Color(0x660F2B24), Color(0xDD0F2B24)], stops: [0, 0.45, 1]),
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Color(0x22000000), Color(0xC9000000)], stops: [0, 0.45, 1]),
           ),
         ),
       ),
@@ -458,7 +459,7 @@ class _HomePageState extends State<HomePage> {
               Text(
                 _siteT('heroTitle', 'Louez une voiture au Maroc.\nSimple et fiable.', 'Rent a car in Morocco.\nSimple and reliable.', 'استأجر سيارة في المغرب.\nبكل سهولة وثقة.'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: compact ? 32 : 62, height: 1.08, letterSpacing: tracking(context, compact ? -.8 : -2.2), fontWeight: FontWeight.w900, shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))]),
+                style: TextStyle(color: Colors.white, fontSize: compact ? 42 : 78, height: 0.98, letterSpacing: tracking(context, compact ? -1.2 : -3.4), fontWeight: FontWeight.w900, shadows: const [Shadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 5))]),
               ),
               SizedBox(height: compact ? 12 : 18),
               ConstrainedBox(
@@ -480,7 +481,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildBookingPanel() {
     final compact = MediaQuery.sizeOf(context).width < 900;
-    final label = Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: Colors.white.withValues(alpha: .8), fontSize: 10, letterSpacing: tracking(context, 1.6), fontWeight: FontWeight.w900));
+    final label = Text(_t('ORGANISEZ VOTRE LOCATION', 'PLAN YOUR RENTAL', 'خطط لرحلتك'), style: TextStyle(color: const Color(0xFF555555), fontSize: 10, letterSpacing: tracking(context, 1.6), fontWeight: FontWeight.w900));
 
     final place = BookingField(icon: Icons.location_on_outlined, label: _t('LIEU DE PRISE EN CHARGE', 'PICK-UP LOCATION', 'مكان الاستلام'), value: 'Mohammedia', showArrow: false, onTap: () {});
     void toggleCalendar() => setState(() => _calendarExpanded = !_calendarExpanded);
@@ -523,9 +524,9 @@ class _HomePageState extends State<HomePage> {
       key: _bookingKey,
       padding: EdgeInsets.all(compact ? 14 : 18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.2),
+        color: Colors.white.withValues(alpha: 0.97),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: Colors.white, width: 1),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 35, offset: Offset(0, 14))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -596,7 +597,7 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.search_rounded, size: 19),
         label: Text(_t('Voir les voitures', 'Find cars', 'اعثر على سيارة')),
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brass,
+          backgroundColor: const Color(0xFF111111),
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -639,6 +640,60 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+
+  /// Editorial brand statement. Visual-only; booking state and fleet data stay unchanged.
+  Widget _buildEditorialStatement(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 760;
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFF111111),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 22 : 48, vertical: compact ? 58 : 92),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1220),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 34, height: 1, color: Colors.white70),
+              const SizedBox(width: 12),
+              Text(_t('L’ESPRIT ANDALOUSS', 'THE ANDALOUSS SPIRIT', 'روح الأندلس'),
+                style: const TextStyle(color: Color(0xFFBDBDBD), fontSize: 10, letterSpacing: 2.2, fontWeight: FontWeight.w800)),
+            ]),
+            SizedBox(height: compact ? 28 : 42),
+            Text(_t('La liberté commence\\npar la route.', 'Freedom begins\\nwith the open road.', 'تبدأ الحرية\\nعلى الطريق.'),
+              style: TextStyle(color: Colors.white, fontSize: compact ? 43 : 76, height: 0.98,
+                letterSpacing: tracking(context, compact ? -1.5 : -3.2), fontWeight: FontWeight.w900)),
+            SizedBox(height: compact ? 22 : 30),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Text(_t(
+                'Une expérience de location pensée pour aller à l’essentiel : des voitures soigneusement préparées, des conditions claires et une équipe à vos côtés.',
+                'A car-rental experience designed around what matters: carefully prepared vehicles, clear terms and a real team by your side.',
+                'تجربة تأجير تركز على ما يهم: سيارات مجهزة بعناية، شروط واضحة وفريق يرافقك.'),
+                style: const TextStyle(color: Color(0xFFB8B8B8), fontSize: 15, height: 1.8)),
+            ),
+            SizedBox(height: compact ? 38 : 58),
+            Container(height: 1, color: const Color(0xFF454545)),
+            const SizedBox(height: 24),
+            Wrap(spacing: compact ? 28 : 70, runSpacing: 24, children: [
+              _editorialStat('01', _t('Choisissez vos dates', 'Choose your dates', 'اختر تواريخك')),
+              _editorialStat('02', _t('Trouvez votre voiture', 'Find your car', 'اعثر على سيارتك')),
+              _editorialStat('03', _t('Prenez la route', 'Hit the road', 'انطلق في الطريق')),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _editorialStat(String number, String label) => SizedBox(
+    width: 220,
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(number, style: const TextStyle(color: Color(0xFF888888), fontSize: 12, fontWeight: FontWeight.w800)),
+      const SizedBox(width: 14),
+      Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700, height: 1.4))),
+    ]),
+  );
 
   // ---------------------------------------------------------------------------
   // Cars
