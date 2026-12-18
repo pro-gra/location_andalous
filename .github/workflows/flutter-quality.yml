@@ -2,9 +2,9 @@ name: Flutter quality checks
 
 on:
   push:
-    branches: [feat/flutter-architecture-foundation, feat/whatsapp-discounts-signatures-reviews]
+    branches: [feat/flutter-architecture-foundation, feat/whatsapp-discounts-signatures-reviews, feat/fleet-register-invoices-airport-flow]
   pull_request:
-    branches: [feat/flutter-architecture-foundation]
+    branches: [feat/flutter-architecture-foundation, feat/whatsapp-discounts-signatures-reviews]
 
 jobs:
   web:
