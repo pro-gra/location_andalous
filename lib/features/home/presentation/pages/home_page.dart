@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../booking/presentation/pages/car_booking_page.dart' show CarBookingPage;
@@ -215,6 +216,7 @@ class _HomePageState extends State<HomePage> {
             if (_siteContent['showHowItWorks'] != false) SliverToBoxAdapter(child: Reveal(child: _buildHowItWorks(context))),
             if (_siteContent['showShowcase'] != false) SliverToBoxAdapter(child: Reveal(child: _buildMoroccoShowcase(context))),
             if (_siteContent['showDelivery'] != false) SliverToBoxAdapter(child: Reveal(child: _buildDeliveryCoverage(context))),
+            SliverToBoxAdapter(child: Reveal(child: _buildAgencyLocation(context))),
             if (_siteContent['showFaq'] != false) SliverToBoxAdapter(child: Reveal(child: _buildFaq(context))),
             if (_siteContent['showTrust'] != false) SliverToBoxAdapter(child: Reveal(child: _buildTrustSection(context))),
             SliverToBoxAdapter(child: const CustomerReviewsSection()),
@@ -915,6 +917,257 @@ class _HomePageState extends State<HomePage> {
         constraints: const BoxConstraints(maxWidth: 1220),
         child: compact ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [intro, const SizedBox(height: 28), coverage]) : Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: intro), const SizedBox(width: 54), Expanded(child: coverage)]),
       )),
+    );
+  }
+
+  Future<void> _openAgencyLocation() async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/AUTO%20Location%20Andalouss/@33.664310455322266,-7.398351192474365,17z?hl=en',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Widget _buildAgencyLocation(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 820;
+    return Container(
+      color: AppColors.cream,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 20 : 30,
+        vertical: compact ? 58 : 78,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1220),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: const Color(0xFFE8E1D5)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x100F2B24),
+                  blurRadius: 28,
+                  offset: Offset(0, 12),
+                ),
+              ],
+            ),
+            child: compact
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _agencyMapVisual(compact: compact),
+                      _agencyAddressContent(compact),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(flex: 11, child: _agencyMapVisual(compact: compact)),
+                      Expanded(flex: 9, child: _agencyAddressContent(compact)),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _agencyMapVisual({required bool compact}) {
+    return Container(
+      height: compact ? 230 : 360,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE7E4DA), Color(0xFFD6DED4), Color(0xFFBFCFC3)],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            left: -28,
+            top: 36,
+            child: Transform.rotate(
+              angle: -.38,
+              child: Container(
+                width: 440,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .45),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: -40,
+            bottom: 52,
+            child: Transform.rotate(
+              angle: .48,
+              child: Container(
+                width: 460,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .5),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 24,
+            bottom: 25,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .88),
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: const Text(
+                'MOHAMMEDIA · MAROC',
+                style: TextStyle(
+                  color: Color(0xFF31594B),
+                  fontSize: 9,
+                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 86,
+              height: 86,
+              decoration: BoxDecoration(
+                color: const Color(0xFF173C35).withValues(alpha: .10),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF173C35),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33173C35),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.location_on_rounded,
+                    color: Color(0xFFD4A85A),
+                    size: 32,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _agencyAddressContent(bool compact) {
+    return Padding(
+      padding: EdgeInsets.all(compact ? 24 : 34),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 2,
+                color: AppColors.brass,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                _t('RETROUVEZ-NOUS', 'COME FIND US', 'تفضلوا بزيارتنا'),
+                style: const TextStyle(
+                  color: Color(0xFF9A7542),
+                  fontSize: 10,
+                  letterSpacing: 1.8,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Text(
+            _t('Notre agence,\nvotre point de départ.', 'Our agency,\nyour starting point.', 'وكالتنا،\nنقطة انطلاقك.'),
+            style: TextStyle(
+              color: AppColors.forestDeep,
+              fontSize: compact ? 27 : 31,
+              height: 1.12,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -1,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _t(
+              'Passez nous voir à Mohammedia. Notre équipe vous accueille et vous accompagne pour préparer votre trajet.',
+              'Visit us in Mohammedia. Our team is ready to welcome you and help get your trip started.',
+              'زورونا في المحمدية. فريقنا في خدمتكم لمساعدتكم على الاستعداد لرحلتكم.',
+            ),
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 13,
+              height: 1.7,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                color: AppColors.brassDeep,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _siteValue('footerAddress', 'GH3 IMM6 Magasin 2, Mohammedia, Maroc'),
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontSize: 13,
+                    height: 1.55,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          SizedBox(
+            height: 50,
+            child: FilledButton.icon(
+              onPressed: _openAgencyLocation,
+              icon: const Icon(Icons.directions_rounded, size: 18),
+              label: Text(
+                _t('Obtenir l’itinéraire', 'Get directions', 'احصل على الاتجاهات'),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.forestDeep,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
