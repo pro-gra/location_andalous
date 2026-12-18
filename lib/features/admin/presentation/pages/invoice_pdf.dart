@@ -20,7 +20,34 @@ String _date(Object? value) {
   return parsed == null ? raw : DateFormat('dd/MM/yyyy').format(parsed);
 }
 String _money(Object? value) => (value is num ? value : num.tryParse(value?.toString() ?? '') ?? 0).toStringAsFixed(2);
-String _amountInWords(double amount) => amount.floor().toString() + ' DIRHAMS TTC';
+String _numberWords(int n) {
+  const units = ['ZERO','UN','DEUX','TROIS','QUATRE','CINQ','SIX','SEPT','HUIT','NEUF','DIX','ONZE','DOUZE','TREIZE','QUATORZE','QUINZE','SEIZE'];
+  const tens = ['', '', 'VINGT', 'TRENTE', 'QUARANTE', 'CINQUANTE', 'SOIXANTE'];
+  if (n < 0) return 'MOINS ' + _numberWords(-n);
+  if (n < 17) return units[n];
+  if (n < 20) return 'DIX-' + units[n - 10];
+  if (n < 70) {
+    final t = n ~/ 10, u = n % 10;
+    return tens[t] + (u == 0 ? '' : u == 1 ? ' ET UN' : '-' + _numberWords(u));
+  }
+  if (n < 80) return 'SOIXANTE-' + _numberWords(n - 60);
+  if (n < 100) return 'QUATRE-VINGT' + (n == 80 ? 'S' : '-' + _numberWords(n - 80));
+  if (n < 1000) {
+    final h = n ~/ 100, r = n % 100;
+    return (h == 1 ? 'CENT' : _numberWords(h) + ' CENT' + (r == 0 ? 'S' : '')) + (r == 0 ? '' : ' ' + _numberWords(r));
+  }
+  if (n < 1000000) {
+    final k = n ~/ 1000, r = n % 1000;
+    return (k == 1 ? 'MILLE' : _numberWords(k) + ' MILLE') + (r == 0 ? '' : ' ' + _numberWords(r));
+  }
+  return n.toString();
+}
+String _amountInWords(double amount) {
+  final whole = amount.floor();
+  final cents = ((amount - whole) * 100).round();
+  return _numberWords(whole) + ' DIRHAM' + (whole > 1 ? 'S' : '') +
+      (cents == 0 ? '' : ' ET ' + _numberWords(cents) + ' CENTIME' + (cents > 1 ? 'S' : '')) + ' TTC';
+}
 
 Future<Uint8List> buildInvoicePdf(Map<String, dynamic> invoice) async {
   final doc = pw.Document(title: 'Facture ' + _text(invoice['invoiceNumber']), author: _company);
@@ -134,14 +161,15 @@ Future<Map<String, dynamic>> createInvoiceFromBooking(Map<String, dynamic> booki
   final callable = FirebaseFunctions.instanceFor(region: 'europe-west1').httpsCallable('createAdminInvoice');
   final rate = (booking['dailyRateMad'] as num?)?.toDouble() ?? 0;
   final days = (booking['rentalDays'] as num?)?.toDouble() ?? 1;
-  final subtotal = (booking['subtotalMad'] as num?)?.toDouble() ?? (booking['estimatedTotalMad'] as num?)?.toDouble() ?? rate * days;
+  final total = (booking['estimatedTotalMad'] as num?)?.toDouble() ?? (booking['subtotalMad'] as num?)?.toDouble() ?? rate * days;
+  final effectiveRate = days > 0 ? total / days : rate;
   final response = await callable.call({
     'bookingId': booking['id'],
     'clientName': booking['customerName'] ?? '',
     'clientIce': booking['ice'] ?? '',
     'invoiceDate': DateTime.now().toIso8601String().substring(0, 10),
     'paymentMethod': 'VIREMENT', 'vatRate': 20,
-    'items': [{'description': booking['modelName'] ?? 'Location de voiture', 'quantity': days, 'unitPriceMad': rate, 'totalMad': subtotal}],
+    'items': [{'description': booking['modelName'] ?? 'Location de voiture', 'quantity': days, 'unitPriceMad': effectiveRate, 'totalMad': total}],
     'notes': 'Facture générée depuis le contrat ' + (booking['trackingCode'] ?? booking['id']).toString(),
   });
   return Map<String, dynamic>.from(response.data as Map);
