@@ -79,7 +79,7 @@ class _InvoicesSectionState extends State<InvoicesSection>{
           leading:const CircleAvatar(backgroundColor:AppColors.paleGreen,child:Icon(Icons.receipt_long_outlined,color:AppColors.green)),
           title:Text((i['invoiceNumber']??'Facture').toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:AppColors.ink)),
           subtitle:Text((i['clientName']??'Client').toString()+' · '+(i['invoiceDate']??'').toString()+' · '+(i['paymentMethod']??'').toString(),style:const TextStyle(fontSize:11,color:AppColors.muted)),
-          trailing:Wrap(mainAxisSize:MainAxisSize.min,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          trailing:Row(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.center,children:[
             Text(((i['totalMad'] as num?)??0).toStringAsFixed(2)+' MAD',style:const TextStyle(fontWeight:FontWeight.w900,color:AppColors.green)),
             IconButton(tooltip:'Imprimer / PDF',onPressed:()=>printInvoicePdf(i),icon:const Icon(Icons.picture_as_pdf_outlined)),
           ]),
