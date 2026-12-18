@@ -67,7 +67,22 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
           data[e.key]=s;
         }
       }
-      await fn.httpsCallable('updateVehicleRegister').call(data);await load();
+      final response = await fn.httpsCallable('updateVehicleRegister').call(data);
+      final result = Map<String, dynamic>.from(response.data as Map);
+      if (result['success'] != true || result['vehicle'] is! Map) {
+        throw StateError('Le serveur n’a pas confirmé la mise à jour du véhicule.');
+      }
+      final saved = Map<String, dynamic>.from(result['vehicle'] as Map);
+      if (mounted) {
+        setState(() {
+          final index = vehicles.indexWhere((item) => item['id'] == saved['id']);
+          if (index >= 0) vehicles[index] = saved;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Fiche véhicule mise à jour avec succès.')),
+        );
+      }
+      await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Erreur : '+e.toString())));}}
     for(final x in c.values){x.dispose();}
   }
