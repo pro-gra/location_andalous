@@ -13,12 +13,12 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
   bool loading=true; Object? error; String query=''; String filter='all';
   List<Map<String,dynamic>> vehicles=[];
   final fields=<String,String>{
-    'vin':'N° châssis (VIN)','year':'Année','color':'Couleur','fuel':'Carburant','transmission':'Boîte',
+    'vin':'N° châssis (VIN)','engineNumber':'N° moteur','year':'Année','firstRegistrationDate':'Première mise en circulation','color':'Couleur','fuel':'Carburant','transmission':'Boîte','powerFiscal':'Puissance fiscale',
     'currentMileage':'Kilométrage actuel','purchaseDate':'Date d’achat','purchasePriceMad':'Prix d’achat MAD',
-    'insuranceProvider':'Compagnie assurance','insurancePolicyNumber':'N° police assurance',
+    'insuranceProvider':'Compagnie assurance','insuranceAgencyContact':'Contact assureur','insurancePolicyNumber':'N° police assurance','insuranceStartDate':'Début assurance',
     'insuranceExpiry':'Expiration assurance','technicalInspectionExpiry':'Expiration visite technique',
     'vignetteExpiry':'Expiration vignette','registrationCardNumber':'N° carte grise',
-    'lastServiceDate':'Dernière révision','nextServiceDate':'Prochaine révision','nextServiceMileage':'Révision à (km)',
+    'lastServiceDate':'Dernière révision','lastOilChangeDate':'Dernière vidange','lastOilChangeMileage':'Kilométrage dernière vidange','nextServiceDate':'Prochaine révision','nextServiceMileage':'Révision à (km)',
     'tireCondition':'État des pneus','batteryDate':'Date batterie','parkingLocation':'Emplacement','notes':'Notes',
   };
   @override void initState(){super.initState();load();}
@@ -57,10 +57,10 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
     )));
     if(ok==true){try{
       final data=<String,dynamic>{'vehicleId':v['id'],'status':status};
-      for(final e in c.entries){final s=e.value.text.trim();if(s.isEmpty)continue;
-        if(['year','currentMileage','nextServiceMileage'].contains(e.key))data[e.key]=int.tryParse(s);
-        else if(e.key=='purchasePriceMad')data[e.key]=double.tryParse(s);
+      for(final e in c.entries){final s=e.value.text.trim();if(['year','currentMileage','nextServiceMileage','lastOilChangeMileage','powerFiscal'].contains(e.key)){if(s.isNotEmpty)data[e.key]=int.tryParse(s);}
+        else if(e.key=='purchasePriceMad'){data[e.key]=s.isEmpty?null:double.tryParse(s);}
         else data[e.key]=s;
+        else 
       }
       await fn.httpsCallable('updateVehicleRegister').call(data);await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Erreur : '+e.toString())));}}
@@ -107,13 +107,13 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
       ]),
       const SizedBox(height:10),Container(width:double.infinity,decoration:BoxDecoration(color:Colors.white,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(12)),
         child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
-          columns:const[DataColumn(label:Text('IMMATRICULATION')),DataColumn(label:Text('MODÈLE')),DataColumn(label:Text('ÉTAT')),DataColumn(label:Text('KM')),DataColumn(label:Text('ASSURANCE')),DataColumn(label:Text('VISITE TECHNIQUE')),DataColumn(label:Text('VIGNETTE')),DataColumn(label:Text('PROCHAINE RÉVISION')),DataColumn(label:Text('ACTIONS'))],
+          columns:const[DataColumn(label:Text('IMMATRICULATION')),DataColumn(label:Text('MODÈLE')),DataColumn(label:Text('VIN')),DataColumn(label:Text('ANNÉE')),DataColumn(label:Text('COULEUR')),DataColumn(label:Text('ÉTAT')),DataColumn(label:Text('KM')),DataColumn(label:Text('ASSUREUR')),DataColumn(label:Text('ASSURANCE')),DataColumn(label:Text('VISITE TECHNIQUE')),DataColumn(label:Text('VIGNETTE')),DataColumn(label:Text('DERNIÈRE RÉVISION')),DataColumn(label:Text('PROCHAINE RÉVISION')),DataColumn(label:Text('ACTIONS'))],
           rows:[for(final v in shown)DataRow(cells:[
             DataCell(Text(val(v,'registrationNumber'),style:const TextStyle(fontWeight:FontWeight.bold))),
-            DataCell(Text(val(v,'modelName'))),DataCell(Text(val(v,'status'))),
+            DataCell(Text(val(v,'modelName'))),DataCell(Text(val(v,'vin'))),DataCell(Text(val(v,'year'))),DataCell(Text(val(v,'color'))),DataCell(Text(val(v,'status'))),
             DataCell(Text(val(v,'currentMileage').isEmpty?'—':val(v,'currentMileage')+' km')),
-            DataCell(_expiry(v['insuranceExpiry'])),DataCell(_expiry(v['technicalInspectionExpiry'])),DataCell(_expiry(v['vignetteExpiry'])),
-            DataCell(Text(val(v,'nextServiceDate').isEmpty?'—':val(v,'nextServiceDate')+' / '+val(v,'nextServiceMileage')+' km')),
+            DataCell(Text(val(v,'insuranceProvider'))),DataCell(_expiry(v['insuranceExpiry'])),DataCell(_expiry(v['technicalInspectionExpiry'])),DataCell(_expiry(v['vignetteExpiry'])),
+            DataCell(Text(val(v,'lastServiceDate'))),DataCell(Text(val(v,'nextServiceDate').isEmpty?'—':val(v,'nextServiceDate')+' / '+val(v,'nextServiceMileage')+' km')),
             DataCell(Row(mainAxisSize:MainAxisSize.min,children:[IconButton(tooltip:'Fiche complète',onPressed:()=>edit(v),icon:const Icon(Icons.edit_outlined)),IconButton(tooltip:'Ajouter intervention',onPressed:()=>service(v),icon:const Icon(Icons.build_outlined))])),
           ])],
         )),
