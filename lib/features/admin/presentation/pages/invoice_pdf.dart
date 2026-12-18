@@ -8,7 +8,7 @@ import 'package:printing/printing.dart';
 
 const _company = 'AUTO LOCATION ANDALOUSS';
 const _companyAddress = 'Adresse : LT Projet Andalous GH3 Imm 6 M2 - Mohammedia';
-const _companyIds = 'ICE : 003231574000069     RC : 32761     IF : 53619903';
+const _companyIds = 'ICE : 003231574000069   RC : 32761   IF : 53619903   Patente : 39901784   CNSS : 4786069';
 const _companyPhones = 'Fixe : 08 08 68 55 30   ·   Tél : 07 03 188 777 / 07 03 188 877';
 String _text(Object? value, [String fallback = '—']) {
   final s = value?.toString().trim() ?? '';
