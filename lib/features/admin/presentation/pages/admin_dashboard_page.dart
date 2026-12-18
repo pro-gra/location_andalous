@@ -26,8 +26,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages', 'Réglages', 'Avis', 'Registre du parc', 'Factures'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.tune_rounded, Icons.star_outline_rounded, Icons.table_chart_outlined, Icons.receipt_long_outlined];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Registre du parc', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Factures', 'Site internet', 'Analyses', 'Messages', 'Réglages', 'Avis'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.table_chart_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.receipt_long_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.tune_rounded, Icons.star_outline_rounded];
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +66,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     return Padding(padding: const EdgeInsets.only(bottom: 5), child: InkWell(
       onTap: () => setState(() => _section = index),
       borderRadius: BorderRadius.circular(11),
-      child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), decoration: BoxDecoration(color: selected ? Colors.white.withValues(alpha: .14) : Colors.transparent, borderRadius: BorderRadius.circular(11)), child: Row(children: [Icon(_icons[index], color: selected ? const Color(0xFFE0C58F) : const Color(0xFFB7C9C1), size: 18), const SizedBox(width: 12), Expanded(child: Row(children: [Text(_sections[index], style: TextStyle(color: selected ? Colors.white : const Color(0xFFD7E1DC), fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w500)), if (index == 9) StreamBuilder<int>(stream: unreadChatCount(), builder: (context, snap) => (snap.data ?? 0) > 0 ? Container(margin: const EdgeInsets.only(left: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFE0C58F), borderRadius: BorderRadius.circular(10)), child: Text('${snap.data}', style: const TextStyle(color: Color(0xFF0F2B24), fontSize: 10, fontWeight: FontWeight.w900))) : const SizedBox.shrink())])), if (selected) const Icon(Icons.chevron_right, color: Color(0xFFE0C58F), size: 17)])),
+      child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), decoration: BoxDecoration(color: selected ? Colors.white.withValues(alpha: .14) : Colors.transparent, borderRadius: BorderRadius.circular(11)), child: Row(children: [Icon(_icons[index], color: selected ? const Color(0xFFE0C58F) : const Color(0xFFB7C9C1), size: 18), const SizedBox(width: 12), Expanded(child: Row(children: [Text(_sections[index], style: TextStyle(color: selected ? Colors.white : const Color(0xFFD7E1DC), fontSize: 12, fontWeight: selected ? FontWeight.w800 : FontWeight.w500)), if (index == 11) StreamBuilder<int>(stream: unreadChatCount(), builder: (context, snap) => (snap.data ?? 0) > 0 ? Container(margin: const EdgeInsets.only(left: 8), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFE0C58F), borderRadius: BorderRadius.circular(10)), child: Text('${snap.data}', style: const TextStyle(color: Color(0xFF0F2B24), fontSize: 10, fontWeight: FontWeight.w900))) : const SizedBox.shrink())])), if (selected) const Icon(Icons.chevron_right, color: Color(0xFFE0C58F), size: 17)])),
     ));
   }
 
@@ -97,17 +97,17 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     switch (_section) {
       case 1: return _reservationsSection();
       case 2: return _fleetSection();
-      case 3: return _calendarSection();
-      case 4: return _customersSection();
-      case 5: return _maintenanceSection();
-      case 6: return _financeSection();
-      case 7: return const WebsiteContentSection();
-      case 8: return const AnalyticsSection();
-      case 9: return const MessagesSection();
-      case 10: return const SettingsSection();
-      case 11: return const ReviewsAdminSection();
-      case 12: return const FleetRegisterSection();
-      case 13: return const InvoicesSection();
+      case 3: return const FleetRegisterSection();
+      case 4: return _calendarSection();
+      case 5: return _customersSection();
+      case 6: return _maintenanceSection();
+      case 7: return _financeSection();
+      case 8: return const InvoicesSection();
+      case 9: return const WebsiteContentSection();
+      case 10: return const AnalyticsSection();
+      case 11: return const MessagesSection();
+      case 12: return const SettingsSection();
+      case 13: return const ReviewsAdminSection();
       default: return _overview();
     }
   }
