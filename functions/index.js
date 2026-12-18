@@ -1009,16 +1009,16 @@ exports.updateVehicleRegister = onCall(async (request) => {
   const snap = await ref.get();
   if (!snap.exists) fail("not-found", "Véhicule introuvable.");
   const allowed = [
-    "vin", "year", "color", "fuel", "transmission", "currentMileage",
-    "purchaseDate", "purchasePriceMad", "insuranceProvider", "insurancePolicyNumber",
-    "insuranceExpiry", "technicalInspectionExpiry", "vignetteExpiry",
-    "registrationCardNumber", "lastServiceDate", "nextServiceDate",
+    "vin", "engineNumber", "year", "firstRegistrationDate", "color", "fuel", "transmission", "powerFiscal", "currentMileage",
+    "purchaseDate", "purchasePriceMad", "insuranceProvider", "insuranceAgencyContact", "insurancePolicyNumber", "insuranceStartDate",
+    "insuranceExpiry", "lastTechnicalInspectionDate", "technicalInspectionExpiry", "vignetteExpiry",
+    "registrationCardNumber", "lastServiceDate", "lastOilChangeDate", "lastOilChangeMileage", "nextServiceDate",
     "nextServiceMileage", "tireCondition", "batteryDate", "parkingLocation", "notes",
   ];
   const patch = {};
   for (const key of allowed) {
     if (request.data[key] === undefined) continue;
-    if (["year", "currentMileage", "nextServiceMileage"].includes(key)) {
+    if (["year", "currentMileage", "nextServiceMileage", "lastOilChangeMileage", "powerFiscal"].includes(key)) {
       const value = Number(request.data[key]);
       if (!Number.isInteger(value) || value < 0 || value > 100000000) fail("invalid-argument", "Valeur numérique invalide : " + key);
       patch[key] = value;
