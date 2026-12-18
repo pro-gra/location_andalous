@@ -23,7 +23,7 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
   };
   @override void initState(){super.initState();load();}
   List<Map<String,dynamic>> list(dynamic v)=>[for(final e in (v as List? ?? const []))Map<String,dynamic>.from(e as Map)];
-  Future<void> load()async{setState(()=>loading=true);try{final r=await fn.httpsCallable('listAdminVehicleRegister').call();if(!mounted)return;setState(()=>{vehicles=list((r.data as Map)['vehicles']),loading=false,error=null});}catch(e){if(!mounted)return;setState(()=>{error=e,loading=false});}}
+  Future<void> load()async{setState(()=>loading=true);try{final r=await fn.httpsCallable('listAdminVehicleRegister').call();if(!mounted)return;setState(() { vehicles=list((r.data as Map)['vehicles']); loading=false; error=null; });}catch(e){if(!mounted)return;setState(() { error=e; loading=false; });}}
   String val(Map v,String k)=>(v[k]??'').toString();
   bool expired(Object? v){final d=DateTime.tryParse((v??'').toString());return d!=null&&d.isBefore(DateTime.now());}
   String fmt(DateTime d)=>d.year.toString().padLeft(4,'0')+'-'+d.month.toString().padLeft(2,'0')+'-'+d.day.toString().padLeft(2,'0');
