@@ -80,7 +80,7 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
         TextField(controller:cost,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Coût MAD')),
         TextField(controller:km,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Kilométrage')),
         TextButton(onPressed:()async{final d=await showDatePicker(context:ctx,initialDate:date,firstDate:DateTime(2000),lastDate:DateTime.now().add(const Duration(days:365)));if(d!=null)sd(()=>date=d);},child:Text('Date : '+fmt(date))),
-      ]))),
+      ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Annuler')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Ajouter'))],
     )));
     if(ok==true&&desc.text.trim().isNotEmpty){try{await fn.httpsCallable('addVehicleServiceRecord').call({'vehicleId':v['id'],'description':desc.text.trim(),'costMad':double.tryParse(cost.text)??0,'mileage':int.tryParse(km.text),'serviceDate':fmt(date)});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
