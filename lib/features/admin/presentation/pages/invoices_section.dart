@@ -445,4 +445,3 @@ class _InvoicesSectionState extends State<InvoicesSection> {
         ],
       );
   }
-}
