@@ -956,13 +956,13 @@ class _HomePageState extends State<HomePage> {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _agencyMapVisual(),
+                      _agencyMapVisual(compact: compact),
                       _agencyAddressContent(compact),
                     ],
                   )
                 : Row(
                     children: [
-                      Expanded(flex: 11, child: _agencyMapVisual()),
+                      Expanded(flex: 11, child: _agencyMapVisual(compact: compact)),
                       Expanded(flex: 9, child: _agencyAddressContent(compact)),
                     ],
                   ),
@@ -972,9 +972,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _agencyMapVisual() {
+  Widget _agencyMapVisual({required bool compact}) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 270),
+      height: compact ? 230 : 360,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
