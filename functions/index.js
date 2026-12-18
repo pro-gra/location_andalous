@@ -1348,7 +1348,7 @@ exports.listAdminVehicleRegister = onCall(async (request) => {
     vehicles: vehiclesSnap.docs.map((doc) => {
       const v = doc.data();
       return serializeCallable({
-        id: doc.id, ...v,
+        ...v, id: doc.id,
         modelName: models.get(v.modelId) || v.modelId,
         serviceHistory: services.get(doc.id) || [],
       });
@@ -1392,8 +1392,14 @@ exports.updateVehicleRegister = onCall(async (request) => {
   }
   patch.updatedAt = Timestamp.now();
   patch.updatedBy = admin.uid;
-  await ref.set(patch, { merge: true });
-  return { success: true, vehicleId };
+  if (Object.keys(patch).length <= 2) fail("invalid-argument", "Aucune information à enregistrer.");
+  await ref.update(patch);
+  const updated = await ref.get();
+  return {
+    success: true,
+    vehicleId,
+    vehicle: serializeCallable({ ...updated.data(), id: updated.id }),
+  };
 });
 
 exports.addVehicleServiceRecord = onCall(async (request) => {
