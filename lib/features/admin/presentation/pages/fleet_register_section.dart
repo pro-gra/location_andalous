@@ -39,6 +39,19 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
         for(final e in fields.entries)Padding(padding:const EdgeInsets.only(top:8),child:TextField(controller:c[e.key],
           keyboardType:['year','currentMileage','nextServiceMileage','purchasePriceMad'].contains(e.key)?TextInputType.number:TextInputType.text,
           maxLines:e.key=='notes'?3:1,decoration:InputDecoration(labelText:e.value))),
+        if ((v['serviceHistory'] as List? ?? const []).isNotEmpty) ...[
+          const Divider(height: 24),
+          const Align(alignment: Alignment.centerLeft, child: Text('HISTORIQUE DES ENTRETIENS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11))),
+          for (final h in (v['serviceHistory'] as List).take(20))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.build_circle_outlined, size: 18),
+              title: Text((h['description'] ?? 'Intervention').toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              subtitle: Text((h['serviceDate'] ?? '').toString() + ' · ' + (h['mileage'] ?? '—').toString() + ' km'),
+              trailing: Text(((h['costMad'] as num?) ?? 0).toStringAsFixed(2) + ' MAD', style: const TextStyle(fontSize: 10)),
+            ),
+        ],
       ]))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Annuler')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Enregistrer'))],
     )));
