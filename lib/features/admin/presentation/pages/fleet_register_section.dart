@@ -57,10 +57,15 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
     )));
     if(ok==true){try{
       final data=<String,dynamic>{'vehicleId':v['id'],'status':status};
-      for(final e in c.entries){final s=e.value.text.trim();if(['year','currentMileage','nextServiceMileage','lastOilChangeMileage','powerFiscal'].contains(e.key)){if(s.isNotEmpty)data[e.key]=int.tryParse(s);}
-        else if(e.key=='purchasePriceMad'){data[e.key]=s.isEmpty?null:double.tryParse(s);}
-        else data[e.key]=s;
-        else 
+      for(final e in c.entries){
+        final s=e.value.text.trim();
+        if(['year','currentMileage','nextServiceMileage','lastOilChangeMileage','powerFiscal'].contains(e.key)){
+          if(s.isNotEmpty)data[e.key]=int.tryParse(s);
+        } else if(e.key=='purchasePriceMad'){
+          data[e.key]=s.isEmpty?null:double.tryParse(s);
+        } else {
+          data[e.key]=s;
+        }
       }
       await fn.httpsCallable('updateVehicleRegister').call(data);await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Erreur : '+e.toString())));}}
