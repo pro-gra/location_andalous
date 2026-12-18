@@ -10,6 +10,9 @@ import 'settings_section.dart';
 import 'signature_pad.dart';
 import 'contract_pdf.dart';
 import 'fleet_manager.dart';
+import 'fleet_register_section.dart';
+import 'invoices_section.dart';
+import 'invoice_pdf.dart';
 import 'website_content_section.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -23,8 +26,8 @@ class AdminDashboardPage extends StatefulWidget {
 
 class _AdminDashboardPageState extends State<AdminDashboardPage> {
   int _section = 0;
-  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages', 'Réglages', 'Avis'];
-  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.tune_rounded, Icons.star_outline_rounded];
+  final _sections = const ['Tableau de bord', 'Réservations', 'Voitures et tarifs', 'Planning', 'Clients', 'Maintenance', 'Finances', 'Site internet', 'Analyses', 'Messages', 'Réglages', 'Avis', 'Registre du parc', 'Factures'];
+  final _icons = const [Icons.space_dashboard_outlined, Icons.event_note_outlined, Icons.directions_car_outlined, Icons.calendar_month_outlined, Icons.people_outline, Icons.build_outlined, Icons.payments_outlined, Icons.web_outlined, Icons.insights_outlined, Icons.forum_outlined, Icons.tune_rounded, Icons.star_outline_rounded, Icons.table_chart_outlined, Icons.receipt_long_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +106,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       case 9: return const MessagesSection();
       case 10: return const SettingsSection();
       case 11: return const ReviewsAdminSection();
+      case 12: return const FleetRegisterSection();
+      case 13: return const InvoicesSection();
       default: return _overview();
     }
   }
@@ -239,6 +244,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
                 label: const Text('Contrat PDF'),
               ),
+              OutlinedButton.icon(
+                onPressed: () => _createBookingInvoice(booking),
+                icon: const Icon(Icons.receipt_long_outlined, size: 17),
+                label: const Text('Facture PDF'),
+              ),
               if (booking['signed'] == true)
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.verified_rounded, color: Color(0xFF376B4E), size: 18),
@@ -357,6 +367,22 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(explainAdminError(e)), backgroundColor: const Color(0xFF9F3028)));
+    }
+  }
+
+
+  Future<void> _createBookingInvoice(Map<String, dynamic> booking) async {
+    try {
+      final invoice = await createInvoiceFromBooking(booking);
+      await printInvoicePdf(invoice);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Facture ' + (invoice['invoiceNumber'] ?? '').toString() + ' enregistrée.'),
+        action: SnackBarAction(label: 'Factures', onPressed: () => setState(() => _section = 13)),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Facture non générée : ' + e.toString())));
     }
   }
 
