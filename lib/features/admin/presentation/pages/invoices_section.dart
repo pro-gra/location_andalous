@@ -15,7 +15,7 @@ class _InvoicesSectionState extends State<InvoicesSection>{
   @override void initState(){super.initState();load();}
   @override void dispose(){search.dispose();super.dispose();}
   List<Map<String,dynamic>> list(dynamic raw)=>[for(final e in (raw as List? ?? const []))Map<String,dynamic>.from(e as Map)];
-  Future<void> load()async{setState(()=>loading=true);try{final r=await fn.httpsCallable('listAdminInvoices').call();if(!mounted)return;setState(()=>{invoices=list((r.data as Map)['invoices']),loading=false,error=null});}catch(e){if(!mounted)return;setState(()=>{error=e,loading=false});}}
+  Future<void> load()async{setState(()=>loading=true);try{final r=await fn.httpsCallable('listAdminInvoices').call();if(!mounted)return;setState(() { invoices=list((r.data as Map)['invoices']); loading=false; error=null; });}catch(e){if(!mounted)return;setState(() { error=e; loading=false; });}}
   void message(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> create()async{
     final client=TextEditingController(),ice=TextEditingController(),desc=TextEditingController(text:'Location de voiture'),qty=TextEditingController(text:'1'),price=TextEditingController(text:'200'),vat=TextEditingController(text:'20'),notes=TextEditingController();
