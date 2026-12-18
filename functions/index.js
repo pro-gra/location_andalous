@@ -1492,3 +1492,58 @@ exports.createAdminInvoice = onCall(async (request) => {
   const saved = await invoiceRef.get();
   return serializeCallable({ id: saved.id, ...saved.data() });
 });
+
+// Update an archived invoice without changing its permanent invoice number or
+// original creation metadata. Totals are always recalculated on the server.
+exports.updateAdminInvoice = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const data = request.data || {};
+  const invoiceId = cleanText(data.invoiceId, 128);
+  if (!invoiceId) fail("invalid-argument", "Facture invalide.");
+  const ref = db.collection("invoices").doc(invoiceId);
+  const current = await ref.get();
+  if (!current.exists) fail("not-found", "Facture introuvable.");
+
+  const clientName = cleanText(data.clientName, 180);
+  const clientIce = cleanText(data.clientIce, 40);
+  const invoiceDate = parseDate(data.invoiceDate, "facture");
+  const paymentMethod = cleanText(data.paymentMethod, 40) || "VIREMENT";
+  const notes = cleanText(data.notes, 1000);
+  const vatRate = Number(data.vatRate ?? 20);
+  if (!clientName || !Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100) {
+    fail("invalid-argument", "Client ou taux de TVA invalide.");
+  }
+  const rawItems = Array.isArray(data.items) ? data.items.slice(0, 20) : [];
+  if (rawItems.length === 0) fail("invalid-argument", "Ajoutez au moins une ligne à la facture.");
+  const items = rawItems.map((item) => {
+    const description = cleanText(item?.description, 180);
+    const quantity = Number(item?.quantity ?? 1);
+    const unitPriceMad = Number(item?.unitPriceMad ?? 0);
+    if (!description || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000 ||
+        !Number.isFinite(unitPriceMad) || unitPriceMad < 0 || unitPriceMad > 10000000) {
+      fail("invalid-argument", "Ligne de facture invalide.");
+    }
+    return { description, quantity, unitPriceMad, totalMad: Math.round(quantity * unitPriceMad * 100) / 100 };
+  });
+  const subtotalMad = Math.round(items.reduce((sum, item) => sum + item.totalMad, 0) * 100) / 100;
+  const vatMad = Math.round(subtotalMad * vatRate) / 100;
+  const totalMad = Math.round((subtotalMad + vatMad) * 100) / 100;
+  await ref.update({
+    clientName, clientIce, invoiceDate: invoiceDate.toISOString().slice(0, 10),
+    paymentMethod, notes, vatRate, items, subtotalMad, vatMad, totalMad,
+    updatedAt: Timestamp.now(), updatedBy: admin.uid,
+  });
+  const updated = await ref.get();
+  return serializeCallable({ id: updated.id, ...updated.data() });
+});
+
+exports.deleteAdminInvoice = onCall(async (request) => {
+  await requireAdmin(request);
+  const invoiceId = cleanText(request.data?.invoiceId, 128);
+  if (!invoiceId) fail("invalid-argument", "Facture invalide.");
+  const ref = db.collection("invoices").doc(invoiceId);
+  const snap = await ref.get();
+  if (!snap.exists) fail("not-found", "Facture introuvable.");
+  await ref.delete();
+  return { success: true, invoiceId };
+});
