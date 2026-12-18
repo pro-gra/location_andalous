@@ -969,3 +969,165 @@ exports.updateModelPricing = onCall(async (request) => {
   }, { merge: true });
   return { success: true, modelId, dailyRateMad };
 });
+
+
+// ---------------------------------------------------------------------------
+// Owner's vehicle register: operational details, compliance dates and service log.
+// ---------------------------------------------------------------------------
+exports.listAdminVehicleRegister = onCall(async (request) => {
+  await requireAdmin(request);
+  const [vehiclesSnap, modelsSnap, servicesSnap] = await Promise.all([
+    db.collection("vehicles").orderBy("registrationNumber").get(),
+    db.collection("carModels").get(),
+    db.collection("vehicleServiceRecords").orderBy("serviceDate", "desc").limit(500).get(),
+  ]);
+  const models = new Map(modelsSnap.docs.map((d) => [d.id, d.data().name || d.id]));
+  const services = new Map();
+  for (const doc of servicesSnap.docs) {
+    const item = serializeCallable({ id: doc.id, ...doc.data() });
+    const rows = services.get(item.vehicleId) || [];
+    rows.push(item);
+    services.set(item.vehicleId, rows);
+  }
+  return {
+    vehicles: vehiclesSnap.docs.map((doc) => {
+      const v = doc.data();
+      return serializeCallable({
+        id: doc.id, ...v,
+        modelName: models.get(v.modelId) || v.modelId,
+        serviceHistory: services.get(doc.id) || [],
+      });
+    }),
+  };
+});
+
+exports.updateVehicleRegister = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const vehicleId = cleanText(request.data?.vehicleId, 128);
+  if (!vehicleId) fail("invalid-argument", "Véhicule invalide.");
+  const ref = db.collection("vehicles").doc(vehicleId);
+  const snap = await ref.get();
+  if (!snap.exists) fail("not-found", "Véhicule introuvable.");
+  const allowed = [
+    "vin", "year", "color", "fuel", "transmission", "currentMileage",
+    "purchaseDate", "purchasePriceMad", "insuranceProvider", "insurancePolicyNumber",
+    "insuranceExpiry", "technicalInspectionExpiry", "vignetteExpiry",
+    "registrationCardNumber", "lastServiceDate", "nextServiceDate",
+    "nextServiceMileage", "tireCondition", "batteryDate", "parkingLocation", "notes",
+  ];
+  const patch = {};
+  for (const key of allowed) {
+    if (request.data[key] === undefined) continue;
+    if (["year", "currentMileage", "nextServiceMileage"].includes(key)) {
+      const value = Number(request.data[key]);
+      if (!Number.isInteger(value) || value < 0 || value > 100000000) fail("invalid-argument", "Valeur numérique invalide : " + key);
+      patch[key] = value;
+    } else if (key === "purchasePriceMad") {
+      const value = Number(request.data[key]);
+      if (!Number.isFinite(value) || value < 0 || value > 100000000) fail("invalid-argument", "Prix d'achat invalide.");
+      patch[key] = value;
+    } else {
+      patch[key] = cleanText(request.data[key], key === "notes" ? 1500 : 180);
+    }
+  }
+  const status = cleanText(request.data?.status, 24);
+  if (status) {
+    if (!["available", "maintenance", "unavailable"].includes(status)) fail("invalid-argument", "État du véhicule invalide.");
+    patch.status = status;
+  }
+  patch.updatedAt = Timestamp.now();
+  patch.updatedBy = admin.uid;
+  await ref.set(patch, { merge: true });
+  return { success: true, vehicleId };
+});
+
+exports.addVehicleServiceRecord = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const vehicleId = cleanText(request.data?.vehicleId, 128);
+  const description = cleanText(request.data?.description, 240);
+  const serviceDate = parseDate(request.data?.serviceDate, "date d'intervention");
+  const costMad = Number(request.data?.costMad ?? 0);
+  const mileage = request.data?.mileage == null ? null : Number(request.data.mileage);
+  if (!vehicleId || !description || !Number.isFinite(costMad) || costMad < 0 || costMad > 10000000 ||
+      (mileage != null && (!Number.isInteger(mileage) || mileage < 0))) {
+    fail("invalid-argument", "Informations d'intervention invalides.");
+  }
+  const vehicleRef = db.collection("vehicles").doc(vehicleId);
+  const vehicle = await vehicleRef.get();
+  if (!vehicle.exists) fail("not-found", "Véhicule introuvable.");
+  const ref = await db.collection("vehicleServiceRecords").add({
+    vehicleId,
+    registrationNumber: vehicle.data().registrationNumber,
+    modelId: vehicle.data().modelId,
+    description,
+    costMad,
+    mileage,
+    serviceDate: Timestamp.fromDate(serviceDate),
+    createdBy: admin.uid,
+    createdAt: Timestamp.now(),
+  });
+  const patch = { lastServiceDate: serviceDate.toISOString().slice(0, 10), updatedAt: Timestamp.now() };
+  if (mileage != null) patch.currentMileage = mileage;
+  await vehicleRef.set(patch, { merge: true });
+  return { success: true, serviceRecordId: ref.id };
+});
+
+// ---------------------------------------------------------------------------
+// Invoices: permanent archive and owner-created invoice documents.
+// ---------------------------------------------------------------------------
+exports.listAdminInvoices = onCall(async (request) => {
+  await requireAdmin(request);
+  const snap = await db.collection("invoices").orderBy("createdAt", "desc").limit(500).get();
+  return { invoices: snap.docs.map((doc) => serializeCallable({ id: doc.id, ...doc.data() })) };
+});
+
+exports.createAdminInvoice = onCall(async (request) => {
+  const admin = await requireAdmin(request);
+  const data = request.data || {};
+  const clientName = cleanText(data.clientName, 180);
+  const clientIce = cleanText(data.clientIce, 40);
+  const invoiceDate = parseDate(data.invoiceDate, "facture");
+  const paymentMethod = cleanText(data.paymentMethod, 40) || "VIREMENT";
+  const notes = cleanText(data.notes, 1000);
+  const bookingId = cleanText(data.bookingId, 128) || null;
+  const vatRate = Number(data.vatRate ?? 20);
+  if (!clientName || !Number.isFinite(vatRate) || vatRate < 0 || vatRate > 100) {
+    fail("invalid-argument", "Client ou taux de TVA invalide.");
+  }
+  if (bookingId) {
+    const existing = await db.collection("invoices").where("bookingId", "==", bookingId).limit(1).get();
+    if (!existing.empty) return serializeCallable({ id: existing.docs[0].id, ...existing.docs[0].data(), alreadyExists: true });
+  }
+  const rawItems = Array.isArray(data.items) ? data.items.slice(0, 20) : [];
+  if (rawItems.length === 0) fail("invalid-argument", "Ajoutez au moins une ligne à la facture.");
+  const items = rawItems.map((item) => {
+    const description = cleanText(item?.description, 180);
+    const quantity = Number(item?.quantity ?? 1);
+    const unitPriceMad = Number(item?.unitPriceMad ?? 0);
+    if (!description || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000 ||
+        !Number.isFinite(unitPriceMad) || unitPriceMad < 0 || unitPriceMad > 10000000) {
+      fail("invalid-argument", "Ligne de facture invalide.");
+    }
+    return { description, quantity, unitPriceMad, totalMad: Math.round(quantity * unitPriceMad * 100) / 100 };
+  });
+  const subtotalMad = Math.round(items.reduce((sum, item) => sum + item.totalMad, 0) * 100) / 100;
+  const vatMad = Math.round(subtotalMad * vatRate) / 100;
+  const totalMad = Math.round((subtotalMad + vatMad) * 100) / 100;
+  const year = invoiceDate.getUTCFullYear();
+  const counterRef = db.collection("settings").doc("invoiceCounter-" + year);
+  const invoiceRef = db.collection("invoices").doc();
+  let invoiceNumber = "";
+  await db.runTransaction(async (transaction) => {
+    const counter = await transaction.get(counterRef);
+    const next = (counter.exists ? Number(counter.data().value || 0) : 0) + 1;
+    invoiceNumber = "H-" + String(next).padStart(2, "0") + "/" + year;
+    transaction.set(counterRef, { value: next, updatedAt: Timestamp.now() }, { merge: true });
+    transaction.create(invoiceRef, {
+      invoiceNumber, invoiceDate: invoiceDate.toISOString().slice(0, 10),
+      clientName, clientIce, bookingId, items, subtotalMad, vatRate, vatMad, totalMad,
+      paymentMethod, notes, createdBy: admin.uid, createdAt: Timestamp.now(),
+    });
+  });
+  const saved = await invoiceRef.get();
+  return serializeCallable({ id: saved.id, ...saved.data() });
+});
