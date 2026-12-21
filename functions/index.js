@@ -1,4 +1,4 @@
-const { randomBytes } = require("node:crypto");
+const { randomBytes, createHash } = require("node:crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -92,6 +92,34 @@ function cleanText(value, max = 180) {
 
 function normalizePhone(value) {
   return cleanText(value, 32).replace(/[\s().-]/g, "");
+}
+
+ 
+// Server-side throttling. Only a one-way IP hash is persisted; raw IP addresses
+// are never stored. The counter is transactionally updated to avoid races.
+async function enforceRateLimit(request, scope, maxRequests, windowMs) {
+  const forwarded = request.rawRequest?.ip
+    || request.rawRequest?.headers?.["x-forwarded-for"]?.split(",")[0]?.trim()
+    || "unknown";
+  const key = createHash("sha256").update(scope + ":" + forwarded).digest("hex");
+  const ref = db.collection("_rateLimits").doc(key);
+  const now = Date.now();
+  await db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(ref);
+    const current = snap.exists ? snap.data() : {};
+    const active = Number(current.windowStart || 0) + windowMs > now;
+    const count = active ? Number(current.count || 0) : 0;
+    if (count >= maxRequests) {
+      fail("resource-exhausted", "Trop de tentatives. Veuillez réessayer dans quelques minutes.");
+    }
+    transaction.set(ref, {
+      scope,
+      windowStart: active ? current.windowStart : now,
+      count: count + 1,
+      updatedAt: Timestamp.now(),
+      expiresAt: Timestamp.fromMillis(now + 24 * 60 * 60 * 1000),
+    });
+  });
 }
 
 function parseDate(value, field) {
@@ -255,6 +283,7 @@ async function modelStock(reader, modelId, start, end) {
 
 // Public: which models can be booked for the chosen dates.
 exports.getModelAvailability = onCall(async (request) => {
+  await enforceRateLimit(request, "availability", 30, 60 * 1000);
   const startDay = parseDate(request.data?.startDate, "départ");
   const endDay = parseDate(request.data?.endDate, "retour");
   if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
@@ -336,6 +365,7 @@ exports.getPublicRentalPricing = onCall(async () => ({
 }));
 
 exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (request) => {
+  await enforceRateLimit(request, "flight-lookup", 10, 15 * 60 * 1000);
   const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) {
     fail("invalid-argument", "Numéro de vol invalide. Exemple : AT205.");
@@ -526,11 +556,13 @@ exports.updateAirportServicePricing = onCall(async (request) => {
 });
 
 exports.submitBookingRequest = onCall(async (request) => {
+  await enforceRateLimit(request, "booking-submit", 5, 15 * 60 * 1000);
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
   const customerName = cleanText(data.customerName, 100);
   const phone = normalizePhone(data.phone);
-  const notes = cleanText(data.notes, 1000);
+  const city = cleanText(data.city, 100);
+  const address = cleanText(data.address, 240);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
   const isAirportDelivery = deliveryLocation === "Aéroport Mohammed V";
   const flightNumber = cleanText(data.flightNumber, 16).toUpperCase();
@@ -540,6 +572,8 @@ exports.submitBookingRequest = onCall(async (request) => {
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
   if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
+  if (!city) fail("invalid-argument", "Veuillez renseigner votre ville au Maroc.");
+  if (address.length < 5) fail("invalid-argument", "Veuillez renseigner votre adresse complète au Maroc.");
   if (!deliveryLocation) fail("invalid-argument", "Lieu de livraison requis.");
 
   const startDay = parseDate(data.startDate, "départ");
@@ -556,18 +590,8 @@ exports.submitBookingRequest = onCall(async (request) => {
   const start = withTime(startDay, startT.minutes);
   const end = withTime(endDay, endT.minutes);
   const cin = cleanText(data.cin, 20).toUpperCase().replace(/\s/g, "");
-  const licenseNumber = cleanText(data.licenseNumber, 30);
   if (!/^[A-Z0-9]{4,14}$/.test(cin)) fail("invalid-argument", "Numéro de CIN invalide (lettres et chiffres, sans espaces).");
-  if (licenseNumber.length < 4) fail("invalid-argument", "Numéro de permis de conduire requis.");
-  const identity = {
-    cin,
-    licenseNumber,
-    licenseIssuedOn: cleanText(data.licenseIssuedOn, 20),
-    licenseIssuedAt: cleanText(data.licenseIssuedAt, 60),
-    birthDate: cleanText(data.birthDate, 20),
-    address: cleanText(data.address, 160),
-    passport: cleanText(data.passport, 20),
-  };
+  const identity = { city, cin, address };
   await ensureFleetSeeded();
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -633,7 +657,7 @@ exports.submitBookingRequest = onCall(async (request) => {
       customerName,
       phone,
       phoneLookup: phone,
-      notes,
+      city,
       deliveryLocation,
       deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
         ? "local_free"
@@ -673,6 +697,7 @@ exports.submitBookingRequest = onCall(async (request) => {
 });
 
 exports.lookupBooking = onCall(async (request) => {
+  await enforceRateLimit(request, "booking-lookup", 8, 15 * 60 * 1000);
   const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
@@ -1213,6 +1238,7 @@ exports.listPublicReviews = onCall(async () => {
 });
 
 exports.submitCustomerReview = onCall(async (request) => {
+  await enforceRateLimit(request, "review-submit", 5, 15 * 60 * 1000);
   const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   const rating = Number(request.data?.rating);
@@ -1247,6 +1273,7 @@ exports.moderateCustomerReview = onCall(async (request) => {
 });
 
 exports.saveBookingSignature = onCall(async (request) => {
+  await enforceRateLimit(request, "booking-signature", 5, 15 * 60 * 1000);
   const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   const signature = cleanText(request.data?.signatureBase64, 650000);
