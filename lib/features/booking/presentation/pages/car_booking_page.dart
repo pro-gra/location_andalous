@@ -202,7 +202,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
       _airportArrivalTime.text = widget.initialAirportArrivalTime ?? '';
       _flightInfo = widget.initialFlightInfo;
     }
-    _loadUploadedPhotos();
+    _loadModelPricing();
     _loadDiscountTiers();
     if (_start != null && _end != null) _checkStock();
     // The airport calendar starts on the day after the flight arrival.
@@ -371,9 +371,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
                     child: SizedBox.expand(
-                      key: ValueKey('${variant.url}${variant.asset}'),
+                      key: ValueKey(variant.asset),
                       child: CarPhoto(
-                        imageUrl: variant.url,
                         assetPath: variant.asset,
                         padding: const EdgeInsets.fromLTRB(20, 36, 20, 12),
                         iconSize: 120,
@@ -399,7 +398,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
                 _VariantChip(
                   label: variants[i].label,
                   asset: variants[i].asset,
-                  url: variants[i].url,
                   selected: i == _variantIndex,
                   onTap: () => setState(() => _variantIndex = i),
                 ),
@@ -918,10 +916,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
 }
 
 class _VariantChip extends StatelessWidget {
-  const _VariantChip({required this.label, this.asset, this.url, required this.selected, required this.onTap});
+  const _VariantChip({required this.label, this.asset, required this.selected, required this.onTap});
   final String label;
   final String? asset;
-  final String? url;
   final bool selected;
   final VoidCallback onTap;
 
@@ -945,7 +942,7 @@ class _VariantChip extends StatelessWidget {
                 height: 40,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(color: AppColors.stone),
-                  child: CarPhoto(imageUrl: url, assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
+                  child: CarPhoto(assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
                 ),
               ),
             ),
@@ -974,10 +971,9 @@ class _Pill extends StatelessWidget {
 }
 
 
-/// One picture of the car: an uploaded [url] or a bundled [asset].
+/// One approved bundled picture of a fleet vehicle.
 class _Shot {
-  const _Shot(this.label, {this.url, this.asset});
+  const _Shot(this.label, {required this.asset});
   final String label;
-  final String? url;
   final String? asset;
 }
