@@ -32,7 +32,7 @@ accepting production traffic.
    - Per-IP rate limits on availability, booking submission, booking lookup,
      chat notifications and review submission.
    - Only a SHA-256 digest of the source IP is persisted in the private
-     `_rateLimits` collection.
+     `_rateLimits` collection; records carry a 24-hour expiry timestamp.
    - New tracking codes use 128 bits of randomness. Existing 8-hex-character
      tracking codes remain accepted so old bookings continue to work.
    - Public callables no longer seed fleet documents or create missing model
@@ -132,6 +132,8 @@ accepting production traffic.
   collect identity documents only after the booking is confirmed.
 - Set a documented retention/deletion schedule for rejected, cancelled and
   completed bookings. Do not delete records required for statutory accounting.
+- Enable Firestore TTL on `_rateLimits.expiresAt` so hashed rate-limit records
+  are automatically removed after 24 hours.
 - Configure scheduled Firestore backups, budget alerts, billing anomaly
   monitoring, Cloud Logging alerts and function max-instance/concurrency limits.
 - Review Google Cloud API key restrictions, IAM service accounts, secrets and
