@@ -5,8 +5,9 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 
 initializeApp();
-// App Check enforcement is staged until all real client apps are registered.
-setGlobalOptions({ region: "europe-west1", maxInstances: 10, enforceAppCheck: process.env.ENFORCE_APP_CHECK === "true" });
+// Keep enforcement off until every production client is registered and verified.
+// Flip to true only during the dedicated App Check enforcement rollout.
+setGlobalOptions({ region: "europe-west1", maxInstances: 10, enforceAppCheck: false });
 
 const db = getFirestore();
 const ACTIVE_STATUSES = ["confirmed", "active"];
