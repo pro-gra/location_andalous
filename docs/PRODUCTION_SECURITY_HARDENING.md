@@ -39,8 +39,8 @@ accepting production traffic.
      documents. An enabled admin must initialize inventory once.
 
 2. **App Check and administrator gates**
-   - Functions support staged App Check enforcement via
-     `ENFORCE_APP_CHECK=true`.
+   - Cloud Functions exposes App Check enforcement as an explicit reviewed
+     switch in `setGlobalOptions` (currently `enforceAppCheck: false`).
    - Optional verified-email and MFA gates are available through
      `REQUIRE_ADMIN_VERIFIED_EMAIL=true` and `REQUIRE_ADMIN_MFA=true`.
    - These flags default to false so a code deployment cannot unexpectedly lock
@@ -90,7 +90,7 @@ accepting production traffic.
 - Back up Firestore and export current rules.
 - Deploy only the reviewed Firestore/Storage rules and Functions from this
   branch, after emulator tests pass.
-- Keep all three environment flags false initially.
+- Keep both admin environment flags false and App Check enforcement false initially.
 - Smoke-test public catalogue, availability, booking, tracking lookup, review,
   chat notifications, admin dashboard, contracts and media uploads.
 
@@ -105,12 +105,16 @@ accepting production traffic.
   Android/iOS release builds use the same enable flag with their attestation
   providers. Do not commit a site key in source control; it is public client
   configuration but should still be supplied through the release pipeline.
-- Copy `functions/.env.example` to `functions/.env.locationandalous` and set
-  `ENFORCE_APP_CHECK=true` only when client attestations have been verified.
+- Once valid App Check traffic is consistently attested, change
+  `enforceAppCheck: false` to `enforceAppCheck: true` in `functions/index.js`
+  and deploy Functions in a separately monitored release. Do not rely on a
+  runtime `.env` value to change a deployment-time function option.
+- Copy `functions/.env.example` to `functions/.env.locationandalous` for the
+  optional verified-email and MFA runtime gates.
 - Monitor App Check metrics for each product and client platform.
-- Set `ENFORCE_APP_CHECK=true` only after valid traffic is consistently
-  attested. Deploy and smoke-test immediately; roll back the flag if valid
-  customers are rejected.
+- Enable the explicit `enforceAppCheck: true` switch only after valid traffic
+  is consistently attested. Deploy and smoke-test immediately; revert the
+  switch if legitimate customers are rejected.
 
 ### Stage 3 — administrator account protection
 
@@ -172,7 +176,8 @@ release available for rollback.
   expiring callable access before the conversation can be considered private
   against ID leakage.
 - App Check Flutter client initialization requires Console registration and a
-  real reCAPTCHA site key. It is not enabled by default in this branch.
+  real reCAPTCHA site key. The client is opt-in and Functions enforcement is
+  explicitly false by default in this branch.
 - MIME/extension validation is not content inspection or antivirus scanning.
 - Firestore rules and Storage rules still require emulator tests and a manual
   compatibility pass against the current app.
