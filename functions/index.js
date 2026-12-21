@@ -8,7 +8,8 @@ const logger = require("firebase-functions/logger");
 const OAG_FLIGHT_API_KEY = defineSecret("OAG_FLIGHT_API_KEY");
 
 initializeApp();
-setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
+// App Check enforcement is staged until web/mobile production providers are registered and verified.
+setGlobalOptions({ region: "europe-west1", maxInstances: 10, enforceAppCheck: false });
 
 const db = getFirestore();
 const ACTIVE_STATUSES = ["confirmed", "active"];
