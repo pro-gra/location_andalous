@@ -160,7 +160,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t('Réservé aux clients ayant terminé une location. Utilisez le code de suivi reçu lors de votre réservation.', 'For customers who completed a rental. Use the tracking code you received when booking.', 'للعملاء الذين أنهوا إيجاراً. استخدم رمز التتبع الذي استلمته عند الحجز.'), style: const TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5)),
                   const SizedBox(height: 14),
-                  TextField(controller: _code, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: t('Code de suivi (AND-XXXXXXXX)', 'Tracking code (AND-XXXXXXXX)', 'رمز التتبع (AND-XXXXXXXX)'))),
+                  TextField(controller: _code, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: t('Code de suivi (AND-32-CARACTÈRES-HEX)', 'Tracking code (AND-XXXXXXXX)', 'رمز التتبع (AND-XXXXXXXX)'))),
                   const SizedBox(height: 10),
                   TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: t('Téléphone utilisé pour la réservation', 'Phone used for the booking', 'الهاتف المستخدم في الحجز'))),
                   const SizedBox(height: 16),
