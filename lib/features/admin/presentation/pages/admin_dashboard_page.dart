@@ -219,6 +219,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               _bookingInfo(Icons.phone_outlined, booking['phone']?.toString() ?? '—'),
               _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} ${booking['startTime'] ?? ''} → ${booking['endDate']} ${booking['endTime'] ?? ''}'),
               if ((booking['cin']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.badge_outlined, 'CIN ${booking['cin']}'),
+              _bookingInfo(Icons.home_outlined, booking['address']?.toString() ?? '—'),
               _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
               _bookingInfo(Icons.payments_outlined, '${booking['estimatedTotalMad'] ?? '—'} MAD${(booking['discountPercent'] is num && (booking['discountPercent'] as num) > 0) ? ' (remise ${booking['discountPercent']} %)' : ''}'),
               _bookingInfo(Icons.confirmation_number_outlined, booking['trackingCode']?.toString() ?? '—'),
