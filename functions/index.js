@@ -367,6 +367,7 @@ exports.submitBookingRequest = onCall(async (request) => {
 
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
+  if (city.length < 2) fail("invalid-argument", "Veuillez renseigner votre ville.");
   if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
   if (!deliveryLocation) fail("invalid-argument", "Lieu de livraison requis.");
 
