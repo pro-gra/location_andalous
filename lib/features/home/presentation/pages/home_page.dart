@@ -234,7 +234,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildNavigation(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 1360;
+        final compact = constraints.maxWidth < 1100;
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.cream,
