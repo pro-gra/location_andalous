@@ -282,6 +282,7 @@ async function modelStock(reader, modelId, start, end) {
 
 // Public: which models can be booked for the chosen dates.
 exports.getModelAvailability = onCall(async (request) => {
+  await enforceRateLimit(request, "availability", 30, 15 * 60 * 1000);
   const startDay = parseDate(request.data?.startDate, "départ");
   const endDay = parseDate(request.data?.endDate, "retour");
   if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
@@ -694,6 +695,7 @@ exports.submitBookingRequest = onCall(async (request) => {
 });
 
 exports.lookupBooking = onCall(async (request) => {
+  await enforceRateLimit(request, "booking-lookup", 10, 15 * 60 * 1000);
   const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
@@ -1234,6 +1236,7 @@ exports.listPublicReviews = onCall(async () => {
 });
 
 exports.submitCustomerReview = onCall(async (request) => {
+  await enforceRateLimit(request, "review", 5, 15 * 60 * 1000);
   const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   const rating = Number(request.data?.rating);
