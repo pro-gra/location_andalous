@@ -31,6 +31,16 @@ accepting production traffic.
 
 ## Changes in this branch
 
+- Public and admin fleet galleries now use only bundled local vehicle assets:
+  black and grey for Dacia Logan, Dacia Sandero, Peugeot 208 and Renault Clio 5;
+  one black MG ZS image for the single MG ZS vehicle. Firestore gallery URLs
+  and externally linked car photos are ignored by customer-facing pages.
+- Booking forms, callable validation and generated contracts now collect/show
+  only city, customer name, phone, CIN and Morocco address as customer identity
+  fields. Delivery selection and rental dates remain booking details.
+- New booking attempts are rate-limited before request validation so malformed
+  requests cannot bypass the throttle.
+
 1. **Callable abuse controls**
    - Per-IP rate limits on availability, booking submission, booking lookup,
      chat notifications and review submission.
