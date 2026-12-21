@@ -360,8 +360,8 @@ exports.submitBookingRequest = onCall(async (request) => {
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
   const customerName = cleanText(data.customerName, 100);
+  const city = cleanText(data.city, 80);
   const phone = normalizePhone(data.phone);
-  const notes = cleanText(data.notes, 1000);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
 
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
@@ -424,9 +424,9 @@ exports.submitBookingRequest = onCall(async (request) => {
       modelId,
       modelName: model.name,
       customerName,
+      city,
       phone,
       phoneLookup: phone,
-      notes,
       deliveryLocation,
       deliveryType: deliveryLocation === "Mohammedia"
         ? "local_free"
