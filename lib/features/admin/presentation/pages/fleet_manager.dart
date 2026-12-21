@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/data/initial_fleet.dart';
+import '../../../fleet/presentation/widgets/car_photo.dart';
 import 'admin_error_box.dart';
 
 /// Admin "Parc automobile": photos, model details and vehicles in one place.
@@ -16,8 +17,6 @@ class FleetManagerSection extends StatefulWidget {
 }
 
 class _FleetManagerSectionState extends State<FleetManagerSection> {
-  static const _maxBytes = 12 * 1024 * 1024;
-
   final _functions = FirebaseFunctions.instanceFor(region: 'europe-west1');
 
   bool _loading = true;
