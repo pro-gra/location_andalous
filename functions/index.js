@@ -526,11 +526,12 @@ exports.updateAirportServicePricing = onCall(async (request) => {
 });
 
 exports.submitBookingRequest = onCall(async (request) => {
+  await enforceRateLimit(request, "booking", 5, 15 * 60 * 1000);
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
   const customerName = cleanText(data.customerName, 100);
+  const city = cleanText(data.city, 80);
   const phone = normalizePhone(data.phone);
-  const notes = cleanText(data.notes, 1000);
   const deliveryLocation = cleanText(data.deliveryLocation, 100);
   const isAirportDelivery = deliveryLocation === "Aéroport Mohammed V";
   const flightNumber = cleanText(data.flightNumber, 16).toUpperCase();
@@ -539,6 +540,7 @@ exports.submitBookingRequest = onCall(async (request) => {
 
   if (!PUBLIC_MODELS.some((m) => m.id === modelId)) fail("invalid-argument", "Modèle de voiture invalide.");
   if (customerName.length < 2) fail("invalid-argument", "Veuillez renseigner votre nom complet.");
+  if (city.length < 2) fail("invalid-argument", "Veuillez renseigner votre ville.");
   if (!/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Numéro de téléphone invalide.");
   if (!deliveryLocation) fail("invalid-argument", "Lieu de livraison requis.");
 
@@ -556,18 +558,10 @@ exports.submitBookingRequest = onCall(async (request) => {
   const start = withTime(startDay, startT.minutes);
   const end = withTime(endDay, endT.minutes);
   const cin = cleanText(data.cin, 20).toUpperCase().replace(/\s/g, "");
-  const licenseNumber = cleanText(data.licenseNumber, 30);
+  const address = cleanText(data.address, 160);
   if (!/^[A-Z0-9]{4,14}$/.test(cin)) fail("invalid-argument", "Numéro de CIN invalide (lettres et chiffres, sans espaces).");
-  if (licenseNumber.length < 4) fail("invalid-argument", "Numéro de permis de conduire requis.");
-  const identity = {
-    cin,
-    licenseNumber,
-    licenseIssuedOn: cleanText(data.licenseIssuedOn, 20),
-    licenseIssuedAt: cleanText(data.licenseIssuedAt, 60),
-    birthDate: cleanText(data.birthDate, 20),
-    address: cleanText(data.address, 160),
-    passport: cleanText(data.passport, 20),
-  };
+  if (address.length < 4) fail("invalid-argument", "Veuillez renseigner votre adresse au Maroc.");
+  const identity = { city, cin, address };
   await ensureFleetSeeded();
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
@@ -633,7 +627,6 @@ exports.submitBookingRequest = onCall(async (request) => {
       customerName,
       phone,
       phoneLookup: phone,
-      notes,
       deliveryLocation,
       deliveryType: ["Mohammedia", "Aïn Harrouda", "Zenata", "Mansouria"].includes(deliveryLocation)
         ? "local_free"
