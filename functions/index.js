@@ -151,7 +151,8 @@ async function notifyOwner(text) {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     return res.ok;
   } catch (error) {
-    console.error("notifyOwner failed", error);
+    // Do not log the fetch error object: the provider URL contains its API key.
+    console.error("notifyOwner failed", { name: error?.name || "Error" });
     return false;
   }
 }
