@@ -9,13 +9,12 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.enabled == true;
     }
 
-    // Website images: public can display them; only admins can upload,
-    // replace, or delete them from the admin dashboard.
+    // Restrict both MIME type and extension. These checks are not malware scanning.
     function isValidImageUpload() {
       return request.resource != null
         && request.resource.size <= 12 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)')
-        && request.resource.name.matches('.*\\.(jpg|jpeg|png|webp)
+        && request.resource.name.matches('.*[.](jpg|jpeg|png|webp)$');
     }
 
     match /site-media/{allPaths=**} {
@@ -24,86 +23,22 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Vehicle photos are also public on the catalogue and admin-managed.
     match /vehicle-media/{allPaths=**} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidImageUpload();
       allow delete: if isAdmin();
     }
 
-    // Contract files are private to enabled administrators.
+    // Contract files are private and limited to PDF uploads of at most 20 MiB.
     match /contracts/{allPaths=**} {
       allow read, delete: if isAdmin();
       allow create, update: if isAdmin()
         && request.resource != null
         && request.resource.size <= 20 * 1024 * 1024
         && request.resource.contentType == 'application/pdf'
-        && request.resource.name.matches('.*\\.pdf
-
-    // Everything else is denied unless a specific rule is added above.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-  }
-}
-);
+        && request.resource.name.matches('.*[.]pdf$');
     }
 
-    match /site-media/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() && isValidImageUpload();
-      allow delete: if isAdmin();
-    }
-
-    // Vehicle photos are also public on the catalogue and admin-managed.
-    match /vehicle-media/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() && isValidImageUpload();
-      allow delete: if isAdmin();
-    }
-
-    // Contract files are private to enabled administrators.
-    match /contracts/{allPaths=**} {
-      allow read, write: if isAdmin();
-    }
-
-    // Everything else is denied unless a specific rule is added above.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-  }
-}
-);
-    }
-
-    // Everything else is denied unless a specific rule is added above.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-  }
-}
-);
-    }
-
-    match /site-media/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() && isValidImageUpload();
-      allow delete: if isAdmin();
-    }
-
-    // Vehicle photos are also public on the catalogue and admin-managed.
-    match /vehicle-media/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() && isValidImageUpload();
-      allow delete: if isAdmin();
-    }
-
-    // Contract files are private to enabled administrators.
-    match /contracts/{allPaths=**} {
-      allow read, write: if isAdmin();
-    }
-
-    // Everything else is denied unless a specific rule is added above.
     match /{allPaths=**} {
       allow read, write: if false;
     }
