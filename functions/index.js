@@ -157,10 +157,21 @@ async function notifyOwner(text) {
 
 async function requireAdmin(request) {
   if (!request.auth) fail("unauthenticated", "Connexion administrateur requise.");
+  if (process.env.REQUIRE_ADMIN_VERIFIED_EMAIL === "true" && request.auth.token.email_verified !== true) {
+    fail("permission-denied", "Veuillez vérifier l'adresse e-mail de votre compte administrateur.");
+  }
+  if (process.env.REQUIRE_ADMIN_MFA === "true" && !request.auth.token.firebase?.sign_in_second_factor) {
+    fail("permission-denied", "Une authentification multifacteur est requise pour ce compte.");
+  }
   const snap = await db.collection("admins").doc(request.auth.uid).get();
   if (!snap.exists || snap.data().enabled !== true) {
     fail("permission-denied", "Ce compte n'a pas les droits administrateur.");
   }
+  // Cloud Logging audit trail: identity + callable endpoint only, never customer PII.
+  console.info("admin_callable_access", {
+    uid: request.auth.uid,
+    endpoint: request.rawRequest?.url?.split("/").pop() || "callable",
+  });
   return { uid: request.auth.uid, ...snap.data() };
 }
 
