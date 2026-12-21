@@ -80,8 +80,10 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt', 'lastFrom', 'lastText', 'unreadAdmin', 'status'])
             && request.resource.data.lastFrom == 'customer'
+            && request.resource.data.lastText is string
             && request.resource.data.lastText.size() <= 300
-            && request.resource.data.unreadAdmin == true);
+            && request.resource.data.unreadAdmin == true
+            && request.resource.data.status == 'open');
 
       match /messages/{messageId} {
         allow read: if true;
