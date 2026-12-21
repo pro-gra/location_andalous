@@ -18,10 +18,13 @@ accepting production traffic.
   thread IDs in analytics, URLs, support tickets, or public logs. A future
   migration should move guest chat reads/writes behind short-lived signed
   callable access tokens before treating chat as high-assurance private data.
-- Booking records contain identity and contact information (including CIN and
-  driving-licence details). Rules restrict direct booking reads/writes to enabled
-  admins, but retention, deletion, staff access and privacy notice still need
-  agency/legal decisions.
+- New booking records store only the requested customer details: city, full
+  name, phone, CIN and address in Morocco. Driving-licence number, issue date/place,
+  date of birth, passport and free-text customer notes are no longer collected by
+  the website booking flow. Existing historical booking documents are not
+  automatically rewritten or deleted. Rules restrict direct booking reads/writes
+  to enabled admins; retention, deletion, staff access and privacy notice still
+  need agency/legal decisions.
 - Firebase Web API keys are public client configuration, not server secrets.
   Restrict enabled APIs and allowed web referrers in Google Cloud; never commit
   service-account keys, private signing keys, or messaging provider credentials.
@@ -131,9 +134,9 @@ accepting production traffic.
 
 - Publish a privacy notice describing what identity documents are collected,
   why, who can access them, retention periods and contact/deletion requests.
-- Decide whether CIN, licence and passport fields are all strictly necessary at
-  initial booking. Collect the minimum possible; where operationally possible,
-  collect identity documents only after the booking is confirmed.
+- Review whether CIN is necessary at initial booking and document its lawful
+  purpose. Collect no additional identity fields unless the agency has a clear
+  operational and legal need.
 - Set a documented retention/deletion schedule for rejected, cancelled and
   completed bookings. Do not delete records required for statutory accounting.
 - Enable Firestore TTL on `_rateLimits.expiresAt` so hashed rate-limit records
