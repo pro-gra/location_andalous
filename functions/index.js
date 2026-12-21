@@ -201,6 +201,7 @@ async function enforceRateLimit(request, scope, maxRequests, windowMs) {
       windowStart: active ? current.windowStart : now,
       count: count + 1,
       updatedAt: Timestamp.now(),
+      expiresAt: Timestamp.fromMillis(now + 24 * 60 * 60 * 1000),
     });
   });
 }
