@@ -363,6 +363,7 @@ exports.getPublicRentalPricing = onCall(async () => ({
 }));
 
 exports.lookupAirportFlight = onCall({ secrets: [OAG_FLIGHT_API_KEY] }, async (request) => {
+  await enforceRateLimit(request, "flight-lookup", 10, 15 * 60 * 1000);
   const flightNumber = cleanText(request.data?.flightNumber, 16).toUpperCase().replace(/\s+/g, "");
   if (!/^[A-Z]{2,3}[0-9]{1,4}[A-Z]?$/.test(flightNumber)) {
     fail("invalid-argument", "Numéro de vol invalide. Exemple : AT205.");
