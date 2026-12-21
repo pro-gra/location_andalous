@@ -459,9 +459,10 @@ exports.submitBookingRequest = onCall(async (request) => {
 });
 
 exports.lookupBooking = onCall(async (request) => {
-  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  await enforceRateLimit(request, "booking-lookup", 8, 15 * 60 * 1000);
+  const code = cleanText(request.data?.trackingCode, 40).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
-  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
+  if (!/^AND-(?:[A-F0-9]{8}|[A-F0-9]{32})$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
     fail("invalid-argument", "Code de suivi ou téléphone invalide.");
   }
   const snap = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
@@ -820,8 +821,9 @@ exports.upsertVehicle = onCall(async (request) => {
 // Called by the website right after a customer starts a chat: alerts the owner
 // once per conversation.
 exports.notifyNewChat = onCall(async (request) => {
+  await enforceRateLimit(request, "chat-notification", 5, 60 * 1000);
   const threadId = cleanText(request.data?.threadId, 40);
-  if (!threadId) fail("invalid-argument", "Conversation inconnue.");
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(threadId)) fail("invalid-argument", "Conversation inconnue.");
   const ref = db.collection("chatThreads").doc(threadId);
   const snap = await ref.get();
   if (!snap.exists || snap.data().ownerNotified) return { sent: false };
@@ -842,11 +844,12 @@ exports.sendTestNotification = onCall(async (request) => {
 // real customers can review, once per booking. The owner approves it before it
 // appears on the site.
 exports.submitReview = onCall(async (request) => {
-  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  await enforceRateLimit(request, "review", 5, 15 * 60 * 1000);
+  const code = cleanText(request.data?.trackingCode, 40).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
   const rating = Math.round(Number(request.data?.rating));
   const comment = cleanText(request.data?.comment, 400);
-  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Code de suivi ou téléphone invalide.");
+  if (!/^AND-(?:[A-F0-9]{8}|[A-F0-9]{32})$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) fail("invalid-argument", "Code de suivi ou téléphone invalide.");
   if (!(rating >= 1 && rating <= 5)) fail("invalid-argument", "Choisissez une note de 1 à 5.");
   const snap = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
   if (snap.empty || snap.docs[0].data().phoneLookup !== phone) fail("not-found", "Aucune réservation trouvée avec ces informations.");
