@@ -214,6 +214,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             spacing: 18,
             runSpacing: 8,
             children: [
+              _bookingInfo(Icons.location_city_outlined, booking['city']?.toString() ?? '—'),
               _bookingInfo(Icons.person_outline, booking['customerName']?.toString() ?? '—'),
               _bookingInfo(Icons.phone_outlined, booking['phone']?.toString() ?? '—'),
               _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} ${booking['startTime'] ?? ''} → ${booking['endDate']} ${booking['endTime'] ?? ''}'),
