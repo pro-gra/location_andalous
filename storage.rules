@@ -30,9 +30,17 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Contract files are private to enabled administrators.
+    // Contract files are private; only bounded PDF uploads are accepted.
+    function isValidPdfUpload() {
+      return request.resource != null
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+    }
+
     match /contracts/{allPaths=**} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidPdfUpload();
+      allow delete: if isAdmin();
     }
 
     // Everything else is denied unless a specific rule is added above.
