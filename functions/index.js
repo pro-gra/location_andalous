@@ -288,7 +288,7 @@ exports.getModelAvailability = onCall(async (request) => {
   if (dayCount(startDay, endDay) < 1) fail("invalid-argument", "Période invalide.");
   const start = withTime(startDay, parseTime(request.data?.startTime, "départ", DEFAULT_START_TIME).minutes);
   const end = withTime(endDay, parseTime(request.data?.endTime, "retour", DEFAULT_END_TIME, RETURN_CLOSE_HOUR).minutes);
-  await ensureFleetSeeded();
+  await enforceRateLimit(request, "availability", 30, 60 * 1000);
   const snap = await db.collection("carModels").get();
   const ids = new Set(PUBLIC_MODELS.map((m) => m.id));
   snap.docs.forEach((d) => ids.add(d.id));
@@ -330,21 +330,6 @@ async function seedAgencyData() {
     }
   }
   await batch.commit();
-}
-
-// The agency's nine cars are added automatically the first time the site is
-// used, so nobody has to add them by hand. It runs once (a flag document), so
-// a car the agency later deletes is never recreated.
-let fleetChecked = false;
-async function ensureFleetSeeded() {
-  if (fleetChecked) return;
-  const flag = db.collection("settings").doc("fleetSeed");
-  const snap = await flag.get();
-  if (!snap.exists) {
-    await seedAgencyData();
-    await flag.set({ done: true, at: Timestamp.now() });
-  }
-  fleetChecked = true;
 }
 
 // One-time initialization of the five public models and nine physical vehicles.
@@ -389,7 +374,7 @@ exports.submitBookingRequest = onCall(async (request) => {
     address: cleanText(data.address, 160),
     passport: cleanText(data.passport, 20),
   };
-  await ensureFleetSeeded();
+  await enforceRateLimit(request, "booking", 5, 15 * 60 * 1000);
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const days = dayCount(startDay, endDay);
@@ -397,19 +382,9 @@ exports.submitBookingRequest = onCall(async (request) => {
 
   const modelRef = db.collection("carModels").doc(modelId);
   let modelSnap = await modelRef.get();
-  // A public model can be displayed from the bundled catalogue before the
-  // agency has run its first setup. Create its safe defaults instead of
-  // rejecting a valid customer request with a misleading 404.
+  // Public requests must never initialize or mutate agency inventory.
   if (!modelSnap.exists) {
-    const known = PUBLIC_MODELS.find((item) => item.id === modelId);
-    await modelRef.set({
-      ...known,
-      dailyRateMad: 200,
-      isPublished: true,
-      createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
-    }, { merge: true });
-    modelSnap = await modelRef.get();
+    fail("failed-precondition", "Agency catalogue is not initialized yet. Please contact us.");
   }
   if (modelSnap.data().isPublished === false) {
     fail("failed-precondition", "Ce modèle est temporairement masqué par l'agence. Choisissez un autre modèle ou contactez-nous.");
