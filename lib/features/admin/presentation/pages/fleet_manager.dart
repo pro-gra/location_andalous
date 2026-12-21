@@ -91,65 +91,6 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
     return id;
   }
 
-  // ---------------------------------------------------------------- photos
-
-  Future<void> _addPhoto(String modelId) async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file == null) return;
-    await _run('photo-$modelId', () async {
-      final bytes = await file.readAsBytes();
-      if (bytes.length > _maxBytes) {
-        throw 'Photo trop lourde (${(bytes.length / 1048576).toStringAsFixed(1)} Mo). Maximum : 12 Mo.';
-      }
-      final name = file.name.toLowerCase();
-      final ext = name.endsWith('.png') ? 'png' : name.endsWith('.webp') ? 'webp' : (name.endsWith('.jpg') || name.endsWith('.jpeg')) ? 'jpg' : '';
-      if (ext.isEmpty) throw 'Format non pris en charge. Utilisez JPG, PNG ou WebP.';
-      final mime = ext == 'jpg' ? 'image/jpeg' : 'image/$ext';
-      final ref = FirebaseStorage.instance.ref('site-media/cars/$modelId/${DateTime.now().millisecondsSinceEpoch}.$ext');
-      await ref.putData(bytes, SettableMetadata(contentType: mime));
-      final url = await ref.getDownloadURL();
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': FieldValue.arrayUnion([url]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }, ok: 'Photo ajoutée. Elle est maintenant visible sur le site.');
-  }
-
-  Future<void> _removePhoto(String modelId, String url) async {
-    final confirmed = await _confirm('Supprimer cette photo ?', 'Elle disparaîtra du site.');
-    if (!confirmed) return;
-    await _run('photo-$modelId', () async {
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': FieldValue.arrayRemove([url]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      try {
-        await FirebaseStorage.instance.refFromURL(url).delete();
-      } catch (_) {/* the file may already be gone; the site no longer uses it */}
-    }, ok: 'Photo supprimée.');
-  }
-
-  Future<void> _makeFirst(String modelId, List<String> urls, String url) async {
-    final next = [url, ...urls.where((u) => u != url)];
-    await _run('photo-$modelId', () async {
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': next,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }, ok: 'Photo principale mise à jour.');
-  }
-
-  Future<void> _restoreOriginals(String modelId) async {
-    final confirmed = await _confirm('Revenir aux photos d’origine ?', 'Vos photos ajoutées ne seront plus affichées sur le site.');
-    if (!confirmed) return;
-    await _run('photo-$modelId', () async {
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }, ok: 'Photos d’origine rétablies.');
-  }
-
   Future<bool> _confirm(String title, String body) async {
     final res = await showDialog<bool>(
       context: context,
