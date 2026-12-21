@@ -610,7 +610,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
             InkWell(onTap: () => context.push('/conditions'), child: const Text('conditions de location', style: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w800, decoration: TextDecoration.underline))),
           ]),
         ),
-        TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Message (facultatif)', prefixIcon: Icon(Icons.notes))),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
