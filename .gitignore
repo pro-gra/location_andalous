@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Firebase Functions environment files (keep real credentials out of Git)
+functions/.env*
+!functions/.env.example
