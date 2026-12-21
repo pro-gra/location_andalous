@@ -181,7 +181,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     );
   }
 
-  Future<void> _loadUploadedPhotos() async {
+  Future<void> _loadModelPricing() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
       final rate = doc.data()?['dailyRateMad'];
@@ -343,37 +343,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
         ),
       ),
     );
-  }
-
-  List<_Shot> _temporaryGalleryFor(String modelId) {
-    const galleries = <String, List<String>>{
-      'dacia-logan': [
-        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'dacia-sandero': [
-        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'peugeot-208': [
-        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'renault-clio-5': [
-        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'mg-zs': [
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
-      ],
-    };
-    return [for (var i = 0; i < (galleries[modelId] ?? const []).length; i++) _Shot('Galerie ${i + 1}', url: galleries[modelId]![i])];
   }
 
   // ---------------------------------------------------------------- photos
@@ -824,7 +793,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
       return;
     }
     if (_city.text.trim().length < 2 || _name.text.trim().length < 2 || _phone.text.trim().isEmpty || _address.text.trim().length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre ville, votre nom, votre téléphone et votre adresse au Maroc.')));
       return;
     }
     if (!_acceptedConditions) {
