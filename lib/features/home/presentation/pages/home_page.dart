@@ -234,7 +234,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildNavigation(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 1180;
+        final compact = constraints.maxWidth < 1360;
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.cream,
@@ -260,7 +260,7 @@ class _HomePageState extends State<HomePage> {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.gold,
                         foregroundColor: AppColors.ink,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
                         shape: const StadiumBorder(),
                       ),
                     ),
@@ -1666,7 +1666,7 @@ class _PreferencePill extends StatelessWidget {
   final String value;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), border: Border.all(color: AppColors.border)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: AppColors.ink), const SizedBox(width: 6), Text(value, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.ink))]),
   );
