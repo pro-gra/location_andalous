@@ -202,7 +202,7 @@ async function requireAdmin(request) {
 }
 
 function makeTrackingCode() {
-  return `AND-${randomBytes(4).toString("hex").toUpperCase()}`;
+  return `AND-${randomBytes(16).toString("hex").toUpperCase()}`;
 }
 
 function storedDateToDate(value) {
@@ -710,9 +710,9 @@ exports.submitBookingRequest = onCall(async (request) => {
 
 exports.lookupBooking = onCall(async (request) => {
   await enforceRateLimit(request, "booking-lookup", 8, 15 * 60 * 1000);
-  const code = cleanText(request.data?.trackingCode, 24).toUpperCase();
+  const code = cleanText(request.data?.trackingCode, 40).toUpperCase();
   const phone = normalizePhone(request.data?.phone);
-  if (!/^AND-[A-F0-9]{8}$/.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
+  if (!/^AND-(?:[A-F0-9]{8}|[A-F0-9]{32})$/g.test(code) || !/^\+?[0-9]{8,15}$/.test(phone)) {
     fail("invalid-argument", "Code de suivi ou téléphone invalide.");
   }
   const snap = await db.collection("bookings").where("trackingCode", "==", code).limit(1).get();
