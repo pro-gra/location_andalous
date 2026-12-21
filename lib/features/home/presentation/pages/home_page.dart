@@ -1052,7 +1052,6 @@ class _HomePageState extends State<HomePage> {
           }
           final rate = r['dailyRateMad'];
           final seats = r['seats'];
-          final urls = r['imageUrls'];
           liveModels.add(CarModel(
             id: model.id,
             name: text('name') ?? model.name,
@@ -1065,9 +1064,6 @@ class _HomePageState extends State<HomePage> {
             bootLiters: model.bootLiters,
             bodyType: model.bodyType,
             description: text('description') ?? model.description,
-            imageUrls: urls is List
-                ? urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList()
-                : model.imageUrls,
             isVisible: model.isVisible,
           ));
         }
@@ -1150,7 +1146,6 @@ class _HomePageState extends State<HomePage> {
                         name: model.name,
                         imagePath: imagePath,
                         // Keep the Logan's original transparent product cut-out, like the other fleet cards.
-                        imageUrl: model.id == 'dacia-logan' || model.imageUrls.isEmpty ? null : model.imageUrls.first,
                         fuel: model.fuel ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
