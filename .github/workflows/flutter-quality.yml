@@ -1,18 +1,40 @@
-name: Flutter quality checks
+name: Flutter and backend quality checks
 
 on:
   push:
-    branches: [feat/flutter-architecture-foundation]
+    branches: ["**"]
   pull_request:
-    branches: [feat/flutter-architecture-foundation]
+    branches: [main, feat/flutter-architecture-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  web:
+  backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Check Cloud Functions syntax
         run: node --check functions/index.js
+      - name: Install backend dependencies
+        working-directory: functions
+        run: npm install --ignore-scripts
+      - name: Audit backend dependencies
+        working-directory: functions
+        run: npm audit --omit=dev --audit-level=high
+
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.35.5'
