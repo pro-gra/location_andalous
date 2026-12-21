@@ -19,7 +19,7 @@ This branch is based on `feat/fleet-register-invoices-airport-flow`. It delibera
 
 1. **Enable Anonymous Authentication** in Firebase Authentication. The public support chat now signs customers in anonymously so Firestore can bind each thread to one UID.
 2. Register the production web app in Firebase App Check, configure reCAPTCHA v3, and build web with:
-   `--dart-define=RECAPTCHA_V3_SITE_KEY=<your-recaptcha-v3-site-key>`.
+   `--dart-define=ENABLE_FIREBASE_APP_CHECK=true --dart-define=FIREBASE_APPCHECK_RECAPTCHA_SITE_KEY=<your-recaptcha-v3-site-key>`.
 3. Register the production Android and iOS apps in App Check. Register debug tokens for developer builds where needed; never commit or publish debug tokens.
 4. Monitor App Check metrics before changing `enforceAppCheck: false` in `functions/index.js` to `true`. Do not enforce until every production client is registered and healthy.
 5. For the admin account, enable verified email and MFA in Firebase Authentication. Then set `REQUIRE_ADMIN_VERIFIED_EMAIL=true` and `REQUIRE_ADMIN_MFA=true` in the project-specific Functions environment file and deploy Functions.
