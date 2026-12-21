@@ -60,15 +60,10 @@ class _CarBookingPageState extends State<CarBookingPage> {
   late DateTime? _end = widget.initialEnd;
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _notes = TextEditingController();
   bool _acceptedConditions = false;
+  final _city = TextEditingController();
   final _cin = TextEditingController();
-  final _license = TextEditingController();
-  final _licenseOn = TextEditingController();
-  final _licenseAt = TextEditingController();
-  final _birth = TextEditingController();
   final _address = TextEditingController();
-  final _passport = TextEditingController();
   late String _startTime = kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00';
   late String _endTime = kReturnSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
   String _delivery = 'Mohammedia';
@@ -109,9 +104,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
     return DateTime.utc(n.year, n.month, n.day);
   }
 
-  /// Photos published from the admin (empty until the agency uploads some).
-  List<String> _uploaded = const [];
-
   /// Daily rate edited in the admin (falls back to the default model rate) and
   /// the owner's long-rental discount tiers, for the live price estimate.
   double? _liveRate;
@@ -127,15 +119,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
     }
   }
 
-  Future<void> _loadUploadedPhotos() async {
+  Future<void> _loadModelDetails() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
       final rate = doc.data()?['dailyRateMad'];
       if (rate is num && mounted) setState(() => _liveRate = rate.toDouble());
-      final urls = doc.data()?['imageUrls'];
-      if (urls is List && mounted) {
-        setState(() => _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList());
-      }
     } catch (_) {
       // Not published yet or offline: the bundled photos are used.
     }
@@ -144,7 +132,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   @override
   void initState() {
     super.initState();
-    _loadUploadedPhotos();
+    _loadModelDetails();
     _loadDiscounts();
     if (_start != null && _end != null) _checkStock();
     // Never let a stale link push the calendar before today.
@@ -155,8 +143,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _notes.dispose();
-    for (final c in [_cin, _license, _licenseOn, _licenseAt, _birth, _address, _passport]) { c.dispose(); }
+    _city.dispose();
+    _cin.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -192,10 +181,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
       );
     }
 
-    // Photos published by the agency win; otherwise the bundled colour photos.
-    final List<_Shot> variants = _uploaded.isNotEmpty
-        ? [for (var i = 0; i < _uploaded.length; i++) _Shot('Photo ${i + 1}', url: _uploaded[i])]
-        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset)];
+    // Customer-facing gallery is deliberately limited to the bundled agency fleet colours.
+    // Dacia/Peugeot/Clio models show Noir + Gris; MG ZS shows its single Noir vehicle.
+    final List<_Shot> variants = [
+      for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset),
+    ];
     final _Shot? variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
 
     return Scaffold(
@@ -327,7 +317,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const SizedBox(height: 14),
           Row(
             children: [
-              Text(_uploaded.isNotEmpty ? 'PHOTOS' : 'COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+              Text('COULEUR', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
               const SizedBox(width: 14),
               for (var i = 0; i < variants.length; i++)
                 Padding(
@@ -596,6 +586,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
           onChanged: (v) => setState(() => _delivery = v ?? _delivery),
         ),
         const SizedBox(height: 14),
+        TextField(controller: _city, decoration: const InputDecoration(labelText: 'Ville', prefixIcon: Icon(Icons.location_city_outlined))),
+        const SizedBox(height: 10),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
         const SizedBox(height: 10),
         TextField(
@@ -604,24 +596,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
           decoration: const InputDecoration(labelText: 'Téléphone / WhatsApp', prefixIcon: Icon(Icons.phone_outlined)),
         ),
         const SizedBox(height: 10),
-        const SizedBox(height: 4),
-        const Text('VOS PAPIERS (pour préparer le contrat)', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        TextField(controller: _cin, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'N° de CIN (obligatoire)', prefixIcon: Icon(Icons.badge_outlined))),
-        const SizedBox(height: 10),
-        TextField(controller: _license, decoration: const InputDecoration(labelText: 'N° de permis de conduire (obligatoire)', prefixIcon: Icon(Icons.credit_card_outlined))),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à'))),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)'))),
-        ]),
+        TextField(controller: _cin, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Numéro de CIN', prefixIcon: Icon(Icons.badge_outlined))),
         const SizedBox(height: 10),
         TextField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse au Maroc', prefixIcon: Icon(Icons.home_outlined))),
         const SizedBox(height: 10),
@@ -661,16 +636,16 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choisissez des dates de location valides.')));
       return;
     }
-    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
+    if (_city.text.trim().length < 2 || _name.text.trim().length < 2 || _phone.text.trim().isEmpty || _address.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre ville, votre nom, votre téléphone et votre adresse au Maroc.')));
       return;
     }
     if (!_acceptedConditions) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez accepter les conditions de location.')));
       return;
     }
-    if (_cin.text.trim().length < 4 || _license.text.trim().length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre numéro de CIN et de permis de conduire.')));
+    if (_cin.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez un numéro de CIN valide.')));
       return;
     }
     if (Firebase.apps.isEmpty) {
@@ -685,18 +660,13 @@ class _CarBookingPageState extends State<CarBookingPage> {
       final result = await callable.call({
         'modelId': model.id,
         'customerName': _name.text.trim(),
+        'city': _city.text.trim(),
         'phone': _phone.text.trim(),
-        'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
         'startTime': _startTime,
         'endTime': _endTime,
         'cin': _cin.text.trim(),
-        'licenseNumber': _license.text.trim(),
-        'licenseIssuedOn': _licenseOn.text.trim(),
-        'licenseIssuedAt': _licenseAt.text.trim(),
-        'birthDate': _birth.text.trim(),
         'address': _address.text.trim(),
-        'passport': _passport.text.trim(),
         'startDate': CarBookingPage.formatDate(start),
         'endDate': CarBookingPage.formatDate(end),
       });
