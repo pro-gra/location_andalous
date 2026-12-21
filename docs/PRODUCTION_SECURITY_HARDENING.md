@@ -80,7 +80,8 @@ accepting production traffic.
 - Run `flutter analyze`, `flutter test`, `flutter build web --release`,
   `node --check functions/index.js`, and `npm audit --omit=dev` in
   `functions/`.
-- Run Firestore and Storage Rules tests against the Firebase Emulator Suite.
+- Run Firestore and Storage Rules tests against the Firebase Emulator Suite
+  (`security-tests/`); CI now runs these tests automatically.
 - Confirm `initializeAgencyData` has already been run and that all five models
   and nine vehicles are present before removing the public seed path.
 
@@ -98,9 +99,14 @@ accepting production traffic.
 - Register the actual Web app with reCAPTCHA Enterprise or reCAPTCHA v3 and
   register Android with Play Integrity; register iOS with App Attest/DeviceCheck
   when the iOS app is ready.
-- Add the Flutter `firebase_app_check` SDK and initialize it before the app
-  makes Firestore, Storage or Functions requests. Web requires the registered
-  site key; do not invent or commit a secret.
+- Register and test each platform, then build the Web client with
+  `--dart-define=ENABLE_FIREBASE_APP_CHECK=true` and
+  `--dart-define=FIREBASE_APPCHECK_RECAPTCHA_SITE_KEY=<registered-site-key>`.
+  Android/iOS release builds use the same enable flag with their attestation
+  providers. Do not commit a site key in source control; it is public client
+  configuration but should still be supplied through the release pipeline.
+- Copy `functions/.env.example` to `functions/.env.locationandalous` and set
+  `ENFORCE_APP_CHECK=true` only when client attestations have been verified.
 - Monitor App Check metrics for each product and client platform.
 - Set `ENFORCE_APP_CHECK=true` only after valid traffic is consistently
   attested. Deploy and smoke-test immediately; roll back the flag if valid
