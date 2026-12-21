@@ -46,7 +46,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   Widget _lookupForm() => Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     const Text('RECHERCHER UN DOSSIER', style: TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
     const SizedBox(height: 18),
-    TextField(controller: _code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Code de suivi', hintText: 'Ex. AND-XXXXXXXX', prefixIcon: Icon(Icons.confirmation_number_outlined))),
+    TextField(controller: _code, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Code de suivi', hintText: 'Ex. AND-32-CARACTÈRES-HEX', prefixIcon: Icon(Icons.confirmation_number_outlined))),
     const SizedBox(height: 14),
     TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Téléphone utilisé lors de la demande', hintText: '+212 6XX XXX XXX', prefixIcon: Icon(Icons.phone_outlined))),
     const SizedBox(height: 18),
