@@ -279,7 +279,7 @@ class _HomePageState extends State<HomePage> {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.ink,
                         side: const BorderSide(color: AppColors.border),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
                         shape: const StadiumBorder(),
                       ),
                     ),
