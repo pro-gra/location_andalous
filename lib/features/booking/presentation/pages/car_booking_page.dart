@@ -406,10 +406,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
             ],
           ),
         ],
-        if (_uploaded.isEmpty) ...[
-          const SizedBox(height: 8),
-          const Text('Photos illustratives temporaires — elles seront remplacées par vos photos officielles.', style: TextStyle(color: AppColors.muted, fontSize: 10)),
-        ],
       ],
     );
   }
