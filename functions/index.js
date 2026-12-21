@@ -1,11 +1,12 @@
-const { randomBytes } = require("node:crypto");
+const { randomBytes, createHash } = require("node:crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 
 initializeApp();
-setGlobalOptions({ region: "europe-west1", maxInstances: 10 });
+// App Check enforcement is staged until all real client apps are registered.
+setGlobalOptions({ region: "europe-west1", maxInstances: 10, enforceAppCheck: process.env.ENFORCE_APP_CHECK === "true" });
 
 const db = getFirestore();
 const ACTIVE_STATUSES = ["confirmed", "active"];
@@ -166,6 +167,31 @@ async function requireAdmin(request) {
 function makeTrackingCode() {
   // 128 bits of entropy; legacy 32-bit codes remain valid for existing bookings.
   return `AND-${randomBytes(16).toString("hex").toUpperCase()}`;
+}
+
+// Per-IP server-side throttling. Store only a one-way hash, never the raw IP.
+async function enforceRateLimit(request, scope, maxRequests, windowMs) {
+  const forwarded = request.rawRequest?.ip
+    || request.rawRequest?.headers?.["x-forwarded-for"]?.split(",")[0]?.trim()
+    || "unknown";
+  const key = createHash("sha256").update(scope + ":" + forwarded).digest("hex");
+  const ref = db.collection("_rateLimits").doc(key);
+  const now = Date.now();
+  await db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(ref);
+    const current = snap.exists ? snap.data() : {};
+    const active = Number(current.windowStart || 0) + windowMs > now;
+    const count = active ? Number(current.count || 0) : 0;
+    if (count >= maxRequests) {
+      fail("resource-exhausted", "Trop de tentatives. Veuillez réessayer dans quelques minutes.");
+    }
+    transaction.set(ref, {
+      scope,
+      windowStart: active ? current.windowStart : now,
+      count: count + 1,
+      updatedAt: Timestamp.now(),
+    });
+  });
 }
 
 function storedDateToDate(value) {
