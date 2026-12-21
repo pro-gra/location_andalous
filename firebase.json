@@ -34,12 +34,8 @@
     ],
     "headers": [
       {
-        "source": "/index.html",
+        "source": "**",
         "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "no-cache, no-store, must-revalidate"
-          },
           {
             "key": "X-Content-Type-Options",
             "value": "nosniff"
@@ -54,7 +50,20 @@
           },
           {
             "key": "Strict-Transport-Security",
-            "value": "max-age=63072000; includeSubDomains; preload"
+            "value": "max-age=31536000"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "camera=(), microphone=()"
+          }
+        ]
+      },
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
           }
         ]
       },
@@ -64,10 +73,6 @@
           {
             "key": "Cache-Control",
             "value": "public, max-age=3600"
-          },
-          {
-            "key": "X-Content-Type-Options",
-            "value": "nosniff"
           }
         ]
       }
