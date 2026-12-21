@@ -571,24 +571,6 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         ),
       );
 
-  Widget _addTile(bool busy, VoidCallback onTap) => InkWell(
-        onTap: busy ? null : onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 150,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.gold, width: 1.2)),
-          child: Center(
-            child: busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.add_photo_alternate_outlined, color: AppColors.gold),
-                    SizedBox(height: 6),
-                    Text('Ajouter une photo', style: TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w800)),
-                  ]),
-          ),
-        ),
-      );
-
   Widget _vehiclesPanel() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
