@@ -1305,7 +1305,6 @@ class _HomePageState extends State<HomePage> {
           }
           final rate = r['dailyRateMad'];
           final seats = r['seats'];
-          final urls = r['imageUrls'];
           liveModels.add(CarModel(
             id: model.id,
             name: text('name') ?? model.name,
@@ -1318,9 +1317,6 @@ class _HomePageState extends State<HomePage> {
             bootLiters: model.bootLiters,
             bodyType: model.bodyType,
             description: text('description') ?? model.description,
-            imageUrls: urls is List
-                ? urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList()
-                : model.imageUrls,
             isVisible: model.isVisible,
           ));
         }
@@ -1402,8 +1398,6 @@ class _HomePageState extends State<HomePage> {
                       return _CarCard(
                         name: model.name,
                         imagePath: imagePath,
-                        // Keep the Logan's original transparent product cut-out, like the other fleet cards.
-                        imageUrl: model.id == 'dacia-logan' || model.imageUrls.isEmpty ? null : model.imageUrls.first,
                         fuel: model.fuel ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         transmission: model.transmission ?? _t('Selon véhicule', 'Vehicle dependent', 'حسب السيارة'),
                         luggage: model.luggage == null ? null : '${model.luggage} ${_t('valises', 'bags', 'حقائب')}',
@@ -1896,9 +1890,9 @@ class _NavLink extends StatelessWidget {
 }
 
 class _CarCard extends StatelessWidget {
-  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.imageUrl,this.soldOut=false,this.leftCount,this.soldOutLabel='Indisponible'});
+  const _CarCard({required this.name,required this.imagePath,required this.fuel,required this.transmission,required this.price,required this.perDay,required this.reserveLabel,required this.onTap,this.luggage,this.seats,this.soldOut=false,this.leftCount,this.soldOutLabel='Indisponible'});
   final String name,imagePath,fuel,transmission,price,perDay,reserveLabel;
-  final String? luggage,seats,imageUrl;
+  final String? luggage,seats;
   final VoidCallback onTap;
   final bool soldOut;
   final int? leftCount;
@@ -1911,7 +1905,7 @@ class _CarCard extends StatelessWidget {
       child: InkWell(onTap:soldOut?null:onTap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFE8E0D3)),boxShadow:const [BoxShadow(color:Color(0x120F2B24),blurRadius:25,offset:Offset(0,10))]),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(flex:6,child:Stack(fit:StackFit.expand,children:[
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFF8F7F3),Color(0xFFECE8DF)]))),
-          Positioned.fill(child:Opacity(opacity:soldOut ? 0.45 : 1,child:CarPhoto(imageUrl:imageUrl,assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6)))),
+          Positioned.fill(child:Opacity(opacity:soldOut ? 0.45 : 1,child:CarPhoto(assetPath:imagePath,padding:const EdgeInsets.fromLTRB(12,30,12,6)))),
           if(leftCount!=null&&leftCount!>0)Positioned(top:14,right:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:leftCount==1?const Color(0xFFFFF1DC):const Color(0xFFE6F2EC),borderRadius:BorderRadius.circular(30)),child:Text(leftCount==1?'DERNIÈRE VOITURE':'$leftCount DISPONIBLES',style:TextStyle(color:leftCount==1?const Color(0xFF9A6A1E):AppColors.green,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
           Positioned(top:14,left:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),borderRadius:BorderRadius.circular(30)),child:Text(soldOut?soldOutLabel.toUpperCase():'SÉLECTION ANDALOUSS',style:TextStyle(color:soldOut?const Color(0xFF9F3028):AppColors.forestDeep,fontSize:8,letterSpacing:.8,fontWeight:FontWeight.w900)))),
         ])),
