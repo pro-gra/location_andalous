@@ -1,4 +1,4 @@
-const { randomBytes } = require("node:crypto");
+const { randomBytes, createHash } = require("node:crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -163,6 +163,33 @@ async function requireAdmin(request) {
 
 function makeTrackingCode() {
   return `AND-${randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+ 
+// Per-IP server-side throttling. Only a one-way hash of the client IP is stored.
+async function enforceRateLimit(request, scope, maxRequests, windowMs) {
+  const forwarded = request.rawRequest?.ip
+    || request.rawRequest?.headers?.["x-forwarded-for"]?.split(",")[0]?.trim()
+    || "unknown";
+  const key = createHash("sha256").update(scope + ":" + forwarded).digest("hex");
+  const ref = db.collection("_rateLimits").doc(key);
+  const now = Date.now();
+  await db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(ref);
+    const current = snap.exists ? snap.data() : {};
+    const active = Number(current.windowStart || 0) + windowMs > now;
+    const count = active ? Number(current.count || 0) : 0;
+    if (count >= maxRequests) {
+      fail("resource-exhausted", "Trop de tentatives. Veuillez réessayer dans quelques minutes.");
+    }
+    transaction.set(ref, {
+      scope,
+      windowStart: active ? current.windowStart : now,
+      count: count + 1,
+      updatedAt: Timestamp.now(),
+      expiresAt: Timestamp.fromMillis(now + 24 * 60 * 60 * 1000),
+    });
+  });
 }
 
 function storedDateToDate(value) {
