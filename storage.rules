@@ -23,13 +23,6 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Vehicle photos are also public on the catalogue and admin-managed.
-    match /vehicle-media/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() && isValidImageUpload();
-      allow delete: if isAdmin();
-    }
-
     // Contract files are private; only bounded PDF uploads are accepted.
     function isValidPdfUpload() {
       return request.resource != null
