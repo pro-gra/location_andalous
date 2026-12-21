@@ -148,8 +148,10 @@ accepting production traffic.
 - Enable branch protection/rulesets for `main`: require pull requests,
   successful CI checks, at least one review where practical, and block force
   pushes/deletion.
-- Enable secret scanning and push protection where available; scan full Git
-  history. Rotate any real credential ever committed.
+- Enable the GitHub dependency graph in repository settings before adding the
+  dependency-review workflow (the first attempt was blocked because this repo
+  has the graph disabled). Enable secret scanning and push protection where
+  available; scan full Git history. Rotate any real credential ever committed.
 - Add CSP in report-only mode after listing all legitimate origins; move to
   enforcement only after browser testing.
 - Run an independent security review and a production smoke test before merging
