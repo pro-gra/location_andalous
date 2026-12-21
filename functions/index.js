@@ -164,7 +164,8 @@ async function requireAdmin(request) {
 }
 
 function makeTrackingCode() {
-  return `AND-${randomBytes(4).toString("hex").toUpperCase()}`;
+  // 128 bits of entropy; legacy 32-bit codes remain valid for existing bookings.
+  return `AND-${randomBytes(16).toString("hex").toUpperCase()}`;
 }
 
 function storedDateToDate(value) {
