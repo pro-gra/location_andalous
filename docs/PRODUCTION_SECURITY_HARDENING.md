@@ -22,7 +22,7 @@ This branch is based on `feat/fleet-register-invoices-airport-flow`. It delibera
    `--dart-define=ENABLE_FIREBASE_APP_CHECK=true --dart-define=FIREBASE_APPCHECK_RECAPTCHA_SITE_KEY=<your-recaptcha-v3-site-key>`.
 3. Register the production Android and iOS apps in App Check. Add `--dart-define=ENABLE_FIREBASE_APP_CHECK=true` to mobile release builds after provider setup. Register debug tokens for developer builds where needed; never commit or publish debug tokens.
 4. Monitor App Check metrics before changing `enforceAppCheck: false` in `functions/index.js` to `true`. Do not enforce until every production client is registered and healthy.
-5. For the admin account, enable verified email and MFA in Firebase Authentication. Then set `REQUIRE_ADMIN_VERIFIED_EMAIL=true` and `REQUIRE_ADMIN_MFA=true` in the project-specific Functions environment file and deploy Functions.
+5. Enable verified email for the admin account, then set `REQUIRE_ADMIN_VERIFIED_EMAIL=true` in the project-specific Functions environment file. The backend also has an optional `REQUIRE_ADMIN_MFA` gate, but do **not** enable it until the admin sign-in UI has an MFA challenge/resolver flow and that flow has been tested end-to-end.
 6. Configure Firestore TTL for `_rateLimits.expiresAt` so expired rate-limit documents are automatically cleaned up.
 7. Configure budget alerts, billing alerts, scheduled backups, monitoring/alerting, and rotate any API keys or provider secrets that may have been exposed.
 8. Publish an accurate privacy notice and define the lawful retention/deletion schedule for booking identity data.
@@ -35,7 +35,7 @@ This branch changes the fields collected by **new** booking requests. It does no
 
 - Chat ownership now depends on anonymous Firebase Auth being enabled in the project.
 - App Check is activated only where provider configuration is present, and backend enforcement is intentionally staged.
-- Verified-email/MFA checks are optional until the Functions environment flags are enabled and the admin account has completed enrollment.
+- Verified-email enforcement is optional until its Functions environment flag is enabled. MFA enforcement is not a production-ready switch until the admin sign-in UI supports and has tested the MFA challenge flow.
 - The rate-limit collection needs the Firestore TTL policy described above.
 - The agency must approve privacy notice wording and retention periods.
 - This branch has not been deployed to Firebase. Passing CI is not a substitute for testing the booking, flight lookup, admin, invoices, contract PDF, chat and map flows against a staging Firebase project.
