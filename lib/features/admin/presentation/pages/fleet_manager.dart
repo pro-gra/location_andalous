@@ -1,8 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../fleet/data/fleet_images.dart';
@@ -19,8 +16,6 @@ class FleetManagerSection extends StatefulWidget {
 }
 
 class _FleetManagerSectionState extends State<FleetManagerSection> {
-  static const _maxBytes = 12 * 1024 * 1024;
-
   final _functions = FirebaseFunctions.instanceFor(region: 'europe-west1');
 
   bool _loading = true;
@@ -92,65 +87,6 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
       if (m.id == id) return m.name;
     }
     return id;
-  }
-
-  // ---------------------------------------------------------------- photos
-
-  Future<void> _addPhoto(String modelId) async {
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (file == null) return;
-    await _run('photo-$modelId', () async {
-      final bytes = await file.readAsBytes();
-      if (bytes.length > _maxBytes) {
-        throw 'Photo trop lourde (${(bytes.length / 1048576).toStringAsFixed(1)} Mo). Maximum : 12 Mo.';
-      }
-      final name = file.name.toLowerCase();
-      final ext = name.endsWith('.png') ? 'png' : name.endsWith('.webp') ? 'webp' : (name.endsWith('.jpg') || name.endsWith('.jpeg')) ? 'jpg' : '';
-      if (ext.isEmpty) throw 'Format non pris en charge. Utilisez JPG, PNG ou WebP.';
-      final mime = ext == 'jpg' ? 'image/jpeg' : 'image/$ext';
-      final ref = FirebaseStorage.instance.ref('site-media/cars/$modelId/${DateTime.now().millisecondsSinceEpoch}.$ext');
-      await ref.putData(bytes, SettableMetadata(contentType: mime));
-      final url = await ref.getDownloadURL();
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': FieldValue.arrayUnion([url]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }, ok: 'Photo ajoutée. Elle est maintenant visible sur le site.');
-  }
-
-  Future<void> _removePhoto(String modelId, String url) async {
-    final confirmed = await _confirm('Supprimer cette photo ?', 'Elle disparaîtra du site.');
-    if (!confirmed) return;
-    await _run('photo-$modelId', () async {
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': FieldValue.arrayRemove([url]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      try {
-        await FirebaseStorage.instance.refFromURL(url).delete();
-      } catch (_) {/* the file may already be gone; the site no longer uses it */}
-    }, ok: 'Photo supprimée.');
-  }
-
-  Future<void> _makeFirst(String modelId, List<String> urls, String url) async {
-    final next = [url, ...urls.where((u) => u != url)];
-    await _run('photo-$modelId', () async {
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': next,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }, ok: 'Photo principale mise à jour.');
-  }
-
-  Future<void> _restoreOriginals(String modelId) async {
-    final confirmed = await _confirm('Revenir aux photos d’origine ?', 'Vos photos ajoutées ne seront plus affichées sur le site.');
-    if (!confirmed) return;
-    await _run('photo-$modelId', () async {
-      await FirebaseFirestore.instance.collection('carModels').doc(modelId).set({
-        'imageUrls': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }, ok: 'Photos d’origine rétablies.');
   }
 
   Future<bool> _confirm(String title, String body) async {
@@ -555,12 +491,8 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
 
   Widget _modelCard(String id) {
     final record = _models.cast<Map<String, dynamic>?>().firstWhere((m) => m!['id'] == id, orElse: () => null);
-    final urls = [
-      for (final u in (record?['imageUrls'] as List? ?? const []))
-        if (u.toString().isNotEmpty) u.toString(),
-    ];
     final variants = FleetImages.variantsFor(id);
-    final busy = _busy.contains('photo-$id') || _busy.contains('model-$id');
+    final busy = _busy.contains('model-$id');
     final hidden = record?['isPublished'] == false;
     final rate = record?['dailyRateMad'] ?? 200;
     final count = _vehicles.where((v) => v['modelId'] == id).length;
@@ -602,40 +534,17 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            if (urls.isNotEmpty)
-              for (var i = 0; i < urls.length; i++)
-                _thumb(
-                  child: CarPhoto(imageUrl: urls[i], padding: const EdgeInsets.all(6)),
-                  badge: i == 0 ? 'PRINCIPALE' : null,
-                  menu: PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, size: 18),
-                    onSelected: (v) => v == 'first' ? _makeFirst(id, urls, urls[i]) : _removePhoto(id, urls[i]),
-                    itemBuilder: (_) => [
-                      if (i != 0) const PopupMenuItem(value: 'first', child: Text('Mettre en premier')),
-                      const PopupMenuItem(value: 'delete', child: Text('Supprimer')),
-                    ],
-                  ),
-                )
-            else
-              for (final v in variants)
-                _thumb(child: CarPhoto(assetPath: v.asset, padding: const EdgeInsets.all(6)), badge: 'D’ORIGINE'),
-            _addTile(busy, () => _addPhoto(id)),
+            for (final v in variants)
+              _thumb(
+                child: Image.asset(v.asset, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.directions_car_outlined)),
+                badge: v.label.toUpperCase(),
+              ),
           ],
         ),
       ),
       const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-          child: Text(
-            urls.isEmpty
-                ? 'Photos d’origine affichées sur le site. Ajoutez la vôtre pour la remplacer.'
-                : 'Vos photos sont affichées sur le site. La première est la principale.',
-            style: const TextStyle(color: AppColors.muted, fontSize: 11),
-          ),
-        ),
-        if (urls.isNotEmpty)
-          TextButton(onPressed: busy ? null : () => _restoreOriginals(id), child: const Text('Photos d’origine')),
-      ]),
+      const Text('Galerie locale verrouillée : photos noires et grises d’origine uniquement.',
+          style: TextStyle(color: AppColors.muted, fontSize: 11)),
     ]));
   }
 
@@ -659,24 +568,6 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
               ),
             if (menu != null) Positioned(right: 0, top: 0, child: menu),
           ]),
-        ),
-      );
-
-  Widget _addTile(bool busy, VoidCallback onTap) => InkWell(
-        onTap: busy ? null : onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 150,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.gold, width: 1.2)),
-          child: Center(
-            child: busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.add_photo_alternate_outlined, color: AppColors.gold),
-                    SizedBox(height: 6),
-                    Text('Ajouter une photo', style: TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w800)),
-                  ]),
-          ),
         ),
       );
 

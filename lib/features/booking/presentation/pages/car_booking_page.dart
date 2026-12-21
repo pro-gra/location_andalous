@@ -65,9 +65,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
   late DateTime _focused = widget.initialStart ?? _firstDay;
   late DateTime? _start = widget.initialStart;
   late DateTime? _end = widget.initialEnd;
+  final _city = TextEditingController();
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _notes = TextEditingController();
   final _flightNumber = TextEditingController();
   final _airportArrivalTime = TextEditingController();
   Map<String, dynamic>? _flightInfo;
@@ -75,12 +75,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
   bool _flightLookupLoading = false;
   bool _acceptedConditions = false;
   final _cin = TextEditingController();
-  final _license = TextEditingController();
-  final _licenseOn = TextEditingController();
-  final _licenseAt = TextEditingController();
-  final _birth = TextEditingController();
   final _address = TextEditingController();
-  final _passport = TextEditingController();
   late String _startTime = widget.initialAirportPickup
       ? (widget.initialStartTime ?? '10:00')
       : (kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00');
@@ -124,9 +119,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
     final n = DateTime.now();
     return DateTime.utc(n.year, n.month, n.day);
   }
-
-  /// Photos published from the admin (empty until the agency uploads some).
-  List<String> _uploaded = const [];
 
   Future<void> _loadDiscountTiers() async {
     try {
@@ -189,20 +181,15 @@ class _CarBookingPageState extends State<CarBookingPage> {
     );
   }
 
-  Future<void> _loadUploadedPhotos() async {
+  Future<void> _loadModelPricing() async {
     try {
       final doc = await FirebaseFirestore.instance.collection('carModels').doc(widget.modelId).get();
-      final data = doc.data() ?? {};
-      final urls = data['imageUrls'];
-      final rate = data['dailyRateMad'];
-      if (mounted) {
-        setState(() {
-          if (urls is List) _uploaded = urls.whereType<String>().where((u) => u.trim().isNotEmpty).toList();
-          if (rate is num && rate >= 200) _dailyRateOverride = rate.toDouble();
-        });
+      final rate = doc.data()?['dailyRateMad'];
+      if (mounted && rate is num && rate >= 200) {
+        setState(() => _dailyRateOverride = rate.toDouble());
       }
     } catch (_) {
-      // Not published yet or offline: the bundled photos are used.
+      // The bundled photos remain available offline.
     }
   }
 
@@ -215,7 +202,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
       _airportArrivalTime.text = widget.initialAirportArrivalTime ?? '';
       _flightInfo = widget.initialFlightInfo;
     }
-    _loadUploadedPhotos();
+    _loadModelPricing();
     _loadDiscountTiers();
     if (_start != null && _end != null) _checkStock();
     // The airport calendar starts on the day after the flight arrival.
@@ -231,10 +218,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _notes.dispose();
     _flightNumber.dispose();
     _airportArrivalTime.dispose();
-    for (final c in [_cin, _license, _licenseOn, _licenseAt, _birth, _address, _passport]) { c.dispose(); }
+    for (final c in [_city, _cin, _address]) { c.dispose(); }
     super.dispose();
   }
 
@@ -271,9 +257,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
     }
 
     // Photos published by the agency win; otherwise the bundled colour photos.
-    final List<_Shot> variants = _uploaded.isNotEmpty
-        ? [for (var i = 0; i < _uploaded.length; i++) _Shot('Photo ${i + 1}', url: _uploaded[i])]
-        : [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset), ..._temporaryGalleryFor(model.id)];
+    final List<_Shot> variants = [
+      for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset),
+    ];
     final _Shot? variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
 
     return Scaffold(
@@ -359,37 +345,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
     );
   }
 
-  List<_Shot> _temporaryGalleryFor(String modelId) {
-    const galleries = <String, List<String>>{
-      'dacia-logan': [
-        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'dacia-sandero': [
-        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'peugeot-208': [
-        'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'renault-clio-5': [
-        'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1503736334956-4f8f5834bb9b?auto=format&fit=crop&w=1400&q=85',
-      ],
-      'mg-zs': [
-        'https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1400&q=85',
-        'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1400&q=85',
-      ],
-    };
-    return [for (var i = 0; i < (galleries[modelId] ?? const []).length; i++) _Shot('Galerie ${i + 1}', url: galleries[modelId]![i])];
-  }
-
   // ---------------------------------------------------------------- photos
 
   Widget _media(CarModel model, List<_Shot> variants, _Shot? variant) {
@@ -416,9 +371,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
                     child: SizedBox.expand(
-                      key: ValueKey('${variant.url}${variant.asset}'),
+                      key: ValueKey(variant.asset),
                       child: CarPhoto(
-                        imageUrl: variant.url,
                         assetPath: variant.asset,
                         padding: const EdgeInsets.fromLTRB(20, 36, 20, 12),
                         iconSize: 120,
@@ -444,16 +398,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
                 _VariantChip(
                   label: variants[i].label,
                   asset: variants[i].asset,
-                  url: variants[i].url,
                   selected: i == _variantIndex,
                   onTap: () => setState(() => _variantIndex = i),
                 ),
             ],
           ),
-        ],
-        if (_uploaded.isEmpty) ...[
-          const SizedBox(height: 8),
-          const Text('Photos illustratives temporaires — elles seront remplacées par vos photos officielles.', style: TextStyle(color: AppColors.muted, fontSize: 10)),
         ],
       ],
     );
@@ -743,6 +692,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
           const Padding(padding: EdgeInsets.only(top: 6), child: Text('La date et l’heure de prise en charge proviennent automatiquement du vol vérifié. Choisissez uniquement la date et l’heure de retour.', style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4))),
         ],
         const SizedBox(height: 14),
+        TextField(controller: _city, decoration: const InputDecoration(labelText: 'Ville', prefixIcon: Icon(Icons.location_city_outlined))),
+        const SizedBox(height: 10),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline))),
         const SizedBox(height: 10),
         TextField(
@@ -756,18 +707,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
         const SizedBox(height: 8),
         TextField(controller: _cin, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'N° de CIN (obligatoire)', prefixIcon: Icon(Icons.badge_outlined))),
         const SizedBox(height: 10),
-        TextField(controller: _license, decoration: const InputDecoration(labelText: 'N° de permis de conduire (obligatoire)', prefixIcon: Icon(Icons.credit_card_outlined))),
-        const SizedBox(height: 10),
-        _responsivePair(
-          TextField(controller: _licenseOn, decoration: const InputDecoration(labelText: 'Permis délivré le (jj/mm/aaaa)')),
-          TextField(controller: _licenseAt, decoration: const InputDecoration(labelText: 'Permis délivré à')),
-        ),
-        const SizedBox(height: 10),
-        _responsivePair(
-          TextField(controller: _birth, decoration: const InputDecoration(labelText: 'Date de naissance')),
-          TextField(controller: _passport, decoration: const InputDecoration(labelText: 'Passeport (si étranger)')),
-        ),
-        const SizedBox(height: 10),
         TextField(controller: _address, decoration: const InputDecoration(labelText: 'Adresse au Maroc', prefixIcon: Icon(Icons.home_outlined))),
         const SizedBox(height: 10),
         CheckboxListTile(
@@ -780,7 +719,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
             InkWell(onTap: () => context.push('/conditions'), child: const Text('conditions de location', style: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w800, decoration: TextDecoration.underline))),
           ]),
         ),
-        TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Message (facultatif)', prefixIcon: Icon(Icons.notes))),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
@@ -848,16 +786,16 @@ class _CarBookingPageState extends State<CarBookingPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vérifiez votre numéro de vol avant de continuer avec la prise en charge à l’aéroport.')));
       return;
     }
-    if (_name.text.trim().isEmpty || _phone.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre nom et votre téléphone.')));
+    if (_city.text.trim().length < 2 || _name.text.trim().length < 2 || _phone.text.trim().isEmpty || _address.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre ville, votre nom, votre téléphone et votre adresse au Maroc.')));
       return;
     }
     if (!_acceptedConditions) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Veuillez accepter les conditions de location.')));
       return;
     }
-    if (_cin.text.trim().length < 4 || _license.text.trim().length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre numéro de CIN et de permis de conduire.')));
+    if (_cin.text.trim().length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Renseignez votre numéro de CIN.')));
       return;
     }
     if (Firebase.apps.isEmpty) {
@@ -872,8 +810,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
       final result = await callable.call({
         'modelId': model.id,
         'customerName': _name.text.trim(),
+        'city': _city.text.trim(),
         'phone': _phone.text.trim(),
-        'notes': _notes.text.trim(),
         'deliveryLocation': _delivery,
         'flightNumber': _flightNumber.text.trim(),
         'flightArrivalDateTime': _delivery == 'Aéroport Mohammed V' && _start != null && _airportArrivalTime.text.trim().isNotEmpty ? '${CarBookingPage.formatDate(_start!)}T${_airportArrivalTime.text.trim()}' : null,
@@ -881,12 +819,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
         'startTime': _startTime,
         'endTime': _endTime,
         'cin': _cin.text.trim(),
-        'licenseNumber': _license.text.trim(),
-        'licenseIssuedOn': _licenseOn.text.trim(),
-        'licenseIssuedAt': _licenseAt.text.trim(),
-        'birthDate': _birth.text.trim(),
         'address': _address.text.trim(),
-        'passport': _passport.text.trim(),
         'startDate': CarBookingPage.formatDate(start),
         'endDate': CarBookingPage.formatDate(end),
       });
@@ -983,10 +916,9 @@ class _CarBookingPageState extends State<CarBookingPage> {
 }
 
 class _VariantChip extends StatelessWidget {
-  const _VariantChip({required this.label, this.asset, this.url, required this.selected, required this.onTap});
+  const _VariantChip({required this.label, this.asset, required this.selected, required this.onTap});
   final String label;
   final String? asset;
-  final String? url;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1010,7 +942,7 @@ class _VariantChip extends StatelessWidget {
                 height: 40,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(color: AppColors.stone),
-                  child: CarPhoto(imageUrl: url, assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
+                  child: CarPhoto(assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
                 ),
               ),
             ),
@@ -1039,10 +971,9 @@ class _Pill extends StatelessWidget {
 }
 
 
-/// One picture of the car: an uploaded [url] or a bundled [asset].
+/// One approved bundled picture of a fleet vehicle.
 class _Shot {
-  const _Shot(this.label, {this.url, this.asset});
+  const _Shot(this.label, {required this.asset});
   final String label;
-  final String? url;
   final String? asset;
 }
