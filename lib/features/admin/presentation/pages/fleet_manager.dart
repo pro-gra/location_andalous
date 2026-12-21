@@ -1,13 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../fleet/data/fleet_images.dart';
 import '../../../fleet/data/initial_fleet.dart';
-import '../../../fleet/presentation/widgets/car_photo.dart';
 import 'admin_error_box.dart';
 
 /// Admin "Parc automobile": photos, model details and vehicles in one place.
@@ -555,12 +552,8 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
 
   Widget _modelCard(String id) {
     final record = _models.cast<Map<String, dynamic>?>().firstWhere((m) => m!['id'] == id, orElse: () => null);
-    final urls = [
-      for (final u in (record?['imageUrls'] as List? ?? const []))
-        if (u.toString().isNotEmpty) u.toString(),
-    ];
     final variants = FleetImages.variantsFor(id);
-    final busy = _busy.contains('photo-$id') || _busy.contains('model-$id');
+    final busy = _busy.contains('model-$id');
     final hidden = record?['isPublished'] == false;
     final rate = record?['dailyRateMad'] ?? 200;
     final count = _vehicles.where((v) => v['modelId'] == id).length;
@@ -602,40 +595,17 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            if (urls.isNotEmpty)
-              for (var i = 0; i < urls.length; i++)
-                _thumb(
-                  child: CarPhoto(imageUrl: urls[i], padding: const EdgeInsets.all(6)),
-                  badge: i == 0 ? 'PRINCIPALE' : null,
-                  menu: PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, size: 18),
-                    onSelected: (v) => v == 'first' ? _makeFirst(id, urls, urls[i]) : _removePhoto(id, urls[i]),
-                    itemBuilder: (_) => [
-                      if (i != 0) const PopupMenuItem(value: 'first', child: Text('Mettre en premier')),
-                      const PopupMenuItem(value: 'delete', child: Text('Supprimer')),
-                    ],
-                  ),
-                )
-            else
-              for (final v in variants)
-                _thumb(child: CarPhoto(assetPath: v.asset, padding: const EdgeInsets.all(6)), badge: 'D’ORIGINE'),
-            _addTile(busy, () => _addPhoto(id)),
+            for (final v in variants)
+              _thumb(
+                child: Image.asset(v.asset, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.directions_car_outlined)),
+                badge: v.label.toUpperCase(),
+              ),
           ],
         ),
       ),
       const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-          child: Text(
-            urls.isEmpty
-                ? 'Photos d’origine affichées sur le site. Ajoutez la vôtre pour la remplacer.'
-                : 'Vos photos sont affichées sur le site. La première est la principale.',
-            style: const TextStyle(color: AppColors.muted, fontSize: 11),
-          ),
-        ),
-        if (urls.isNotEmpty)
-          TextButton(onPressed: busy ? null : () => _restoreOriginals(id), child: const Text('Photos d’origine')),
-      ]),
+      const Text('Galerie locale verrouillée : photos noires et grises d’origine uniquement.',
+          style: TextStyle(color: AppColors.muted, fontSize: 11)),
     ]));
   }
 
