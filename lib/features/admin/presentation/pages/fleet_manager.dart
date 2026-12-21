@@ -501,18 +501,42 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
   Widget _modelCard(String id) {
     final record = _models.cast<Map<String, dynamic>?>().firstWhere((m) => m!['id'] == id, orElse: () => null);
     final variants = FleetImages.variantsFor(id);
-    final busy = _busy.contains('photo-$id') || _busy.contains('model-$id');
+    final busy = _busy.contains('model-$id');
     final hidden = record?['isPublished'] == false;
     final rate = record?['dailyRateMad'] ?? 200;
     final count = _vehicles.where((v) => v['modelId'] == id).length;
 
     return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
-        variants.length > 1
-            ? 'Galerie fixe du site : Noir et Gris. Aucune photo externe ou galerie supplémentaire.'
-            : 'Galerie fixe du site : une seule version, correspondant au véhicule de l’agence.',
-        style: const TextStyle(color: AppColors.muted, fontSize: 11),
-      ),,
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_modelName(id), style: const TextStyle(color: AppColors.ink, fontSize: 16, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              InkWell(
+                onTap: busy ? null : () => _editPrice(id, rate),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(color: AppColors.paleGreen, borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$rate MAD / jour', style: const TextStyle(color: AppColors.green, fontSize: 12, fontWeight: FontWeight.w900)),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.edit_outlined, size: 13, color: AppColors.green),
+                  ]),
+                ),
+              ),
+              Text('$count véhicule${count > 1 ? 's' : ''}${hidden ? ' · MASQUÉ DU SITE' : ''}',
+                  style: TextStyle(color: hidden ? const Color(0xFF9F3028) : AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
+          ]),
+        ),
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => _editModel(record ?? {'id': id, 'dailyRateMad': 200}),
+          icon: const Icon(Icons.edit_outlined, size: 16),
+          label: const Text('Modifier la fiche'),
+        ),
+      ]),
       const SizedBox(height: 14),
       SizedBox(
         height: 120,
@@ -524,22 +548,16 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
                 child: CarPhoto(assetPath: v.asset, padding: const EdgeInsets.all(6)),
                 badge: v.label.toUpperCase(),
               ),
-          ],,
+          ],
         ),
       ),
       const SizedBox(height: 8),
-      Row(children: [
-        Expanded(
-          child: Text(
-            urls.isEmpty
-                ? 'Photos d’origine affichées sur le site. Ajoutez la vôtre pour la remplacer.'
-                : 'Vos photos sont affichées sur le site. La première est la principale.',
-            style: const TextStyle(color: AppColors.muted, fontSize: 11),
-          ),
-        ),
-        if (urls.isNotEmpty)
-          TextButton(onPressed: busy ? null : () => _restoreOriginals(id), child: const Text('Photos d’origine')),
-      ]),
+      Text(
+        variants.length > 1
+            ? 'Galerie fixe du site : Noir et Gris. Aucune photo externe ou galerie supplémentaire.'
+            : 'Galerie fixe du site : une seule version, correspondant au véhicule de l’agence.',
+        style: const TextStyle(color: AppColors.muted, fontSize: 11),
+      ),
     ]));
   }
 
