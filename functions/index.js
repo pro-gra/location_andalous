@@ -357,6 +357,7 @@ exports.initializeAgencyData = onCall(async (request) => {
 });
 
 exports.submitBookingRequest = onCall(async (request) => {
+  await enforceRateLimit(request, "booking", 5, 15 * 60 * 1000);
   const data = request.data || {};
   const modelId = cleanText(data.modelId, 60);
   const customerName = cleanText(data.customerName, 100);
@@ -376,19 +377,10 @@ exports.submitBookingRequest = onCall(async (request) => {
   const start = withTime(startDay, startT.minutes);
   const end = withTime(endDay, endT.minutes);
   const cin = cleanText(data.cin, 20).toUpperCase().replace(/\s/g, "");
-  const licenseNumber = cleanText(data.licenseNumber, 30);
+  const address = cleanText(data.address, 200);
   if (!/^[A-Z0-9]{4,14}$/.test(cin)) fail("invalid-argument", "Numéro de CIN invalide (lettres et chiffres, sans espaces).");
-  if (licenseNumber.length < 4) fail("invalid-argument", "Numéro de permis de conduire requis.");
-  const identity = {
-    cin,
-    licenseNumber,
-    licenseIssuedOn: cleanText(data.licenseIssuedOn, 20),
-    licenseIssuedAt: cleanText(data.licenseIssuedAt, 60),
-    birthDate: cleanText(data.birthDate, 20),
-    address: cleanText(data.address, 160),
-    passport: cleanText(data.passport, 20),
-  };
-  await enforceRateLimit(request, "booking", 5, 15 * 60 * 1000);
+  if (address.length < 4) fail("invalid-argument", "Veuillez renseigner votre adresse au Maroc.");
+  const identity = { city, cin, address };
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const days = dayCount(startDay, endDay);
