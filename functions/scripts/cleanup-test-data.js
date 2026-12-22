@@ -2,27 +2,33 @@
 "use strict";
 
 /**
- * One-time Firestore test-data cleanup for AUTO LOCATION ANDALOUSS.
- * Safe by default: preview only unless --execute and --confirm are supplied.
- * Locked to locationandalous. Never targets fleet, admins, settings, site content, or Storage.
+ * One-time operational-data reset for AUTO LOCATION ANDALOUSS.
+ * Preview is the default. Deletion requires --execute and --confirm=locationandalous.
+ * The fleet, models, admins, website content, operational settings and Storage are preserved.
  */
 
 const { applicationDefault, initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 
 const PROJECT_ID = "locationandalous";
-const DEFAULT_COLLECTIONS = [
+const DATA_COLLECTIONS = [
   "bookings",
+  "invoices",
+  "payments",
   "reviews",
   "availabilityBlocks",
+  "maintenance",
   "expenses",
   "vehicleServiceRecords",
+  "customers",
   "chatThreads",
   "_rateLimits",
 ];
-const FINANCIAL_COLLECTIONS = ["invoices", "payments"];
-const CUSTOMER_COLLECTIONS = ["customers"];
-const MAINTENANCE_COLLECTIONS = ["maintenance"];
+
+// These collections are intentionally never deleted.
+const PRESERVED_COLLECTIONS = new Set([
+  "vehicles", "carModels", "admins", "siteContent", "settings",
+]);
 
 const args = new Set(process.argv.slice(2));
 const has = (value) => args.has(value);
@@ -31,7 +37,7 @@ const valueAfter = (prefix) => {
   return found ? found.slice(prefix.length) : null;
 };
 
-async function countCollectionTree(collectionRef) {
+async function countTree(collectionRef) {
   let total = 0;
   let cursor = null;
   while (true) {
@@ -39,12 +45,10 @@ async function countCollectionTree(collectionRef) {
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     if (snapshot.empty) break;
-    for (const document of snapshot.docs) {
+    for (const doc of snapshot.docs) {
       total += 1;
-      const subcollections = await document.ref.listCollections();
-      for (const subcollection of subcollections) {
-        total += await countCollectionTree(subcollection);
-      }
+      const children = await doc.ref.listCollections();
+      for (const child of children) total += await countTree(child);
     }
     if (snapshot.size < 200) break;
     cursor = snapshot.docs[snapshot.docs.length - 1];
@@ -53,24 +57,17 @@ async function countCollectionTree(collectionRef) {
 }
 
 async function main() {
-  const selected = [...DEFAULT_COLLECTIONS];
-  if (has("--include-financial-records")) selected.push(...FINANCIAL_COLLECTIONS);
-  if (has("--include-customers")) selected.push(...CUSTOMER_COLLECTIONS);
-  if (has("--include-maintenance")) selected.push(...MAINTENANCE_COLLECTIONS);
-
-  const allowedFlags = [
-    "--execute",
-    "--include-financial-records",
-    "--include-customers",
+  const allowedFlags = new Set([
+    "--execute", "--include-financial-records", "--include-customers",
     "--include-maintenance",
-  ];
-  const unknown = [...args].filter((arg) =>
+  ]);
+  const unknownArgs = [...args].filter((arg) =>
     arg.startsWith("--") &&
-    !allowedFlags.includes(arg) &&
+    !allowedFlags.has(arg) &&
     !arg.startsWith("--project=") &&
     !arg.startsWith("--confirm=")
   );
-  if (unknown.length) throw new Error("Unknown argument(s): " + unknown.join(", "));
+  if (unknownArgs.length) throw new Error("Unknown argument(s): " + unknownArgs.join(", "));
 
   const requestedProject = valueAfter("--project=");
   if (requestedProject && requestedProject !== PROJECT_ID) {
@@ -80,31 +77,44 @@ async function main() {
   const app = initializeApp({
     credential: applicationDefault(),
     projectId: PROJECT_ID,
-  }, "locationandalous-test-data-cleanup");
+  }, "locationandalous-operational-reset");
   const db = getFirestore(app);
 
   console.log("");
-  console.log("AUTO LOCATION ANDALOUSS — FIRESTORE CLEANUP");
+  console.log("AUTO LOCATION ANDALOUSS — COMPLETE OPERATIONAL DATA RESET");
   console.log("Target project: " + PROJECT_ID);
   console.log("Mode: " + (has("--execute") ? "DELETE" : "PREVIEW ONLY"));
   console.log("");
-  console.log("Selected collections (nested subcollections are included):");
+  console.log("All known historical/test-data collections are included by default:");
 
   const counts = [];
-  for (const name of selected) {
-    const count = await countCollectionTree(db.collection(name));
+  for (const name of DATA_COLLECTIONS) {
+    const count = await countTree(db.collection(name));
     counts.push({ name, count });
-    console.log("  - " + name + ": " + count + " document(s)");
+    console.log("  - " + name + ": " + count + " document(s), including nested subcollections");
   }
 
+  const settings = await db.collection("settings").get();
+  const invoiceCounters = settings.docs.filter((doc) => /^invoiceCounter-\d{4}$/.test(doc.id));
+  console.log("  - settings invoice counters to reset: " + invoiceCounters.length);
+
+  const topLevel = await db.listCollections();
+  const discoveredNames = topLevel.map((ref) => ref.id);
+  const knownNames = new Set([...DATA_COLLECTIONS, ...PRESERVED_COLLECTIONS]);
+  const unclassified = discoveredNames.filter((name) => !knownNames.has(name)).sort();
+
   console.log("");
-  console.log("Preserved: vehicles, carModels, admins, siteContent, settings (including fleetSeed and pricing).");
-  console.log("Storage is untouched: vehicle/gallery images and contract files are not deleted.");
+  console.log("Preserved fleet/configuration collections: " + [...PRESERVED_COLLECTIONS].join(", "));
+  console.log("Preserved Firebase Storage: all vehicle/gallery images and other Storage objects.");
+  console.log("Analytics: this codebase calculates dashboard analytics from bookings; clearing bookings resets those figures.");
+  console.log("Unknown top-level collections: " + (unclassified.length ? unclassified.join(", ") : "none"));
   console.log("");
 
   if (!has("--execute")) {
     console.log("PREVIEW COMPLETE — nothing was deleted.");
-    console.log("Review the counts before using the explicit execute command in DATA_CLEANUP_GUIDE.md.");
+    if (unclassified.length) {
+      console.log("REVIEW REQUIRED — unknown collections were found. Deletion is blocked until they are classified.");
+    }
     await app.delete();
     return;
   }
@@ -112,11 +122,15 @@ async function main() {
   if (valueAfter("--confirm=") !== PROJECT_ID) {
     throw new Error("Deletion blocked. Add --confirm=" + PROJECT_ID + " to explicitly confirm the target.");
   }
+  if (unclassified.length) {
+    throw new Error("Deletion blocked: classify these unknown collections before resetting: " + unclassified.join(", "));
+  }
 
   console.log("FINAL DELETION SUMMARY");
   for (const item of counts) console.log("  " + item.name + ": " + item.count);
+  console.log("  settings invoice counters: " + invoiceCounters.length);
   console.log("");
-  console.log("Deleting only the selected allowlisted collections...");
+  console.log("Deleting allowlisted historical data...");
 
   for (const item of counts) {
     if (item.count === 0) continue;
@@ -124,14 +138,19 @@ async function main() {
     console.log("  Deleted " + item.name);
   }
 
+  for (const doc of invoiceCounters) {
+    await doc.ref.delete();
+    console.log("  Reset invoice counter " + doc.id);
+  }
+
   console.log("");
-  console.log("Cleanup completed for the selected collections.");
-  console.log("No fleet, model, admin, site, settings, or Storage data was targeted.");
+  console.log("Operational data reset completed.");
+  console.log("Fleet, models, admins, site content, all other settings, and Storage were not targeted.");
   await app.delete();
 }
 
 main().catch((error) => {
   console.error("");
-  console.error("CLEANUP STOPPED: " + (error && error.message ? error.message : error));
+  console.error("RESET STOPPED: " + (error && error.message ? error.message : error));
   process.exitCode = 1;
 });
