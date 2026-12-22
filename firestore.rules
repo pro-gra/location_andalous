@@ -68,34 +68,52 @@ service cloud.firestore {
     }
 
 
-    // Website chat. A thread id is a random 20-character id: whoever holds it
-    // (the customer who started the chat) can read and write that one thread.
-    // Only admins can list or answer threads.
+    // Customer chat is tied to an anonymous Firebase Auth UID. A thread ID
+    // alone is not sufficient to read or write a conversation.
     match /chatThreads/{threadId} {
-      allow get: if true;
+      allow get: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow list, delete: if isAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['customerName', 'phone', 'createdAt', 'lastMessageAt', 'lastFrom', 'lastText', 'unreadAdmin', 'status'])
-        && request.resource.data.customerName is string && request.resource.data.customerName.size() > 0 && request.resource.data.customerName.size() <= 60
-        && request.resource.data.phone is string && request.resource.data.phone.size() >= 6 && request.resource.data.phone.size() <= 25
-        && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 300
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['customerName', 'phone', 'ownerUid', 'createdAt', 'lastMessageAt', 'lastFrom', 'lastText', 'unreadAdmin', 'status'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() <= 60
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 6
+        && request.resource.data.phone.size() <= 25
+        && request.resource.data.lastText is string
+        && request.resource.data.lastText.size() <= 300
         && request.resource.data.lastFrom == 'customer'
         && request.resource.data.status == 'open'
         && request.resource.data.unreadAdmin == true
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastMessageAt == request.time;
       allow update: if isAdmin()
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt', 'lastFrom', 'lastText', 'unreadAdmin', 'status'])
+        || (signedIn()
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt', 'lastFrom', 'lastText', 'unreadAdmin', 'status'])
             && request.resource.data.lastFrom == 'customer'
+            && request.resource.data.lastText is string
             && request.resource.data.lastText.size() <= 300
+            && request.resource.data.status == 'open'
+            && request.resource.data.lastMessageAt == request.time
             && request.resource.data.unreadAdmin == true);
 
       match /messages/{messageId} {
-        allow read: if true;
+        allow read: if isAdmin()
+          || (signedIn()
+              && get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerUid == request.auth.uid);
         allow create: if (isAdmin() && request.resource.data.from == 'team')
-          || (request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
+          || (signedIn()
+              && get(/databases/$(database)/documents/chatThreads/$(threadId)).data.ownerUid == request.auth.uid
+              && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
               && request.resource.data.from == 'customer'
               && request.resource.data.text is string
-              && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+              && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 500
               && request.resource.data.createdAt == request.time);
         allow update, delete: if isAdmin();
       }

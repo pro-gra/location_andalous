@@ -43,3 +43,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Node / Firebase Functions / security test dependencies
+node_modules/
+functions/node_modules/
+security-tests/node_modules/
+
+# Never commit project-specific Functions environment files or secrets.
+functions/.env.*
+!functions/.env.example

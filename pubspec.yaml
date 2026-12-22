@@ -16,6 +16,7 @@ dependencies:
   cloud_firestore: ^6.10.0
   cloud_functions: ^6.5.0
   firebase_storage: ^13.6.0
+  firebase_app_check: ^0.4.8
   image_picker: ^1.1.2
   go_router: ^15.1.2
   intl: ^0.20.2
@@ -37,13 +38,9 @@ flutter:
   assets:
     - assets/images/logo/
     - assets/images/cars/dacia_logan/
-    - assets/images/cars/dacia_logan_grey/
     - assets/images/cars/dacia_sandero/
-    - assets/images/cars/dacia_sandero_grey/
     - assets/images/cars/peugeot_208/
-    - assets/images/cars/peugeot_grey/
     - assets/images/cars/renault_clio_5/
-    - assets/images/cars/clio5_grey/
     - assets/images/cars/mg_zs/
     - assets/images/general/
     - assets/images/hero/

@@ -13,7 +13,7 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
   bool loading=true; Object? error; String query=''; String filter='all';
   List<Map<String,dynamic>> vehicles=[];
   final fields=<String,String>{
-    'vin':'N° châssis (VIN)','engineNumber':'N° moteur','year':'Année','firstRegistrationDate':'Première mise en circulation','color':'Couleur','fuel':'Carburant','transmission':'Boîte','powerFiscal':'Puissance fiscale',
+    'vin':'N° châssis (VIN)','engineNumber':'N° moteur','year':'Année','firstRegistrationDate':'Première mise en circulation','fuel':'Carburant','transmission':'Boîte','powerFiscal':'Puissance fiscale',
     'currentMileage':'Kilométrage actuel','purchaseDate':'Date d’achat','purchasePriceMad':'Prix d’achat MAD',
     'insuranceProvider':'Compagnie assurance','insuranceAgencyContact':'Contact assureur','insurancePolicyNumber':'N° police assurance','insuranceStartDate':'Début assurance',
     'insuranceExpiry':'Expiration assurance','technicalInspectionExpiry':'Expiration visite technique',
@@ -127,10 +127,10 @@ class _FleetRegisterSectionState extends State<FleetRegisterSection>{
       ]),
       const SizedBox(height:10),Container(width:double.infinity,decoration:BoxDecoration(color:Colors.white,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(12)),
         child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
-          columns:const[DataColumn(label:Text('IMMATRICULATION')),DataColumn(label:Text('MODÈLE')),DataColumn(label:Text('VIN')),DataColumn(label:Text('ANNÉE')),DataColumn(label:Text('COULEUR')),DataColumn(label:Text('ÉTAT')),DataColumn(label:Text('KM')),DataColumn(label:Text('ASSUREUR')),DataColumn(label:Text('ASSURANCE')),DataColumn(label:Text('VISITE TECHNIQUE')),DataColumn(label:Text('VIGNETTE')),DataColumn(label:Text('DERNIÈRE RÉVISION')),DataColumn(label:Text('PROCHAINE RÉVISION')),DataColumn(label:Text('ACTIONS'))],
+          columns:const[DataColumn(label:Text('IMMATRICULATION')),DataColumn(label:Text('MODÈLE')),DataColumn(label:Text('VIN')),DataColumn(label:Text('ANNÉE')),DataColumn(label:Text('ÉTAT')),DataColumn(label:Text('KM')),DataColumn(label:Text('ASSUREUR')),DataColumn(label:Text('ASSURANCE')),DataColumn(label:Text('VISITE TECHNIQUE')),DataColumn(label:Text('VIGNETTE')),DataColumn(label:Text('DERNIÈRE RÉVISION')),DataColumn(label:Text('PROCHAINE RÉVISION')),DataColumn(label:Text('ACTIONS'))],
           rows:[for(final v in shown)DataRow(cells:[
             DataCell(Text(val(v,'registrationNumber'),style:const TextStyle(fontWeight:FontWeight.bold))),
-            DataCell(Text(val(v,'modelName'))),DataCell(Text(val(v,'vin'))),DataCell(Text(val(v,'year'))),DataCell(Text(val(v,'color'))),DataCell(Text(val(v,'status'))),
+            DataCell(Text(val(v,'modelName'))),DataCell(Text(val(v,'vin'))),DataCell(Text(val(v,'year'))),DataCell(Text(val(v,'status'))),
             DataCell(Text(val(v,'currentMileage').isEmpty?'—':val(v,'currentMileage')+' km')),
             DataCell(Text(val(v,'insuranceProvider'))),DataCell(_expiry(v['insuranceExpiry'])),DataCell(_expiry(v['technicalInspectionExpiry'])),DataCell(_expiry(v['vignetteExpiry'])),
             DataCell(Text(val(v,'lastServiceDate'))),DataCell(Text(val(v,'nextServiceDate').isEmpty?'—':val(v,'nextServiceDate')+' / '+val(v,'nextServiceMileage')+' km')),

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -87,12 +88,16 @@ class _ChatWidgetState extends State<ChatWidget> {
     if (message.isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
+      final user = FirebaseAuth.instance.currentUser ??
+          (await FirebaseAuth.instance.signInAnonymously()).user;
+      if (user == null) throw StateError('Session de chat indisponible.');
       final db = FirebaseFirestore.instance;
       var id = _threadId;
       if (id == null) {
         final ref = await db.collection('chatThreads').add({
           'customerName': _name.text.trim(),
           'phone': _phone.text.trim(),
+          'ownerUid': user.uid,
           'createdAt': FieldValue.serverTimestamp(),
           'lastMessageAt': FieldValue.serverTimestamp(),
           'lastFrom': 'customer',

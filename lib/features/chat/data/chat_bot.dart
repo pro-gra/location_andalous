@@ -37,6 +37,15 @@ BotReply answerQuestion(String raw, {required bool english}) {
       escalate: true,
     );
   }
+  if (_has(q, ['couleur', 'color', 'colour', 'noir', 'noire', 'black', 'gris', 'grise', 'grey', 'gray'])) {
+    return BotReply(
+      t(
+        'Les photos du site sont illustratives et montrent le modèle en noir. La couleur du véhicule réellement attribué n’est pas suivie sur le site. Pour la confirmer, appelez directement le propriétaire ou l’agence avant de réserver.',
+        'The website photos are illustrative and show the model in black. The actual assigned vehicle colour is not tracked on the website. Please call the owner or agency directly to confirm the colour before booking.',
+      ),
+      escalate: true,
+    );
+  }
   if (_has(q, ['accident'])) {
     return BotReply(
       t('Selon notre contrat, le conducteur est responsable du véhicule en cas d’accident. Pour un cas précis, notre équipe peut vous répondre.', 'Under our contract the driver is responsible for the vehicle in case of an accident. For a specific case our team can help.'),
@@ -62,7 +71,7 @@ BotReply answerQuestion(String raw, {required bool english}) {
     return BotReply(t('Choisissez vos dates et vos heures sur la page d’accueil : le site affiche uniquement les voitures réellement libres sur cette période.', 'Choose your dates and times on the home page: the site only shows the cars that are really free for that period.'));
   }
   if (_has(q, ['reserv', 'book', 'comment louer', 'how to', 'louer', 'rent'])) {
-    return BotReply(t('1) Choisissez vos dates et heures. 2) Cliquez sur une voiture disponible. 3) Remplissez le formulaire avec votre CIN et votre permis. 4) Notre équipe confirme votre demande et prépare le contrat.', '1) Choose your dates and times. 2) Click an available car. 3) Fill in the form with your ID and licence. 4) Our team confirms your request and prepares the contract.'));
+    return BotReply(t('1) Choisissez vos dates et heures. 2) Cliquez sur une voiture disponible. 3) Remplissez le formulaire avec votre CIN. 4) Notre équipe confirme votre demande et prépare le contrat.', '1) Choose your dates and times. 2) Click an available car. 3) Fill in the form with your ID. 4) Our team confirms your request and prepares the contract.'));
   }
   if (_has(q, ['contact', 'telephone', 'tel', 'phone', 'whatsapp', 'numero', 'appeler', 'call'])) {
     return BotReply(t('Vous pouvez nous joindre au 07 03 188 777 ou 07 03 188 877. Vous pouvez aussi écrire à notre équipe ici.', 'You can reach us on 07 03 188 777 or 07 03 188 877. You can also write to our team here.'), escalate: true);

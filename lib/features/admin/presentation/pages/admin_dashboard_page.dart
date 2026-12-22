@@ -220,8 +220,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             children: [
               _bookingInfo(Icons.person_outline, booking['customerName']?.toString() ?? '—'),
               _bookingInfo(Icons.phone_outlined, booking['phone']?.toString() ?? '—'),
+              if ((booking['city']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.location_city_outlined, booking['city'].toString()),
               _bookingInfo(Icons.calendar_today_outlined, '${booking['startDate']} ${booking['startTime'] ?? ''} → ${booking['endDate']} ${booking['endTime'] ?? ''}'),
               if ((booking['cin']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.badge_outlined, 'CIN ${booking['cin']}'),
+              if ((booking['address']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.home_outlined, booking['address'].toString()),
               _bookingInfo(Icons.location_on_outlined, booking['deliveryLocation']?.toString() ?? '—'),
               if ((booking['flightNumber']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.flight_outlined, 'Vol ${booking['flightNumber']}'),
               if (((booking['flightInfo'] as Map?)?['airline']?.toString() ?? '').isNotEmpty) _bookingInfo(Icons.flight_takeoff_outlined, (booking['flightInfo'] as Map)['airline'].toString()),
