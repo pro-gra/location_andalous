@@ -80,7 +80,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
       : (kTimeSlots.contains(widget.initialStartTime) ? widget.initialStartTime! : '10:00');
   late String _endTime = kReturnSlots.contains(widget.initialEndTime) ? widget.initialEndTime! : '10:00';
   String _delivery = 'Mohammedia';
-  int _variantIndex = 0;
   bool _isSubmitting = false;
   // Free units for the chosen dates: null = not checked / unknown.
   int? _free;
@@ -245,9 +244,8 @@ class _CarBookingPageState extends State<CarBookingPage> {
       );
     }
 
-    // Photos published by the agency win; otherwise the bundled colour photos.
-    final List<_Shot> variants = [for (final v in FleetImages.variantsFor(model.id)) _Shot(v.label, asset: v.asset)];
-    final _Shot? variant = variants.isEmpty ? null : variants[_variantIndex.clamp(0, variants.length - 1)];
+    // One illustrative black-car photo per model; actual vehicle colour is confirmed by the owner.
+    final imagePath = FleetImages.forModel(model.id);
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -288,7 +286,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
                 const SizedBox(height: 18),
                 LayoutBuilder(builder: (context, c) {
                   final narrow = c.maxWidth < 860;
-                  final media = _media(model, variants, variant);
+                  final media = _media(imagePath);
                   final summary = _summary(model);
                   if (narrow) {
                     return Column(
@@ -332,7 +330,7 @@ class _CarBookingPageState extends State<CarBookingPage> {
     );
   }
 
-  Widget _media(CarModel model, List<_Shot> variants, _Shot? variant) {
+  Widget _media(String? imagePath) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -352,13 +350,13 @@ class _CarBookingPageState extends State<CarBookingPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (variant != null)
+                if (imagePath != null)
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
                     child: SizedBox.expand(
-                      key: ValueKey(variant.asset),
+                      key: ValueKey(imagePath),
                       child: CarPhoto(
-                        assetPath: variant.asset,
+                        assetPath: imagePath,
                         padding: const EdgeInsets.fromLTRB(20, 36, 20, 12),
                         iconSize: 120,
                       ),
@@ -371,24 +369,6 @@ class _CarBookingPageState extends State<CarBookingPage> {
             ),
           ),
         ),
-        if (variants.length > 1) ...[
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Text('GALERIE PHOTO', style: TextStyle(color: AppColors.muted, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
-              for (var i = 0; i < variants.length; i++)
-                _VariantChip(
-                  label: variants[i].label,
-                  asset: variants[i].asset,
-                  selected: i == _variantIndex,
-                  onTap: () => setState(() => _variantIndex = i),
-                ),
-            ],
-          ),
-        ],
       ],
     );
   }
@@ -892,49 +872,11 @@ class _CarBookingPageState extends State<CarBookingPage> {
           SizedBox(width: 12),
           Expanded(
             child: Text(
-              'La disponibilité, le tarif et le véhicule exact sont confirmés par l’agence avant toute réservation ferme.',
+              'Photo illustrative du modèle en noir uniquement. La couleur réelle du véhicule attribué est confirmée par le propriétaire. Pour une couleur précise, contactez directement l’agence avant de réserver.',
               style: TextStyle(color: AppColors.ink, fontSize: 12, height: 1.6),
             ),
           ),
         ]),
-      );
-}
-
-class _VariantChip extends StatelessWidget {
-  const _VariantChip({required this.label, this.asset, required this.selected, required this.onTap});
-  final String label;
-  final String? asset;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.paleGreen : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? AppColors.green : AppColors.hairline, width: selected ? 1.6 : 1),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: SizedBox(
-                width: 54,
-                height: 40,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(color: AppColors.stone),
-                  child: CarPhoto(assetPath: asset, padding: const EdgeInsets.all(3), iconSize: 20),
-                ),
-              ),
-            ),
-            const SizedBox(width: 9),
-            Text(label, style: TextStyle(color: selected ? AppColors.forest : AppColors.ink, fontSize: 12, fontWeight: FontWeight.w800)),
-          ]),
-        ),
       );
 }
 
@@ -953,12 +895,4 @@ class _Pill extends StatelessWidget {
           Text(label, style: const TextStyle(color: AppColors.green, fontSize: 11, fontWeight: FontWeight.w700)),
         ]),
       );
-}
-
-
-/// One approved, locally bundled picture of the car.
-class _Shot {
-  const _Shot(this.label, {this.asset});
-  final String label;
-  final String? asset;
 }

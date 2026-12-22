@@ -1414,6 +1414,15 @@ class _HomePageState extends State<HomePage> {
                   );
                 },
               ),
+              const SizedBox(height: 14),
+              Text(
+                _t(
+                  'Photos illustratives des modèles en noir. La couleur du véhicule réellement attribué est confirmée par le propriétaire ; contactez directement l’agence pour toute préférence de couleur.',
+                  'Illustrative model photos in black. The actual assigned vehicle colour is confirmed by the owner; contact the agency directly if you have a colour preference.',
+                  'صور توضيحية للطرازات باللون الأسود. يؤكد المالك لون السيارة المخصصة فعلياً؛ يرجى التواصل مع الوكالة لأي تفضيل متعلق باللون.',
+                ),
+                style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5),
+              ),
             ],
           ),
         ),

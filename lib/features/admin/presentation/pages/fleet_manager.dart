@@ -493,7 +493,7 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
 
   Widget _modelCard(String id) {
     final record = _models.cast<Map<String, dynamic>?>().firstWhere((m) => m!['id'] == id, orElse: () => null);
-    final variants = FleetImages.variantsFor(id);
+    final imagePath = FleetImages.forModel(id);
     final busy = _busy.contains('photo-$id') || _busy.contains('model-$id');
     final hidden = record?['isPublished'] == false;
     final rate = record?['dailyRateMad'] ?? 200;
@@ -536,13 +536,15 @@ class _FleetManagerSectionState extends State<FleetManagerSection> {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            for (final v in variants)
-              _thumb(child: CarPhoto(assetPath: v.asset, padding: const EdgeInsets.all(6)), badge: v.label.toUpperCase()),
+            _thumb(
+              child: CarPhoto(assetPath: imagePath, padding: const EdgeInsets.all(6)),
+              badge: 'VISUEL DU MODÈLE',
+            ),
           ],
         ),
       ),
       const SizedBox(height: 8),
-      const Text('Galerie officielle gérée dans les fichiers de l’application.', style: TextStyle(color: AppColors.muted, fontSize: 11)),
+      const Text('Photo illustrative du modèle ; la couleur du véhicule attribué est confirmée par le propriétaire.', style: TextStyle(color: AppColors.muted, fontSize: 11)),
     ]));
   }
 
