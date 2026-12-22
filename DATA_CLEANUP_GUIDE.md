@@ -1,82 +1,73 @@
-# Firestore test-data cleanup — AUTO LOCATION ANDALOUSS
+# Complete operational-data reset — AUTO LOCATION ANDALOUSS
 
-This utility is scoped to Firebase project **locationandalous**.
+This one-time utility targets Firebase project **locationandalous**. It clears historical/test operational data while preserving the fleet and the configuration required for the website to keep working.
 
-## Safety model
+## What is preserved
 
-- Running with no arguments is preview-only. It counts documents, including nested subcollections, and deletes nothing.
-- Deletion requires both --execute and --confirm=locationandalous.
-- The script is locked to the locationandalous project.
-- It uses an explicit collection allowlist and Firestore recursive deletion.
-- It does not touch Firebase Storage.
+- `vehicles` — all vehicles, registration numbers, fleet status and vehicle-register fields.
+- `carModels` — model catalogue, pricing and publication settings.
+- `admins` — administrator accounts and permissions, so the owner can still log in.
+- `siteContent` — homepage and website content.
+- `settings` — rental pricing, airport day/night pricing, discounts, fleet seed and other operational settings.
+- All Firebase Storage objects, including vehicle/gallery images and contract files.
+- All bundled files under `assets/images`.
 
-## Always preserved
+Only invoice counter documents matching `settings/invoiceCounter-YYYY` are reset so the new operating period can start a fresh invoice sequence. Other settings are preserved.
 
-- vehicles — registrations, operational status, mileage and vehicle-register fields.
-- carModels — model catalogue, pricing and publication settings.
-- admins — administrator accounts and access.
-- siteContent — homepage and website content.
-- settings — rental discounts, airport day/night pricing and fleetSeed.
-- All Storage objects, including site-media vehicle/gallery photos and contracts.
-- Bundled assets under assets/images.
+## What is cleared
 
-Keeping settings/fleetSeed is important: the backend uses it to know that fleet initialization has already happened. Removing it could trigger the initial fleet seeding flow again.
+The script includes all known historical-data collections by default, including every nested subcollection:
 
-## Default cleanup scope
+- `bookings` — reservations, rental requests and booking history.
+- `invoices` and `payments` — invoice and payment history.
+- `reviews`.
+- `availabilityBlocks` and `maintenance` — calendar/planning blocks and maintenance records.
+- `expenses` and `vehicleServiceRecords` — financial and service history.
+- `customers` — customer profiles.
+- `chatThreads` — conversations and nested messages.
+- `_rateLimits` — temporary anti-abuse counters.
 
-- bookings — booking/request history and customer details embedded in those records.
-- reviews — submitted and moderated reviews.
-- availabilityBlocks — manual calendar blocks.
-- expenses — recorded expense entries.
-- vehicleServiceRecords — service-log entries. Vehicle-register fields stored on each vehicles document are preserved.
-- chatThreads — chat threads and nested messages subcollections.
-- _rateLimits — temporary anti-abuse counters.
+Dashboard analytics in this codebase are calculated from booking records rather than stored in a separate analytics collection. Clearing bookings therefore clears the historical analytics displayed by the dashboard.
 
-## Optional groups
+## Safety checks
 
-These may contain genuine business records, so they require separate flags:
+- Running without `--execute` is preview-only.
+- The script inventories top-level Firestore collections. If it finds any collection outside the known allowlist and preserved list, execution is blocked until that collection is reviewed and classified.
+- Deletion requires both `--execute` and `--confirm=locationandalous`.
+- Firestore recursive deletion includes nested messages/subcollections.
+- The script never targets the fleet, models, admins, website content, normal settings, or Firebase Storage.
+- This does not delete Firebase Authentication user accounts. Admin login accounts are intentionally preserved.
 
-- invoices and payments: add --include-financial-records. Only do this if these are test records and the agency has retained any invoices/payment records it is legally or operationally required to keep.
-- customers: add --include-customers only if every customer profile in this collection is test data.
-- maintenance: add --include-maintenance only if every maintenance record is test data. Real future maintenance blocks affect availability and should remain.
+## Windows PowerShell
 
-## Run on Windows PowerShell
+From the project root:
 
-1. Pull the latest branch and install Functions dependencies:
+```powershell
+git checkout feat/map-version-gallery-booking-security
+git pull origin feat/map-version-gallery-booking-security
+cd functions
+npm install
+gcloud auth application-default login
+```
 
-   git checkout feat/map-version-gallery-booking-security
+### 1. Preview everything
 
-   git pull origin feat/map-version-gallery-booking-security
+```powershell
+node scripts/cleanup-test-data.js
+```
 
-   cd functions
+The old optional flags are accepted for compatibility but are no longer needed; all known data collections are included automatically.
 
-   npm install
+### 2. Backup and review
 
-2. Authenticate Application Default Credentials for the Firebase Admin SDK. This is separate from normal Firebase CLI login:
+Before deletion, create and verify a current Firestore export/backup. Review the entire preview. If unknown collections are listed, stop and inspect them; the script will block execution until they are classified.
 
-   gcloud auth application-default login
+### 3. Execute only after backup and review
 
-   Use an account with the required Firestore permissions on locationandalous.
+```powershell
+node scripts/cleanup-test-data.js --execute --project=locationandalous --confirm=locationandalous
+```
 
-3. Preview the default cleanup. This command cannot delete anything:
+This is irreversible from the script. Do not execute if any records may be genuine business, accounting, legal-retention, customer-support, active rental, or future maintenance records that the agency needs to keep.
 
-   node scripts/cleanup-test-data.js
-
-4. Preview all optional groups too, if they are known to contain test-only data:
-
-   node scripts/cleanup-test-data.js --include-financial-records --include-customers --include-maintenance
-
-5. Only after verifying the preview and ensuring a current Firestore backup/export exists, execute the scope you intend to clear. Example including all optional groups:
-
-   node scripts/cleanup-test-data.js --execute --project=locationandalous --confirm=locationandalous --include-financial-records --include-customers --include-maintenance
-
-   To delete only the default scope, omit the three optional flags.
-
-6. Return to the project root with cd ..
-
-## Important
-
-- Do not deploy Firebase as part of this cleanup. It changes database documents only.
-- Do not run the execute command until the owner confirms the preview and a backup is available.
-- The script never deletes vehicle records, model records, admin accounts, website content, settings, gallery images, or Storage files.
-- Deleting bookings and financial records is irreversible from this script. Confirm that the records are test data and preserve any records required for accounting, legal retention, customer support, or active operations.
+No Firebase deployment is required for this data cleanup.
